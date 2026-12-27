@@ -128,6 +128,7 @@ punk store "Payments certificates rotate on the first Monday of each quarter" --
 | `--summary`, `--tags` | Extra detail to search and filter by |
 | `--source` | Evidence for the fact: a URL, or `host/repo:path@commit` with a full commit ID and no `https://`. Repeat it for up to 10. |
 | `--confidence` | How sure you are, above 0 and up to 1 (default 1) |
+| `--scope-wide` | The fact answers general questions about its scope; see [Mark general facts](guide.md#mark-general-facts) |
 | `--ttl-hours` | Expire the fact after this many hours |
 | `--dedup` | When a near-duplicate exists: `allow` (default), `skip`, or `supersede` |
 | `--supersedes` | ID of the fact this one replaces, in the same scope |

@@ -8,6 +8,7 @@ Each release has a section here, headed by its tag. [The release workflow](https
 
 - **A Helm chart** to run `punkd` on Kubernetes, with your own PostgreSQL or one it starts for you: `oci://ghcr.io/vss96/charts/punk-records`. See [Run punkd on Kubernetes](https://vss96.github.io/punk-records/kubernetes).
 - **`punk get <fact-id>`** shows one fact, with its status, sources, and replacement.
+- **General rules are easier to find in large teams.** In a team with thousands of facts, those about single services used to hide the general ones. Agents can now mark a fact as `scope_wide` when it answers general questions about its team, unit, function, or company, and every second search result goes to marked facts while there are any. In a test with 2,500 facts in one team, one search had the right fact in its top five for 52 of 53 questions instead of 41. Existing facts are not marked, so their searches stay as they are. See [Mark general facts](https://vss96.github.io/punk-records/guide#mark-general-facts) and [ADR-0025](https://github.com/vss96/punk-records/blob/main/docs/adr/0025-places-for-scope-wide-facts.md).
 - **`punk doctor` checks search**, so it now fails when the embedding provider is down. Before, every line said `[OK]` while nothing could be stored or found.
 
 ### Changed

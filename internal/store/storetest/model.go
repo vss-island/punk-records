@@ -105,6 +105,7 @@ func runModel(t *rapid.T, st store.Store) {
 		if tags := rapid.SliceOfDistinct(rapid.SampledFrom(allTags), func(s string) string { return s }).Draw(t, "tags"); len(tags) > 0 {
 			nf.Tags = tags
 		}
+		nf.ScopeWide = rapid.IntRange(0, 2).Draw(t, "scope wide?") == 0
 		switch rapid.IntRange(0, 5).Draw(t, "expiry") {
 		case 0:
 			past := time.Now().Add(-time.Hour)
@@ -268,7 +269,7 @@ func runModel(t *rapid.T, st store.Store) {
 				t.Fatalf("GetFact: %v", err)
 			}
 			if got.Status != want.Status || got.Scope != want.Scope || got.ScopeSlug != m.slugOf[want.Scope] ||
-				(got.LastVerifiedAt == nil) != (want.LastVerifiedAt == nil) || got.Content != want.Content || !slices.Equal(got.Tags, want.Tags) || !sameID(got.SupersededBy, want.SupersededBy) {
+				(got.LastVerifiedAt == nil) != (want.LastVerifiedAt == nil) || got.Content != want.Content || got.ScopeWide != want.ScopeWide || !slices.Equal(got.Tags, want.Tags) || !sameID(got.SupersededBy, want.SupersededBy) {
 				t.Fatalf("GetFact:\n got %+v\nwant %+v", got, want)
 			}
 		},
@@ -325,7 +326,7 @@ func runModel(t *rapid.T, st store.Store) {
 				t.Fatalf("Search (similar in scope): %v", err)
 			}
 			one := func(domain.ScopeType) float64 { return 1 }
-			m.checkRanked(t, got, q.Status, q.Scopes, one, 1, q.Query, nil, q.MinSimilarity, q.PerScopeLimit, q.Limit)
+			m.checkRanked(t, got, q.Status, q.Scopes, one, 1, q.Query, nil, false, q.MinSimilarity, q.PerScopeLimit, q.Limit)
 		},
 		"search": func(t *rapid.T) {
 			all := make([]domain.Scope, 0, len(o.scopes()))
@@ -339,6 +340,7 @@ func runModel(t *rapid.T, st store.Store) {
 				Scopes:           scopes,
 				Query:            drawEmbedding(t, "query", mainModel),
 				Tags:             rapid.SliceOfNDistinct(rapid.SampledFrom(allTags), 0, 2, func(s string) string { return s }).Draw(t, "tags"),
+				ScopeWideOnly:    rapid.Bool().Draw(t, "scope wide only"),
 				MinSimilarity:    rapid.SampledFrom(thresholds).Draw(t, "min similarity"),
 				PerScopeLimit:    rapid.IntRange(1, 6).Draw(t, "per-scope limit"),
 				Limit:            rapid.IntRange(1, 8).Draw(t, "limit"),
@@ -349,7 +351,7 @@ func runModel(t *rapid.T, st store.Store) {
 			if err != nil {
 				t.Fatalf("Search: %v", err)
 			}
-			m.checkRanked(t, got, q.Status, q.Scopes, q.Weights.WeightFor, q.UnverifiedWeight, q.Query, q.Tags, q.MinSimilarity, q.PerScopeLimit, q.Limit)
+			m.checkRanked(t, got, q.Status, q.Scopes, q.Weights.WeightFor, q.UnverifiedWeight, q.Query, q.Tags, q.ScopeWideOnly, q.MinSimilarity, q.PerScopeLimit, q.Limit)
 		},
 	})
 }
@@ -430,7 +432,7 @@ func (m *model) list(filter store.ListFilter) []domain.Fact {
 // and some aren't, the scores depend on which ones do, so each score is checked
 // against the lowest and highest possible.
 func (m *model) checkRanked(t *rapid.T, got []domain.ScoredFact, status domain.FactStatus, scopes []domain.Scope, weightFor func(domain.ScopeType) float64, unverifiedWeight float64,
-	query domain.Embedding, tags []string, minSim float64, perScope, limit int) {
+	query domain.Embedding, tags []string, scopeWideOnly bool, minSim float64, perScope, limit int) {
 	t.Helper()
 	if status == "" {
 		status = domain.StatusActive
@@ -452,7 +454,7 @@ func (m *model) checkRanked(t *rapid.T, got []domain.ScoredFact, status domain.F
 		var cands []candidate
 		for _, mf := range m.facts {
 			f := mf.fact
-			if !unexpiredWith(f, status, now) || f.Scope != scope || !mf.emb.Comparable(query) || !hasAll(f.Tags, tags) {
+			if !unexpiredWith(f, status, now) || f.Scope != scope || !mf.emb.Comparable(query) || !hasAll(f.Tags, tags) || (scopeWideOnly && !f.ScopeWide) {
 				continue
 			}
 			if sim := mf.emb.CosineSimilarity(query); sim >= minSim {

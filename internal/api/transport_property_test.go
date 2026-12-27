@@ -161,6 +161,7 @@ func TestHTTPIsATransparentAdapter(t *testing.T) {
 					Content:    text.Draw(t, "content"),
 					Tags:       tags.Draw(t, "tags"),
 					Sources:    rapid.SliceOfN(sources, 0, 2).Draw(t, "sources"),
+					ScopeWide:  rapid.Bool().Draw(t, "scope wide"),
 					Confidence: rapid.SampledFrom([]float32{0, 0.5, 1, 1.5, -1}).Draw(t, "confidence"),
 					DedupMode:  rapid.SampledFrom([]domain.DedupMode{"", "skip", "supersede", "merge"}).Draw(t, "dedup"),
 					TTLHours:   rapid.Ptr(rapid.SampledFrom([]int{-1, 0, 1, 48}), true).Draw(t, "ttl"),
@@ -323,8 +324,8 @@ func describeSlice[T any](items []T, err error, format func(T) string) string {
 }
 
 func describeFact(f domain.Fact) string {
-	return fmt.Sprintf("%s:%s %q tags=%v conf=%v status=%s superseded=%v expires=%v by=%s sources=%v verified=%v/%s/%s/%v",
-		f.Scope.Type(), f.ScopeSlug, f.Content, f.Tags, f.Confidence, f.Status, f.SupersededBy != nil, f.ExpiresAt != nil, f.CreatedBy,
+	return fmt.Sprintf("%s:%s %q tags=%v conf=%v scope_wide=%v status=%s superseded=%v expires=%v by=%s sources=%v verified=%v/%s/%s/%v",
+		f.Scope.Type(), f.ScopeSlug, f.Content, f.Tags, f.Confidence, f.ScopeWide, f.Status, f.SupersededBy != nil, f.ExpiresAt != nil, f.CreatedBy,
 		f.Sources, f.LastVerifiedAt != nil, f.LastVerifiedBy, f.LastVerifiedAgent, f.LastVerifiedCommits)
 }
 

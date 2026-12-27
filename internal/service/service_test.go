@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -525,5 +526,88 @@ func TestStoreFactRejectsSecretsBeforeEmbedding(t *testing.T) {
 	}
 	if _, err := svc.StoreFact(ctx, domain.StoreFactInput{Context: caller, Content: "The deploy token lives in vault at kv/ci/github"}); err != nil || emb.calls != 1 {
 		t.Errorf("a reference to a secret: err %v, %d embedder calls; want it stored with 1", err, emb.calls)
+	}
+}
+
+// Facts about single services must not push a general rule out of the results
+// once it is marked, and the best match must stay first.
+func TestSearchKeepsPlacesForScopeWideFacts(t *testing.T) {
+	ctx := context.Background()
+	svc := setupTestService(t)
+	caller := domain.CallerContext{CompanySlug: "acme", TeamSlug: "checkout"}
+	add := func(content string, scopeWide bool) uuid.UUID {
+		t.Helper()
+		res, err := svc.StoreFact(ctx, domain.StoreFactInput{Context: caller, Content: content, ScopeWide: scopeWide})
+		if err != nil {
+			t.Fatalf("StoreFact %q: %v", content, err)
+		}
+		if res.Fact.ScopeWide != scopeWide {
+			t.Fatalf("StoreFact %q: scope wide = %v", content, res.Fact.ScopeWide)
+		}
+		return res.Fact.ID
+	}
+	search := func(limit int) []domain.ScoredFact {
+		t.Helper()
+		res, err := svc.SearchFacts(ctx, domain.SearchFactsInput{Context: caller, Query: "how long do we keep debug logs", Limit: limit})
+		if err != nil {
+			t.Fatalf("SearchFacts: %v", err)
+		}
+		return res
+	}
+
+	const rule = "we keep logs 90 days because disputes are filed late and the bank asks for proof"
+	add(rule, false)
+	for i := range 30 {
+		add(fmt.Sprintf("we keep debug logs %d days in service%d", i+2, i), false)
+	}
+	before := search(5)
+	for _, r := range before {
+		if r.Fact.Content == rule {
+			t.Fatal("the unmarked rule is found anyway, so this test shows nothing")
+		}
+	}
+
+	marked := add(rule, true)
+	after := search(5)
+	if len(after) != 5 || after[0].Fact.ID != before[0].Fact.ID || after[1].Fact.ID != marked {
+		t.Fatalf("want the best match, then the marked rule, got %+v", after)
+	}
+	for i, want := range []int{1, 2, 3} {
+		if after[i+2].Fact.ID != before[want].Fact.ID {
+			t.Errorf("place %d: got %q, want %q", i+3, after[i+2].Fact.Content, before[want].Fact.Content)
+		}
+	}
+	if one := search(1); len(one) != 1 || one[0].Fact.ID != before[0].Fact.ID {
+		t.Errorf("limit 1: got %+v, want the best match", one)
+	}
+}
+
+func TestKeepPlaces(t *testing.T) {
+	facts := map[rune]domain.ScoredFact{}
+	list := func(names string) []domain.ScoredFact {
+		var out []domain.ScoredFact
+		for _, n := range names {
+			if _, ok := facts[n]; !ok {
+				facts[n] = domain.ScoredFact{Fact: domain.Fact{ID: uuid.New(), Content: string(n)}}
+			}
+			out = append(out, facts[n])
+		}
+		return out
+	}
+	for _, tc := range []struct{ name, ranked, wide, want string }{
+		{"no marks", "abcdef", "", "abcdef"},
+		{"every second place", "abcdef", "UVWXYZ", "aUbVcW"},
+		{"few marked", "abcdef", "U", "aUbcde"},
+		{"marked and ranked", "aUbcdV", "UVW", "aUbVcW"},
+		{"best is marked", "UabcVd", "UVW", "UVaWbc"},
+		{"all marked", "UVW", "UVW", "UVW"},
+	} {
+		var got strings.Builder
+		for _, f := range keepPlaces(list(tc.ranked), list(tc.wide)) {
+			got.WriteString(f.Fact.Content)
+		}
+		if got.String() != tc.want {
+			t.Errorf("%s: got %s, want %s", tc.name, got.String(), tc.want)
+		}
 	}
 }

@@ -234,6 +234,7 @@ func testInsertAndGet(t *testing.T, st store.Store) {
 		nf.Metadata = map[string]any{"source": "test", "nested": nested}
 		nf.SourceSessionID, nf.SourceAgent, nf.CreatedBy, nf.CreatedByKey = "sess", "agent", "alice", "checkout-agents"
 		nf.Confidence = 0.5
+		nf.ScopeWide = true
 		nf.ExpiresAt = &exp
 
 		inserted := insert(t, st, nf, nil)
@@ -252,7 +253,7 @@ func testInsertAndGet(t *testing.T, st store.Store) {
 				t.Errorf("scope: got %s/%q, want %s/%q", f.Scope, f.ScopeSlug, s.scope, s.slug)
 			case f.Content != nf.Content || f.Summary != "summary" || fmt.Sprint(f.Tags) != "[x y]" || f.Metadata["source"] != "test":
 				t.Errorf("content fields: got %+v", f)
-			case f.SourceSessionID != "sess" || f.SourceAgent != "agent" || f.CreatedBy != "alice" || f.CreatedByKey != "checkout-agents" || f.Confidence != 0.5:
+			case f.SourceSessionID != "sess" || f.SourceAgent != "agent" || f.CreatedBy != "alice" || f.CreatedByKey != "checkout-agents" || f.Confidence != 0.5 || !f.ScopeWide:
 				t.Errorf("provenance fields: got %+v", f)
 			case f.Status != domain.StatusActive || f.SupersededBy != nil || f.ExpiresAt == nil || !f.ExpiresAt.Equal(exp):
 				t.Errorf("lifecycle fields: got %+v", f)

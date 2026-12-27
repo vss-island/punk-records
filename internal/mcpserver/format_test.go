@@ -44,6 +44,7 @@ func TestFactLine(t *testing.T) {
 			f.Confidence = 0.7
 			f.Tags = []string{"postgres", "pool"}
 		}, ` [created=2026-12-22 by=alice agent=claude-code confidence=0.7 expires=2027-01-21T10:00Z] [tags: postgres, pool] "pgxpool max is 20"`},
+		{"scope wide", func(f *domain.Fact) { f.ScopeWide = true }, ` [scope_wide=true] "pgxpool max is 20"`},
 		{"agent only", func(f *domain.Fact) { f.SourceAgent = "cursor" }, ` [agent=cursor] "pgxpool max is 20"`},
 		{"blank author", func(f *domain.Fact) { f.CreatedBy = " \t" }, ` "pgxpool max is 20"`},
 		{"confidence just below 1", func(f *domain.Fact) { f.Confidence = 0.999 }, ` [confidence=0.999] "pgxpool max is 20"`},
@@ -244,7 +245,7 @@ content: "pgxpool max is 20"
 	f.UpdatedAt = f.CreatedAt.Add(time.Hour)
 	f.ExpiresAt = &expires
 	f.CreatedBy, f.SourceAgent, f.SourceSessionID = "alice", "claude-code", "sess-1"
-	f.Confidence, f.Tags, f.Summary = 0.7, []string{"postgres"}, "Pool cap"
+	f.Confidence, f.ScopeWide, f.Tags, f.Summary = 0.7, true, []string{"postgres"}, "Pool cap"
 	f.Metadata = map[string]any{"service": "a\nb\u2028"}
 	f.Sources = []domain.Source{{Repo: "github.com/acme/app", Path: "db/pool.go", Commit: strings.Repeat("a", 40)}, {URL: "https://wiki.test"}}
 	f.LastVerifiedAt, f.LastVerifiedBy, f.LastVerifiedAgent = &expires, "bob", "cursor"
@@ -262,6 +263,7 @@ by: alice
 agent: claude-code
 session: sess-1
 confidence: 0.7
+scope_wide: true
 verified: 2027-01-21T10:00Z
 verified_by: bob
 verified_agent: cursor

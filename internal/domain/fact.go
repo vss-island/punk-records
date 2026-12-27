@@ -155,13 +155,16 @@ type Fact struct {
 	CreatedBy       string // claimed by the caller
 	CreatedByKey    string // the named API key it was written with, if any (ADR-0021)
 	Confidence      Confidence
-	Status          FactStatus
-	SupersededBy    *uuid.UUID
-	ExpiresAt       *time.Time
-	EmbeddingModel  string
-	EmbeddingDim    int
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
+	// ScopeWide marks a fact that answers general questions about its scope
+	// rather than about one service in it. Searches keep places for these (ADR-0025).
+	ScopeWide      bool
+	Status         FactStatus
+	SupersededBy   *uuid.UUID
+	ExpiresAt      *time.Time
+	EmbeddingModel string
+	EmbeddingDim   int
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 
 	// Supersedes is the fact a proposed one replaces once it is approved. It is
 	// kept after the review, and nil for a fact that was never proposed.
@@ -200,6 +203,7 @@ type factJSON struct {
 	CreatedBy       string         `json:"created_by,omitempty"`
 	CreatedByKey    string         `json:"created_by_key,omitempty"`
 	Confidence      Confidence     `json:"confidence"`
+	ScopeWide       bool           `json:"scope_wide,omitempty"`
 	Status          FactStatus     `json:"status"`
 	SupersededBy    *uuid.UUID     `json:"superseded_by,omitempty"`
 	ExpiresAt       *time.Time     `json:"expires_at,omitempty"`
@@ -239,6 +243,7 @@ func (f Fact) MarshalJSON() ([]byte, error) {
 		CreatedBy:       f.CreatedBy,
 		CreatedByKey:    f.CreatedByKey,
 		Confidence:      f.Confidence,
+		ScopeWide:       f.ScopeWide,
 		Status:          f.Status,
 		SupersededBy:    f.SupersededBy,
 		ExpiresAt:       f.ExpiresAt,
@@ -283,6 +288,7 @@ func (f *Fact) UnmarshalJSON(data []byte) error {
 		CreatedBy:       w.CreatedBy,
 		CreatedByKey:    w.CreatedByKey,
 		Confidence:      w.Confidence,
+		ScopeWide:       w.ScopeWide,
 		Status:          w.Status,
 		SupersededBy:    w.SupersededBy,
 		ExpiresAt:       w.ExpiresAt,
@@ -319,6 +325,7 @@ type NewFact struct {
 	CreatedBy       string
 	CreatedByKey    string
 	Confidence      Confidence
+	ScopeWide       bool
 	ExpiresAt       *time.Time
 	Sources         []Source
 	Embedding       Embedding
@@ -346,6 +353,7 @@ type StoreFactInput struct {
 	Metadata         map[string]any `json:"metadata,omitempty"`
 	Sources          []Source       `json:"sources,omitempty"`
 	Confidence       float32        `json:"confidence,omitempty"`
+	ScopeWide        bool           `json:"scope_wide,omitempty"`
 	TTLHours         *int           `json:"ttl_hours,omitempty"`
 	SupersedesFactID *uuid.UUID     `json:"supersedes_fact_id,omitempty"`
 	DedupMode        DedupMode      `json:"dedup_mode,omitempty"`
