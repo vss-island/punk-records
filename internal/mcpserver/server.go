@@ -251,7 +251,7 @@ func registerSearchFacts(server *mcp.Server, backend Backend, defaults domain.Ca
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "search_facts",
 		Title:       "Search Facts",
-		Description: "Search organizational facts using weighted upward cascade (team > unit > function > company by default). A fact nobody has verified scores slightly lower, and when there are more matches than the limit, every second place goes to facts marked scope_wide while there are any. Use team_only=true to restrict strictly to the caller's team.",
+		Description: "Search organizational facts using weighted upward cascade (team > unit > function > company by default). A fact nobody has verified scores slightly lower, and when the results fill the limit, every second place goes to facts marked scope_wide while there are any. Use team_only=true to restrict strictly to the caller's team.",
 		Annotations: &mcp.ToolAnnotations{
 			Title:          "Search Facts",
 			ReadOnlyHint:   true,
