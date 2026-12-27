@@ -32,7 +32,7 @@ With 8 callers at once, 400 answered about 150 searches per second and 40 about 
 
 - **Pros**: Large teams get back most of the answers the index lost, with no setup and no rebuilt index.
 - **Cons / Trade-offs**:
-  - Searches of large scopes take about 9 ms longer, and a server at its limit answers about 40% fewer of them.
+  - Searches of large scopes take about 9 ms longer, and a server at its limit answers about 40% fewer of them. A separate test with random vectors in a 40,000-fact team, without the HTTP server, went from 567 to 135 searches per second. An operator who needs the throughput can set a lower value.
   - Some answers are still lost. Raising `PUNK_EXACT_SEARCH_MAX_FACTS` to 10,000 avoids that for teams up to that size, at about 34 ms a search.
   - The facts are invented and many share a sentence pattern, which is hard on the index. Real facts may lose less.
 
