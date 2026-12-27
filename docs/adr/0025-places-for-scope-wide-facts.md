@@ -54,7 +54,7 @@ The first place never changed, and 300 questions about one named service kept th
 ## Rationale & Trade-offs
 
 - **Pros**:
-  - One search finds almost every general rule in a crowded team. It was measured with `embeddinggemma` only, but doesn't depend on its scores.
+  - One search finds almost every general rule in a crowded team. This was measured with `embeddinggemma` only. With any model, a marked fact below the similarity floor is still left out.
   - It can't hide the best match, and changes nothing until facts are marked.
 - **Cons / Trade-offs**:
   - **It depends on agents marking facts.** Wrong marks wear the gain down: in a simulation with 10% of service facts marked, it was nearly gone.
