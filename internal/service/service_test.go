@@ -611,3 +611,36 @@ func TestKeepPlaces(t *testing.T) {
 		}
 	}
 }
+
+// A caller whose near-duplicate is replaced automatically never saw its mark.
+func TestAutomaticSupersedeKeepsScopeWide(t *testing.T) {
+	ctx := context.Background()
+	svc := setupTestService(t)
+	in := domain.StoreFactInput{
+		Context:   domain.CallerContext{CompanySlug: "acme", TeamSlug: "checkout"},
+		Content:   "we keep application logs for 90 days",
+		ScopeWide: true,
+	}
+	first, err := svc.StoreFact(ctx, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in.ScopeWide, in.DedupMode = false, domain.DedupSupersede
+	second, err := svc.StoreFact(ctx, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.SupersededID == nil || *second.SupersededID != first.Fact.ID || !second.Fact.ScopeWide {
+		t.Fatalf("want a marked replacement of %s, got %+v", first.Fact.ID, second)
+	}
+
+	// Naming the fact is a decision about it, the mark included.
+	in.DedupMode, in.SupersedesFactID = "", &second.Fact.ID
+	third, err := svc.StoreFact(ctx, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if third.Fact.ScopeWide {
+		t.Fatal("a named replacement should take the mark the caller gave")
+	}
+}

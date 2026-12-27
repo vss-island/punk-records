@@ -171,6 +171,7 @@ func (s *Service) StoreFact(ctx context.Context, input domain.StoreFactInput) (*
 
 	supersedeID := input.SupersedesFactID
 	autoPicked := false
+	scopeWide := input.ScopeWide
 	if supersedeID == nil && len(similar) > 0 && similar[0].Similarity >= DedupThreshold {
 		switch req.dedupMode {
 		case domain.DedupSkip:
@@ -183,6 +184,8 @@ func (s *Service) StoreFact(ctx context.Context, input domain.StoreFactInput) (*
 			id := similar[0].Fact.ID
 			supersedeID = &id
 			autoPicked = true
+			// The caller never saw the match, so couldn't know it was marked.
+			scopeWide = scopeWide || similar[0].Fact.ScopeWide
 		}
 	}
 
@@ -223,7 +226,7 @@ func (s *Service) StoreFact(ctx context.Context, input domain.StoreFactInput) (*
 		CreatedBy:       strings.TrimSpace(input.Context.User),
 		CreatedByKey:    s.principal.KeyName,
 		Confidence:      req.confidence,
-		ScopeWide:       input.ScopeWide,
+		ScopeWide:       scopeWide,
 		ExpiresAt:       req.expiresAt,
 		Sources:         req.sources,
 		Embedding:       emb,
