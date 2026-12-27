@@ -107,23 +107,28 @@ func TestSearchesCanUseHNSWIndexUnderGenericPlans(t *testing.T) {
 	}
 }
 
-// TestRandomPageCost checks ADR-0022: connections replace PostgreSQL's default,
-// and keep a value that somebody chose.
-func TestRandomPageCost(t *testing.T) {
+// punkd replaces PostgreSQL's and pgvector's defaults on its connections, but
+// not a value the operator chose, even one that equals the default.
+func TestConnectionSettings(t *testing.T) {
 	ctx := context.Background()
-	read := func(st *Store) (got string) {
-		t.Helper()
-		if err := st.pool.QueryRow(ctx, "SELECT current_setting('random_page_cost')").Scan(&got); err != nil {
-			t.Fatal(err)
+	for _, tc := range []struct{ name, want, chosen, fallback string }{
+		{"random_page_cost", "1.1", "2.5", "4"},
+		{"hnsw.ef_search", "400", "100", "40"},
+	} {
+		read := func(st *Store) (got string) {
+			t.Helper()
+			if err := st.pool.QueryRow(ctx, "SELECT current_setting($1)", tc.name).Scan(&got); err != nil {
+				t.Fatal(err)
+			}
+			return got
 		}
-		return got
-	}
-	if got := read(openHNSWPathStore(t, storetest.Dim)); got != "1.1" {
-		t.Errorf("over the default: random_page_cost = %s, want 1.1", got)
-	}
-	for _, chosen := range []string{"2.5", "4"} { // 4 is also the default
-		if got := read(openHNSWPathStore(t, storetest.Dim, "random_page_cost="+chosen)); got != chosen {
-			t.Errorf("over a chosen value: random_page_cost = %s, want %s", got, chosen)
+		if got := read(openHNSWPathStore(t, storetest.Dim)); got != tc.want {
+			t.Errorf("over the default: %s = %s, want %s", tc.name, got, tc.want)
+		}
+		for _, chosen := range []string{tc.chosen, tc.fallback} {
+			if got := read(openHNSWPathStore(t, storetest.Dim, tc.name+"="+chosen)); got != chosen {
+				t.Errorf("over a chosen value: %s = %s, want %s", tc.name, got, chosen)
+			}
 		}
 	}
 }
