@@ -1,3 +1,5 @@
+// Package store defines the Store interface, with the queries and checks that
+// its implementations share.
 package store
 
 import (

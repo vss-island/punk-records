@@ -9,8 +9,41 @@ linters:
   default: standard
   enable:
     - bodyclose
+    - errname
     - errorlint
+    - intrange
     - misspell
+    - modernize
+    - nilerr
+    - revive
+    - rowserrcheck
+    - sqlclosecheck
+    - unconvert
+    - unparam
+    - usestdlibvars
+  settings:
+    modernize:
+      disable:
+        - newexpr # boolPtr(true) reads better than new(true)
+    revive:
+      rules:
+        - name: context-as-argument
+        - name: error-naming
+        - name: error-return
+        - name: error-strings
+        - name: indent-error-flow
+        - name: package-comments
+        - name: receiver-naming
+        - name: superfluous-else
+        - name: unexported-return
+        - name: unused-parameter
+  exclusions:
+    rules:
+      # Tests take *testing.T first, and older loops there are fine as they are.
+      - path: (_test\.go$|/storetest/)
+        linters:
+          - modernize
+          - revive
 
 formatters:
   enable:

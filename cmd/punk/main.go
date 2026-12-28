@@ -1,3 +1,4 @@
+// Command punk is the command-line tool for operators and developers.
 package main
 
 import (

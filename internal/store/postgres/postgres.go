@@ -1,3 +1,4 @@
+// Package postgres is a store.Store backed by PostgreSQL and pgvector.
 package postgres
 
 import (
@@ -837,8 +838,7 @@ func mapPGError(err error) error {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.ErrNotFound
 	}
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
+	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok {
 		switch pgErr.Code {
 		case "23505":
 			return fmt.Errorf("%s: %w", pgErr.Detail, domain.ErrConflict)

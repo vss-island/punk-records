@@ -1,3 +1,5 @@
+// Package embedder turns text into embeddings with OpenAI, Gemini, Ollama, or a
+// built-in word hash.
 package embedder
 
 import (

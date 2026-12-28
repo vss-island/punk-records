@@ -1,3 +1,4 @@
+// Package mcpserver exposes the fact store as MCP tools.
 package mcpserver
 
 import (

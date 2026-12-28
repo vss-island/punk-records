@@ -1,3 +1,4 @@
+// Command punkd serves the fact store over REST and Streamable HTTP MCP.
 package main
 
 import (

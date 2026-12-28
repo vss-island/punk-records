@@ -1,3 +1,4 @@
+// Package migrations embeds the SQL files that set up punkd's PostgreSQL schema.
 package migrations
 
 import "embed"

@@ -3,7 +3,8 @@ package memory
 import (
 	"context"
 	"fmt"
-	"sort"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -38,7 +39,7 @@ func (s *Store) ListCompanies(_ context.Context) ([]domain.Company, error) {
 	for _, c := range s.companies {
 		out = append(out, c)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Slug < out[j].Slug })
+	slices.SortFunc(out, func(a, b domain.Company) int { return strings.Compare(a.Slug, b.Slug) })
 	return out, nil
 }
 
@@ -272,7 +273,7 @@ func (s *Store) unitsLocked(companyID uuid.UUID) []domain.Unit {
 			out = append(out, u)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Slug < out[j].Slug })
+	slices.SortFunc(out, func(a, b domain.Unit) int { return strings.Compare(a.Slug, b.Slug) })
 	return out
 }
 
@@ -286,7 +287,7 @@ func (s *Store) teamsLocked(companyID uuid.UUID) []domain.Team {
 			out = append(out, t)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Slug < out[j].Slug })
+	slices.SortFunc(out, func(a, b domain.Team) int { return strings.Compare(a.Slug, b.Slug) })
 	return out
 }
 
@@ -297,6 +298,6 @@ func (s *Store) functionsLocked(companyID uuid.UUID) []domain.Function {
 			out = append(out, fn)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Slug < out[j].Slug })
+	slices.SortFunc(out, func(a, b domain.Function) int { return strings.Compare(a.Slug, b.Slug) })
 	return out
 }

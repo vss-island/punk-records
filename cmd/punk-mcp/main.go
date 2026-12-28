@@ -1,3 +1,4 @@
+// Command punk-mcp is a stdio MCP server that talks to punkd over HTTP.
 package main
 
 import (
