@@ -22,6 +22,10 @@ Each release has a section here, headed by its tag. [The release workflow](https
 - **A failing embedding provider is `503`**, with a message that says so, instead of `500 internal server error`. The details stay in `punkd`'s log, for MCP over HTTP too. Those tool errors used to show the provider's address.
 - **Imports wait out a provider's rate limit**, trying each embedding request up to three more times.
 
+### Fixed
+
+- **`punk` reports a flag that is missing its value.** `punk store "Pool size is 20" --summary` used to store the fact with the summary `--`, and `--company` or `--team` at the end was misread the same way.
+
 ## v0.3.0
 
 ### Added
