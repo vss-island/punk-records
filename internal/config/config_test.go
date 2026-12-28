@@ -6,11 +6,79 @@ import (
 	"testing"
 
 	"github.com/vss96/punk-records/internal/domain"
+	"github.com/vss96/punk-records/internal/embedder"
 	"pgregory.net/rapid"
 )
 
 func envFromMap(m map[string]string) func(string) string {
 	return func(k string) string { return m[k] }
+}
+
+// Every setting reaches the embedder that uses it.
+func TestEmbedderSettings(t *testing.T) {
+	env := map[string]string{
+		"EMBEDDING_MODEL": " custom ", "EMBEDDING_DIMENSIONS": "512",
+		"OPENAI_API_KEY": " sk-test ", "OPENAI_BASE_URL": "https://openai.test",
+		"GEMINI_API_KEY": " gm-test ", "GEMINI_BASE_URL": "https://gemini.test",
+		"OLLAMA_URL": "http://ollama.test:11434", "OLLAMA_TASK_PROMPTS": "false",
+	}
+	want := embedder.Config{
+		Model: "custom", Dimensions: 512,
+		OpenAIAPIKey: "sk-test", OpenAIBaseURL: "https://openai.test",
+		GeminiAPIKey: "gm-test", GeminiBaseURL: "https://gemini.test",
+		OllamaURL: "http://ollama.test:11434",
+	}
+	for _, provider := range []string{"localhash", "openai", "gemini", "ollama"} {
+		env["EMBEDDING_PROVIDER"] = provider
+		cfg, err := ParseServerConfig(envFromMap(env))
+		if err != nil {
+			t.Errorf("%s: %v", provider, err)
+			continue
+		}
+		want.Provider = provider
+		want.DisableOllamaTaskPrompts = provider == "ollama" // read only for ollama
+		if got := cfg.Embedder(); got != want {
+			t.Errorf("%s: got %+v\nwant %+v", provider, got, want)
+		}
+	}
+	cfg, err := ParseServerConfig(envFromMap(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := cfg.Embedder(); e.Provider != "localhash" || e.OpenAIBaseURL != "https://api.openai.com" ||
+		e.GeminiBaseURL != "https://generativelanguage.googleapis.com" || e.OllamaURL != "http://localhost:11434" || e.DisableOllamaTaskPrompts {
+		t.Errorf("defaults: got %+v", e)
+	}
+}
+
+func TestDefaultContextFromEnvironment(t *testing.T) {
+	env := envFromMap(map[string]string{
+		"PUNK_COMPANY": " acme ", "PUNK_TEAM": " checkout ", "PUNK_UNIT": " payments ", "PUNK_FUNCTION": " engineering ",
+		"PUNK_USER": " alice ", "PUNK_SESSION_ID": " s-1 ", "PUNK_AGENT": " claude ",
+	})
+	want := domain.CallerContext{
+		CompanySlug: "acme", TeamSlug: "checkout", UnitSlug: "payments", FunctionSlug: "engineering",
+		User: "alice", SessionID: "s-1", Agent: "claude",
+	}
+	if cfg, err := ParseServerConfig(env); err != nil || cfg.DefaultContext != want {
+		t.Errorf("punkd: got %+v, %v; want %+v", cfg.DefaultContext, err, want)
+	}
+	if cfg, err := ParseMCPClientConfig(env); err != nil || cfg.DefaultContext != want {
+		t.Errorf("punk-mcp: got %+v, %v; want %+v", cfg.DefaultContext, err, want)
+	}
+}
+
+func TestPortLimits(t *testing.T) {
+	for port, valid := range map[string]bool{"0": true, "65535": true, "65536": false} {
+		if _, err := ParseServerConfig(envFromMap(map[string]string{"PUNK_ADDR": "127.0.0.1:" + port})); (err == nil) != valid {
+			t.Errorf("PUNK_ADDR with port %s: got %v, want valid = %v", port, err, valid)
+		}
+	}
+	for port, valid := range map[string]bool{"0": false, "1": true, "65535": true, "65536": false} {
+		if _, err := ParseMCPClientConfig(envFromMap(map[string]string{"PUNK_URL": "http://punk.test:" + port})); (err == nil) != valid {
+			t.Errorf("PUNK_URL with port %s: got %v, want valid = %v", port, err, valid)
+		}
+	}
 }
 
 func TestParseServerConfigDefaultsAndValidOverrides(t *testing.T) {

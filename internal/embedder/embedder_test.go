@@ -342,6 +342,11 @@ func TestOllamaDefaultDimensionsByModel(t *testing.T) {
 		{"mxbai-embed-large", 1024},
 		{"bge-m3", 1024},
 		{"custom-unknown-model", 768},
+		{"registry.ollama.ai/library/All-MiniLM:l6-v2", 384},
+		{"all-minilm@sha256:1b226e2802db", 384},
+		{"snowflake-arctic-embed2:568m", 1024},
+		{"qwen3-embedding:4b", 2560},
+		{"qwen3-embedding:8b", 4096},
 	}
 	for _, tc := range cases {
 		e, err := NewOllama("http://ollama.mock", tc.model, 0, true, nil)
