@@ -59,11 +59,7 @@ func (c *Client) checkProbe(ctx context.Context, path string) error {
 }
 
 func (c *Client) UpsertCompany(ctx context.Context, slug, name string) (*domain.Company, error) {
-	var out domain.Company
-	if err := c.doJSON(ctx, http.MethodPost, "/api/v1/companies", slugNameReq{Slug: slug, Name: name}, nil, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return call[domain.Company](ctx, c, http.MethodPost, "/api/v1/companies", slugNameReq{Slug: slug, Name: name}, nil)
 }
 
 func (c *Client) ListCompanies(ctx context.Context) ([]domain.Company, error) {
@@ -81,11 +77,7 @@ func (c *Client) UpsertUnit(ctx context.Context, companySlug, slug, name string)
 	if err != nil {
 		return nil, err
 	}
-	var out domain.Unit
-	if err := c.doJSON(ctx, http.MethodPost, path, slugNameReq{Slug: slug, Name: name}, nil, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return call[domain.Unit](ctx, c, http.MethodPost, path, slugNameReq{Slug: slug, Name: name}, nil)
 }
 
 func (c *Client) ListUnits(ctx context.Context, companySlug string) ([]domain.Unit, error) {
@@ -107,11 +99,7 @@ func (c *Client) UpsertTeam(ctx context.Context, companySlug, unitSlug, slug, na
 	if err != nil {
 		return nil, err
 	}
-	var out domain.Team
-	if err := c.doJSON(ctx, http.MethodPost, path, slugNameReq{Slug: slug, Name: name, UnitSlug: unitSlug}, nil, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return call[domain.Team](ctx, c, http.MethodPost, path, slugNameReq{Slug: slug, Name: name, UnitSlug: unitSlug}, nil)
 }
 
 func (c *Client) ListTeams(ctx context.Context, companySlug string) ([]domain.Team, error) {
@@ -133,11 +121,7 @@ func (c *Client) UpsertFunction(ctx context.Context, companySlug, slug, name str
 	if err != nil {
 		return nil, err
 	}
-	var out domain.Function
-	if err := c.doJSON(ctx, http.MethodPost, path, slugNameReq{Slug: slug, Name: name}, nil, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return call[domain.Function](ctx, c, http.MethodPost, path, slugNameReq{Slug: slug, Name: name}, nil)
 }
 
 func (c *Client) ListFunctions(ctx context.Context, companySlug string) ([]domain.Function, error) {
@@ -159,19 +143,11 @@ func (c *Client) GetOrgHierarchy(ctx context.Context, companySlug string) (*doma
 	if err != nil {
 		return nil, err
 	}
-	var out domain.OrgHierarchy
-	if err := c.doJSON(ctx, http.MethodGet, path, nil, nil, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return call[domain.OrgHierarchy](ctx, c, http.MethodGet, path, nil, nil)
 }
 
 func (c *Client) StoreFact(ctx context.Context, input domain.StoreFactInput) (*domain.StoreFactResult, error) {
-	var out domain.StoreFactResult
-	if err := c.doJSON(ctx, http.MethodPost, "/api/v1/facts", input, nil, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return call[domain.StoreFactResult](ctx, c, http.MethodPost, "/api/v1/facts", input, nil)
 }
 
 func (c *Client) SearchFacts(ctx context.Context, input domain.SearchFactsInput) ([]domain.ScoredFact, error) {
@@ -225,12 +201,8 @@ func (c *Client) ListFacts(ctx context.Context, input domain.ListFactsInput) ([]
 
 // GetFact fetches a fact of the caller's company by UUID.
 func (c *Client) GetFact(ctx context.Context, caller domain.CallerContext, id uuid.UUID) (*domain.Fact, error) {
-	var out domain.Fact
 	path := factPath(caller, id, "")
-	if err := c.doJSON(ctx, http.MethodGet, path, nil, &caller, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return call[domain.Fact](ctx, c, http.MethodGet, path, nil, &caller)
 }
 
 // ArchiveFact archives a fact of the caller's company by UUID.
@@ -240,11 +212,7 @@ func (c *Client) ArchiveFact(ctx context.Context, caller domain.CallerContext, i
 
 // VerifyFact records that a fact of the caller's company was checked and still holds.
 func (c *Client) VerifyFact(ctx context.Context, id uuid.UUID, input domain.VerifyFactInput) (*domain.Fact, error) {
-	var out domain.Fact
-	if err := c.doJSON(ctx, http.MethodPost, "/api/v1/facts/"+id.String()+"/verify", input, nil, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return call[domain.Fact](ctx, c, http.MethodPost, "/api/v1/facts/"+id.String()+"/verify", input, nil)
 }
 
 // ListProposals lists the facts of the caller's company that wait for review.
@@ -276,21 +244,13 @@ func (c *Client) RejectFact(ctx context.Context, caller domain.CallerContext, id
 }
 
 func (c *Client) reviewFact(ctx context.Context, caller domain.CallerContext, id uuid.UUID, action string) (*domain.Fact, error) {
-	var out domain.Fact
 	path := withCompany("/api/v1/proposals/"+id.String()+action, caller, nil)
-	if err := c.doJSON(ctx, http.MethodPost, path, nil, &caller, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return call[domain.Fact](ctx, c, http.MethodPost, path, nil, &caller)
 }
 
 // CreateKey creates a named API key and returns it with its secret.
 func (c *Client) CreateKey(ctx context.Context, input domain.CreateKeyInput) (*domain.CreatedKey, error) {
-	var out domain.CreatedKey
-	if err := c.doJSON(ctx, http.MethodPost, "/api/v1/keys", input, nil, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return call[domain.CreatedKey](ctx, c, http.MethodPost, "/api/v1/keys", input, nil)
 }
 
 // ListKeys lists every named API key, revoked ones included.
@@ -310,11 +270,7 @@ func (c *Client) RevokeKey(ctx context.Context, name string) (*domain.APIKey, er
 	if err != nil {
 		return nil, err
 	}
-	var out domain.APIKey
-	if err := c.doJSON(ctx, http.MethodPost, "/api/v1/keys/"+name+"/revoke", nil, nil, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return call[domain.APIKey](ctx, c, http.MethodPost, "/api/v1/keys/"+name+"/revoke", nil, nil)
 }
 
 // companyPath builds /api/v1/companies/{company}<suffix>, rejecting a blank
@@ -346,6 +302,15 @@ func withCompany(path string, caller domain.CallerContext, q url.Values) string 
 		path += "?" + q.Encode()
 	}
 	return path
+}
+
+// call sends a request like doJSON and returns the response decoded as a T.
+func call[T any](ctx context.Context, c *Client, method, path string, body any, caller *domain.CallerContext) (*T, error) {
+	var out T
+	if err := c.doJSON(ctx, method, path, body, caller, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 // doJSON sends a request and decodes the JSON response into out. caller, when

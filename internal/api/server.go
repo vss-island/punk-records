@@ -1,3 +1,4 @@
+// Package api is the REST API of punkd: its HTTP server and a typed client.
 package api
 
 import (
@@ -81,40 +82,53 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /healthz", s.handleHealth)
 	s.mux.HandleFunc("GET /readyz", s.handleReady)
 
-	s.mux.Handle("POST /api/v1/companies", s.requireAuth(http.HandlerFunc(s.handleUpsertCompany)))
-	s.mux.Handle("GET /api/v1/companies", s.requireAuth(http.HandlerFunc(s.handleListCompanies)))
+	s.route("POST /api/v1/companies", s.handleUpsertCompany)
+	s.route("GET /api/v1/companies", s.handleListCompanies)
 
-	s.mux.Handle("POST /api/v1/companies/{company}/units", s.requireAuth(http.HandlerFunc(s.handleUpsertUnit)))
-	s.mux.Handle("GET /api/v1/companies/{company}/units", s.requireAuth(http.HandlerFunc(s.handleListUnits)))
+	s.route("POST /api/v1/companies/{company}/units", s.handleUpsertUnit)
+	s.route("GET /api/v1/companies/{company}/units", s.handleListUnits)
 
-	s.mux.Handle("POST /api/v1/companies/{company}/teams", s.requireAuth(http.HandlerFunc(s.handleUpsertTeam)))
-	s.mux.Handle("GET /api/v1/companies/{company}/teams", s.requireAuth(http.HandlerFunc(s.handleListTeams)))
+	s.route("POST /api/v1/companies/{company}/teams", s.handleUpsertTeam)
+	s.route("GET /api/v1/companies/{company}/teams", s.handleListTeams)
 
-	s.mux.Handle("POST /api/v1/companies/{company}/functions", s.requireAuth(http.HandlerFunc(s.handleUpsertFunction)))
-	s.mux.Handle("GET /api/v1/companies/{company}/functions", s.requireAuth(http.HandlerFunc(s.handleListFunctions)))
+	s.route("POST /api/v1/companies/{company}/functions", s.handleUpsertFunction)
+	s.route("GET /api/v1/companies/{company}/functions", s.handleListFunctions)
 
-	s.mux.Handle("GET /api/v1/companies/{company}/org", s.requireAuth(http.HandlerFunc(s.handleGetOrgHierarchy)))
+	s.route("GET /api/v1/companies/{company}/org", s.handleGetOrgHierarchy)
 
-	s.mux.Handle("POST /api/v1/facts", s.requireAuth(http.HandlerFunc(s.handleStoreFact)))
-	s.mux.Handle("POST /api/v1/facts/batch", s.requireAuth(http.HandlerFunc(s.handleStoreFacts)))
-	s.mux.Handle("POST /api/v1/reembed", s.requireAuth(http.HandlerFunc(s.handleReembed)))
-	s.mux.Handle("POST /api/v1/facts/search", s.requireAuth(http.HandlerFunc(s.handleSearchFacts)))
-	s.mux.Handle("GET /api/v1/facts", s.requireAuth(http.HandlerFunc(s.handleListFacts)))
-	s.mux.Handle("GET /api/v1/facts/{id}", s.requireAuth(http.HandlerFunc(s.handleGetFact)))
-	s.mux.Handle("POST /api/v1/facts/{id}/archive", s.requireAuth(http.HandlerFunc(s.handleArchiveFact)))
-	s.mux.Handle("POST /api/v1/facts/{id}/verify", s.requireAuth(http.HandlerFunc(s.handleVerifyFact)))
+	s.route("POST /api/v1/facts", s.handleStoreFact)
+	s.route("POST /api/v1/facts/batch", s.handleStoreFacts)
+	s.route("POST /api/v1/reembed", s.handleReembed)
+	s.route("POST /api/v1/facts/search", s.handleSearchFacts)
+	s.route("GET /api/v1/facts", s.handleListFacts)
+	s.route("GET /api/v1/facts/{id}", s.handleGetFact)
+	s.route("POST /api/v1/facts/{id}/archive", s.handleArchiveFact)
+	s.route("POST /api/v1/facts/{id}/verify", s.handleVerifyFact)
 
-	s.mux.Handle("GET /api/v1/proposals", s.requireAuth(http.HandlerFunc(s.handleListProposals)))
-	s.mux.Handle("POST /api/v1/proposals/{id}/approve", s.requireAuth(s.handleReview((*service.Service).ApproveFact)))
-	s.mux.Handle("POST /api/v1/proposals/{id}/reject", s.requireAuth(s.handleReview((*service.Service).RejectFact)))
+	s.route("GET /api/v1/proposals", s.handleListProposals)
+	s.route("POST /api/v1/proposals/{id}/approve", s.handleReview((*service.Service).ApproveFact))
+	s.route("POST /api/v1/proposals/{id}/reject", s.handleReview((*service.Service).RejectFact))
 
-	s.mux.Handle("POST /api/v1/keys", s.requireAuth(http.HandlerFunc(s.handleCreateKey)))
-	s.mux.Handle("GET /api/v1/keys", s.requireAuth(http.HandlerFunc(s.handleListKeys)))
-	s.mux.Handle("POST /api/v1/keys/{name}/revoke", s.requireAuth(http.HandlerFunc(s.handleRevokeKey)))
+	s.route("POST /api/v1/keys", s.handleCreateKey)
+	s.route("GET /api/v1/keys", s.handleListKeys)
+	s.route("POST /api/v1/keys/{name}/revoke", s.handleRevokeKey)
 
 	if s.mcpHandler != nil {
 		s.mux.Handle("/mcp", s.requireAuth(s.mcpHandler))
 	}
+}
+
+// handlerFunc handles an API request. It either writes the response and returns
+// nil, or writes nothing and returns the error for the client.
+type handlerFunc func(w http.ResponseWriter, r *http.Request) error
+
+// route registers h for requests that pass authentication.
+func (s *Server) route(pattern string, h handlerFunc) {
+	s.mux.Handle(pattern, s.requireAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := h(w, r); err != nil {
+			s.respondError(w, r, err)
+		}
+	})))
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
@@ -140,139 +154,142 @@ type slugNameReq struct {
 	UnitSlug string `json:"unit_slug,omitempty"`
 }
 
-func (s *Server) handleUpsertCompany(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleUpsertCompany(w http.ResponseWriter, r *http.Request) error {
 	var req slugNameReq
 	if err := decodeJSON(w, r, &req); err != nil {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 	co, err := s.as(r).UpsertCompany(r.Context(), req.Slug, req.Name)
 	if err != nil {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 	writeJSON(w, http.StatusOK, co)
+	return nil
 }
 
-func (s *Server) handleListCompanies(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleListCompanies(w http.ResponseWriter, r *http.Request) error {
 	cos, err := s.as(r).ListCompanies(r.Context())
 	if err != nil {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"companies": cos})
+	return nil
 }
 
-func (s *Server) handleUpsertUnit(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleUpsertUnit(w http.ResponseWriter, r *http.Request) error {
 	var req slugNameReq
 	if err := decodeJSON(w, r, &req); err != nil {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 	u, err := s.as(r).UpsertUnit(r.Context(), r.PathValue("company"), req.Slug, req.Name)
 	if err != nil {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 	writeJSON(w, http.StatusOK, u)
+	return nil
 }
 
-func (s *Server) handleListUnits(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleListUnits(w http.ResponseWriter, r *http.Request) error {
 	units, err := s.as(r).ListUnits(r.Context(), r.PathValue("company"))
 	if err != nil {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"units": units})
+	return nil
 }
 
-func (s *Server) handleUpsertTeam(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleUpsertTeam(w http.ResponseWriter, r *http.Request) error {
 	var req slugNameReq
 	if err := decodeJSON(w, r, &req); err != nil {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 	team, err := s.as(r).UpsertTeam(r.Context(), r.PathValue("company"), req.UnitSlug, req.Slug, req.Name)
 	if err != nil {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 	writeJSON(w, http.StatusOK, team)
+	return nil
 }
 
-func (s *Server) handleListTeams(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleListTeams(w http.ResponseWriter, r *http.Request) error {
 	teams, err := s.as(r).ListTeams(r.Context(), r.PathValue("company"))
 	if err != nil {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"teams": teams})
+	return nil
 }
 
-func (s *Server) handleUpsertFunction(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleUpsertFunction(w http.ResponseWriter, r *http.Request) error {
 	var req slugNameReq
 	if err := decodeJSON(w, r, &req); err != nil {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 	fn, err := s.as(r).UpsertFunction(r.Context(), r.PathValue("company"), req.Slug, req.Name)
 	if err != nil {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 	writeJSON(w, http.StatusOK, fn)
+	return nil
 }
 
-func (s *Server) handleListFunctions(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleListFunctions(w http.ResponseWriter, r *http.Request) error {
 	funcs, err := s.as(r).ListFunctions(r.Context(), r.PathValue("company"))
 	if err != nil {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"functions": funcs})
+	return nil
 }
 
-func (s *Server) handleGetOrgHierarchy(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleGetOrgHierarchy(w http.ResponseWriter, r *http.Request) error {
 	org, err := s.as(r).GetOrgHierarchy(r.Context(), r.PathValue("company"))
 	if err != nil {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 	writeJSON(w, http.StatusOK, org)
+	return nil
 }
 
-func (s *Server) handleStoreFact(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleStoreFact(w http.ResponseWriter, r *http.Request) error {
 	var req domain.StoreFactInput
 	if err := decodeJSON(w, r, &req); err != nil {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 	req.Context = ContextFromHeaders(r).Merge(req.Context)
 	res, err := s.as(r).StoreFact(r.Context(), req)
 	if err != nil {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 	status := http.StatusCreated
 	if res.Deduplicated {
 		status = http.StatusOK
 	}
 	writeJSON(w, status, res)
+	return nil
 }
 
-func (s *Server) handleSearchFacts(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleSearchFacts(w http.ResponseWriter, r *http.Request) error {
 	var req domain.SearchFactsInput
 	if err := decodeJSON(w, r, &req); err != nil {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 	req.Context = ContextFromHeaders(r).Merge(req.Context)
 	results, err := s.as(r).SearchFacts(r.Context(), req)
 	if err != nil {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"results": results})
+	return nil
+}
+
+// pathID parses the {id} of the request's path.
+func pathID(r *http.Request) (uuid.UUID, error) {
+	id, err := uuid.Parse(r.PathValue("id"))
+	if err != nil {
+		return uuid.Nil, domain.ErrInvalidInput
+	}
+	return id, nil
 }
 
 // pageParams reads the limit and offset query parameters, 0 if not given.
@@ -287,7 +304,7 @@ func pageParams(q url.Values) (limit, offset int, err error) {
 	return limit, offset, nil
 }
 
-func (s *Server) handleListFacts(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleListFacts(w http.ResponseWriter, r *http.Request) error {
 	q := r.URL.Query()
 	caller := ContextFromHeaders(r).Merge(domain.CallerContext{
 		CompanySlug:  q.Get("company"),
@@ -298,8 +315,7 @@ func (s *Server) handleListFacts(w http.ResponseWriter, r *http.Request) {
 
 	limit, offset, err := pageParams(q)
 	if err != nil {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 
 	facts, err := s.as(r).ListFacts(r.Context(), domain.ListFactsInput{
@@ -310,58 +326,54 @@ func (s *Server) handleListFacts(w http.ResponseWriter, r *http.Request) {
 		Offset:    offset,
 	})
 	if err != nil {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"facts": facts})
+	return nil
 }
 
-func (s *Server) handleGetFact(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(r.PathValue("id"))
+func (s *Server) handleGetFact(w http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r)
 	if err != nil {
-		s.respondError(w, r, domain.ErrInvalidInput)
-		return
+		return err
 	}
 	fact, err := s.as(r).GetFact(r.Context(), factCaller(r), id)
 	if err != nil {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 	writeJSON(w, http.StatusOK, fact)
+	return nil
 }
 
-func (s *Server) handleArchiveFact(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(r.PathValue("id"))
+func (s *Server) handleArchiveFact(w http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r)
 	if err != nil {
-		s.respondError(w, r, domain.ErrInvalidInput)
-		return
+		return err
 	}
 	if err := s.as(r).ArchiveFact(r.Context(), factCaller(r), id); err != nil {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "archived"})
+	return nil
 }
 
-func (s *Server) handleVerifyFact(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(r.PathValue("id"))
+func (s *Server) handleVerifyFact(w http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r)
 	if err != nil {
-		s.respondError(w, r, domain.ErrInvalidInput)
-		return
+		return err
 	}
 	var req domain.VerifyFactInput
 	// Everything in the body is optional, so an empty one is fine too.
 	if err := decodeJSON(w, r, &req); err != nil && !errors.Is(err, io.EOF) {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 	req.Context = factCaller(r).Merge(req.Context)
 	fact, err := s.as(r).VerifyFact(r.Context(), id, req)
 	if err != nil {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 	writeJSON(w, http.StatusOK, fact)
+	return nil
 }
 
 // factCaller is the caller context of a request for one fact by ID: the
@@ -394,7 +406,7 @@ func SetContextHeaders(h http.Header, caller domain.CallerContext) {
 // others (say, a newline); SetContextHeaders leaves it out rather than make
 // the request fail before it is sent.
 func validHeaderValue(v string) bool {
-	for i := 0; i < len(v); i++ {
+	for i := range len(v) {
 		if b := v[i]; (b < ' ' && b != '\t') || b == 0x7f {
 			return false
 		}
@@ -490,25 +502,27 @@ func unwrapResponseWriter(w http.ResponseWriter) http.ResponseWriter {
 	}
 }
 
+// decodeJSON decodes the request's body, a single JSON value, into dst.
 func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 	r.Body = http.MaxBytesReader(unwrapResponseWriter(w), r.Body, maxRequestBodyBytes)
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
-		var maxErr *http.MaxBytesError
-		if errors.As(err, &maxErr) {
-			return fmt.Errorf("request body exceeds %d bytes: %w", maxErr.Limit, errRequestBodyTooLarge)
-		}
-		return errors.Join(domain.ErrInvalidInput, err)
+		return bodyError(err, errors.Join(domain.ErrInvalidInput, err))
 	}
 	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-		var maxErr *http.MaxBytesError
-		if errors.As(err, &maxErr) {
-			return fmt.Errorf("request body exceeds %d bytes: %w", maxErr.Limit, errRequestBodyTooLarge)
-		}
-		return fmt.Errorf("request body must contain a single JSON value: %w", domain.ErrInvalidInput)
+		return bodyError(err, fmt.Errorf("request body must contain a single JSON value: %w", domain.ErrInvalidInput))
 	}
 	return nil
+}
+
+// bodyError is the error for a body that failed to decode with err: that it is
+// too large, if that is why, or else otherwise.
+func bodyError(err, otherwise error) error {
+	if tooLarge, ok := errors.AsType[*http.MaxBytesError](err); ok {
+		return fmt.Errorf("request body exceeds %d bytes: %w", tooLarge.Limit, errRequestBodyTooLarge)
+	}
+	return otherwise
 }
 
 func writeJSON(w http.ResponseWriter, status int, payload any) {
