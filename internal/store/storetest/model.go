@@ -352,6 +352,17 @@ func runModel(t *rapid.T, st store.Store) {
 				t.Fatalf("Search: %v", err)
 			}
 			m.checkRanked(t, got, q.Status, q.Scopes, q.Weights.WeightFor, q.UnverifiedWeight, q.Query, q.Tags, q.ScopeWideOnly, q.MinSimilarity, q.PerScopeLimit, q.Limit)
+
+			ranked, wide, err := st.SearchWithScopeWide(ctx, q)
+			if err != nil {
+				t.Fatalf("SearchWithScopeWide: %v", err)
+			}
+			m.checkRanked(t, ranked, q.Status, q.Scopes, q.Weights.WeightFor, q.UnverifiedWeight, q.Query, q.Tags, q.ScopeWideOnly, q.MinSimilarity, q.PerScopeLimit, q.Limit)
+			if q.Limit >= 2 && len(ranked) == q.Limit {
+				m.checkRanked(t, wide, q.Status, q.Scopes, q.Weights.WeightFor, q.UnverifiedWeight, q.Query, q.Tags, true, q.MinSimilarity, q.PerScopeLimit, q.Limit)
+			} else if len(wide) != 0 {
+				t.Fatalf("SearchWithScopeWide returned %d scope-wide facts, though the %d results don't fill the limit %d", len(wide), len(ranked), q.Limit)
+			}
 		},
 	})
 }

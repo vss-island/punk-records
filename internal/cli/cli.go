@@ -318,6 +318,16 @@ func (a *App) runDoctor(ctx context.Context, args []string) error {
 	readyErr := client.Ready(ctx)
 	check("readyz", readyErr, "storage backend ready", "Check punkd logs and DATABASE_URL connectivity")
 
+	server, versionErr := client.Version(ctx)
+	switch {
+	case versionErr == nil && !version.Mismatch(server, version.Short()):
+		check("version", nil, fmt.Sprintf("punkd %s, punk %s", server, version.Short()), "")
+	case versionErr == nil:
+		printText(a.Stdout, "[WARN] %-14s punkd is %s but punk is %s; use one version of both, and upgrade punkd first\n", "version", server, version.Short())
+	case errors.Is(versionErr, domain.ErrNotFound):
+		printText(a.Stdout, "[WARN] %-14s punkd is older than v0.4.0; upgrade it before punk and punk-mcp\n", "version")
+	} // any other error also fails the checks below, which say what to do
+
 	if cfg.DefaultContext.CompanySlug == "" {
 		companies, authErr := client.ListCompanies(ctx)
 		hint := "Verify punkd is reachable"
