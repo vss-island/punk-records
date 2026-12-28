@@ -16,7 +16,7 @@ With real semantic search (PostgreSQL + `pgvector` + Ollama + `punkd`, no extern
 docker compose --profile ollama up -d
 ```
 
-This runs the latest released image. Add `--build` to run your checkout instead. Compose then keeps using that build, until `docker compose pull` fetches the release again.
+This runs the latest released image. Add `--build` to run your checkout instead. Compose then keeps using that build, until `docker compose pull` fetches the release again, even if `PUNK_IMAGE` names a version. To keep the two apart, give your build its own name: `PUNK_IMAGE=punk-records:dev docker compose --profile ollama up -d --build`.
 
 Compose publishes `punkd`, PostgreSQL, and Ollama on `127.0.0.1` only. To let other machines reach `punkd`, set `PUNK_API_KEY` and `PUNK_BIND=0.0.0.0`.
 
@@ -46,7 +46,7 @@ On Kubernetes, use [the Helm chart](kubernetes.md) instead.
 
 ## Upgrade
 
-Upgrade `punkd` before `punk` and `punk-mcp`. It rejects request fields it doesn't know, so a newer client can fail against an older `punkd`. Migrations run when it starts.
+Upgrade `punkd` before `punk` and `punk-mcp`. It rejects request fields it doesn't know, so a newer client can fail against an older `punkd`. `punk doctor` warns when `punkd` and `punk` are different releases. Migrations run when it starts.
 
 With Docker Compose, get the latest release with `docker compose pull`, then run your `docker compose up` command again. Set `PUNK_IMAGE` to stay on one version, such as `ghcr.io/vss96/punk-records:0.3.0`.
 

@@ -23,7 +23,7 @@ None helped on every crowd. The text doesn't reliably say whether a fact is gene
 
 1. **A fact can be marked `scope_wide`** when it is stored: it answers general questions about its scope, not only about one service in it. It is a boolean, false by default, in REST, MCP, `punk store --scope-wide`, and import and export. Migration `007_scope_wide.sql` adds the column.
 2. **A search that fills its limit gives every second place to marked facts.** The best match stays first. The second, fourth, and so on go to the best marked facts not placed yet, as long as there are any above the similarity floor. The scores don't change, so results are no longer always in `final_score` order.
-3. **A second store query finds the marked facts**, with the same scopes, weights, and floor. It is skipped when the first returns fewer facts than the limit, since those are all the matches.
+3. **A second store query finds the marked facts**, with the same scopes, weights, and floor. It is skipped when the first returns fewer facts than the limit, since those are all the matches. Both run in one read-only `REPEATABLE READ` transaction, so a search never returns a fact together with its replacement.
 4. **Unmarked facts are searched as before.** To mark an existing fact, store it again with `scope_wide` and `supersedes_fact_id`. A replacement keeps the mark only if `dedup_mode: supersede` picked the old fact, since that caller never saw it.
 
 ## Measurements

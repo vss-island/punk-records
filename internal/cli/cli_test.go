@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -18,6 +19,7 @@ import (
 	"github.com/vss96/punk-records/internal/embedder"
 	"github.com/vss96/punk-records/internal/service"
 	"github.com/vss96/punk-records/internal/store/memory"
+	"github.com/vss96/punk-records/internal/version"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -273,6 +275,35 @@ func TestCLIDoctorChecksAuthWithoutCompany(t *testing.T) {
 	})
 	if code := appGood.Run(ctx, []string{"doctor"}); code != 0 || !strings.Contains(stdout.String(), "[OK]   auth") || !strings.Contains(stdout.String(), "[WARN] context") {
 		t.Fatalf("doctor good auth without company: code=%d out=%q err=%q", code, stdout.String(), stderr.String())
+	}
+}
+
+func TestCLIDoctorComparesVersions(t *testing.T) {
+	own := version.Version
+	t.Cleanup(func() { version.Version = own })
+	version.Version = "v0.4.0"
+
+	for name, tc := range map[string]struct {
+		status     int
+		body, want string
+	}{
+		"same release":  {http.StatusOK, `{"version":"v0.4.0"}`, "[OK]   version        punkd v0.4.0, punk v0.4.0\n"},
+		"other release": {http.StatusOK, `{"version":"v0.5.0"}`, "[WARN] version        punkd is v0.5.0 but punk is v0.4.0"},
+		"no such route": {http.StatusNotFound, "404 page not found", "[WARN] version        punkd is older than v0.4.0"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			app, stdout, _ := newTestApp(t, "", nil)
+			punkd := app.HTTPClient.Transport
+			app.HTTPClient = &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				if r.URL.Path != "/api/v1/version" {
+					return punkd.RoundTrip(r)
+				}
+				return &http.Response{StatusCode: tc.status, Body: io.NopCloser(strings.NewReader(tc.body)), Request: r}, nil
+			})}
+			if code := app.Run(context.Background(), []string{"doctor"}); code != 0 || !strings.Contains(stdout.String(), tc.want) {
+				t.Errorf("doctor: code=%d out=%q, want %q and exit 0", code, stdout, tc.want)
+			}
+		})
 	}
 }
 

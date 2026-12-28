@@ -4,6 +4,7 @@ go_library(
     visibility = [
         "//cmd/punk-mcp:all",
         "//cmd/punkd:all",
+        "//internal/api:all",
         "//internal/cli:all",
         "//internal/mcpserver:all",
     ],
