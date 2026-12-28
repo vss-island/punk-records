@@ -20,5 +20,6 @@ go_test(
         ":config",
         "///third_party/go/pgregory.net_rapid//:rapid",
         "//internal/domain",
+        "//internal/embedder",
     ],
 )

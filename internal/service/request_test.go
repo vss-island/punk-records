@@ -28,6 +28,11 @@ func (s *spyStore) Search(ctx context.Context, q store.SearchQuery) ([]domain.Sc
 	return s.Store.Search(ctx, q)
 }
 
+func (s *spyStore) SearchWithScopeWide(ctx context.Context, q store.SearchQuery) ([]domain.ScoredFact, []domain.ScoredFact, error) {
+	s.searched = append(s.searched, q)
+	return s.Store.SearchWithScopeWide(ctx, q)
+}
+
 // spyEmbedder keeps every text it was given.
 type spyEmbedder struct {
 	embedder.Embedder

@@ -23,7 +23,10 @@ go_library(
 
 go_test(
     name = "embedder_test",
-    srcs = ["embedder_test.go"],
+    srcs = [
+        "embedder_test.go",
+        "provider_test.go",
+    ],
     deps = [
         ":embedder",
         "//internal/domain",

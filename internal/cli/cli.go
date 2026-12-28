@@ -197,10 +197,13 @@ func parseFlagsInterspersed(fs *flag.FlagSet, args []string) error {
 			if bf, ok := f.Value.(interface{ IsBoolFlag() bool }); ok && bf.IsBoolFlag() {
 				continue
 			}
-			if i+1 < len(args) {
-				i++
-				flagArgs = append(flagArgs, args[i])
+			if i+1 == len(args) {
+				// Its value is missing, which fs.Parse reports, unless the "--"
+				// added below follows and passes for the value.
+				return fs.Parse(flagArgs)
 			}
+			i++
+			flagArgs = append(flagArgs, args[i])
 			continue
 		}
 		posArgs = append(posArgs, arg)

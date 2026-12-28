@@ -1,6 +1,6 @@
 //go:build e2e
 
-// Package e2e drives the real punkd and punk-mcp binaries the way agents and
+// Package e2e drives the real punkd, punk-mcp and punk binaries the way agents and
 // operators do: REST to seed the org, the stdio MCP adapter for one agent, the
 // Streamable HTTP /mcp endpoint for another, and SIGTERM to stop the daemon.
 //
@@ -34,18 +34,20 @@ import (
 
 const apiKey = "e2e-secret"
 
-// PUNK_E2E_PUNKD_BIN and PUNK_E2E_PUNK_MCP_BIN let callers (such as Please)
+// PUNK_E2E_PUNKD_BIN, PUNK_E2E_PUNK_MCP_BIN and PUNK_E2E_PUNK_BIN let callers (such as Please)
 // supply prebuilt binaries instead of compiling them via `go build`. When
 // running via `go test ./e2e/...`, pass absolute paths because Go executes
 // tests with CWD set to `e2e/`.
 var (
 	punkdBin   string
 	punkMCPBin string
+	punkBin    string
 )
 
 func TestMain(m *testing.M) {
 	punkdBin = strings.TrimSpace(os.Getenv("PUNK_E2E_PUNKD_BIN"))
 	punkMCPBin = strings.TrimSpace(os.Getenv("PUNK_E2E_PUNK_MCP_BIN"))
+	punkBin = strings.TrimSpace(os.Getenv("PUNK_E2E_PUNK_BIN"))
 
 	var tmpDir string
 	fail := func(format string, args ...any) {
@@ -56,7 +58,7 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 
-	if punkdBin == "" || punkMCPBin == "" {
+	if punkdBin == "" || punkMCPBin == "" || punkBin == "" {
 		dir, err := os.MkdirTemp("", "punk-e2e-bin-")
 		if err != nil {
 			fail("%v", err)
@@ -68,6 +70,7 @@ func TestMain(m *testing.M) {
 		}{
 			{"punkd", &punkdBin},
 			{"punk-mcp", &punkMCPBin},
+			{"punk", &punkBin},
 		} {
 			if *spec.dst != "" {
 				continue
@@ -87,6 +90,10 @@ func TestMain(m *testing.M) {
 		fail("%v", err)
 	}
 	if punkMCPBin, err = filepath.Abs(punkMCPBin); err != nil {
+		fail("%v", err)
+	}
+
+	if punkBin, err = filepath.Abs(punkBin); err != nil {
 		fail("%v", err)
 	}
 

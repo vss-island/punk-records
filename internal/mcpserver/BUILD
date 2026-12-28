@@ -4,6 +4,7 @@ go_test(
         "backend_test.go",
         "get_fact_test.go",
         "http_test.go",
+        "tools_test.go",
     ],
     external = True,
     deps = [

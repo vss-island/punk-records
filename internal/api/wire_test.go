@@ -17,6 +17,7 @@ import (
 	"github.com/vss96/punk-records/internal/embedder"
 	"github.com/vss96/punk-records/internal/service"
 	"github.com/vss96/punk-records/internal/store/memory"
+	"github.com/vss96/punk-records/internal/version"
 )
 
 var (
@@ -42,8 +43,9 @@ func TestClientRequests(t *testing.T) {
 		inHeaders  bool   // the caller goes in X-Punk-* headers
 		answerWith string // a fact if empty, which other results decode as empty
 	}{
-		"Health": {call: func(c *Client) error { return c.Health(ctx) }, request: "GET /healthz", answerWith: `{"status":"ok"}`},
-		"Ready":  {call: func(c *Client) error { return c.Ready(ctx) }, request: "GET /readyz", answerWith: `{"status":"ok"}`},
+		"Health":  {call: func(c *Client) error { return c.Health(ctx) }, request: "GET /healthz", answerWith: `{"status":"ok"}`},
+		"Ready":   {call: func(c *Client) error { return c.Ready(ctx) }, request: "GET /readyz", answerWith: `{"status":"ok"}`},
+		"Version": {call: func(c *Client) error { _, err := c.Version(ctx); return err }, request: "GET /api/v1/version"},
 		"UpsertCompany": {
 			call:    func(c *Client) error { _, err := c.UpsertCompany(ctx, "acme", "Acme"); return err },
 			request: "POST /api/v1/companies", body: `{"slug":"acme","name":"Acme"}`,
@@ -277,7 +279,7 @@ func TestClientReportsUnusableAnswers(t *testing.T) {
 	}{
 		"no answer": {func(*http.Request) (*http.Response, error) { return nil, refused }, refused},
 		"an answer cut short": {func(*http.Request) (*http.Response, error) {
-			return &http.Response{StatusCode: 200, Body: brokenBody{}}, nil
+			return &http.Response{StatusCode: http.StatusOK, Body: brokenBody{}}, nil
 		}, io.ErrUnexpectedEOF},
 	} {
 		c := NewClient("http://punkd.test", "", &http.Client{Transport: roundTripFunc(tc.answer)})
@@ -444,7 +446,7 @@ func TestFailedBatchIsLogged(t *testing.T) {
 	logs.Reset()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("POST", "/api/v1/facts/batch", strings.NewReader(body)).WithContext(ctx))
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/v1/facts/batch", strings.NewReader(body)).WithContext(ctx))
 	if logs.Len() > 0 {
 		t.Errorf("logged a request that its caller cancelled: %s", logs.String())
 	}
@@ -472,5 +474,39 @@ func TestNoMCPHandler(t *testing.T) {
 	h, _ := seededServer(t, io.Discard, embedder.NewLocalHash(64))
 	if rec := send(h, "POST", "/mcp", "{}", nil); rec.Code != http.StatusNotFound {
 		t.Errorf("got %d, want 404", rec.Code)
+	}
+}
+
+// Setting up an org answers with what was stored.
+func TestUpsertsAnswerWithTheEntity(t *testing.T) {
+	ctx := context.Background()
+	h := NewServer(service.New(memory.New(), embedder.NewLocalHash(64)), "", nil).Handler()
+	c := NewClient("http://punkd.test", "", newHandlerHTTPClient(h))
+	company, err := c.UpsertCompany(ctx, "acme", "Acme")
+	if err != nil || company.ID == uuid.Nil || company.Slug != "acme" || company.Name != "Acme" {
+		t.Errorf("company: %+v, %v", company, err)
+	}
+	unit, err := c.UpsertUnit(ctx, "acme", "payments", "Payments")
+	if err != nil || unit.ID == uuid.Nil || unit.Slug != "payments" || unit.Name != "Payments" {
+		t.Fatalf("unit: %+v, %v", unit, err)
+	}
+	team, err := c.UpsertTeam(ctx, "acme", "payments", "checkout", "Checkout")
+	if err != nil || team.ID == uuid.Nil || team.Slug != "checkout" || team.Name != "Checkout" || team.UnitID != unit.ID || team.UnitSlug != "payments" {
+		t.Errorf("team: %+v, %v", team, err)
+	}
+	fn, err := c.UpsertFunction(ctx, "acme", "eng", "Engineering")
+	if err != nil || fn.ID == uuid.Nil || fn.Slug != "eng" || fn.Name != "Engineering" {
+		t.Errorf("function: %+v, %v", fn, err)
+	}
+}
+
+// The version tells an operator what runs, and nobody else.
+func TestVersionNeedsTheKey(t *testing.T) {
+	h := newHandlerHTTPClient(NewServer(service.New(memory.New(), embedder.NewLocalHash(64)), "secret", nil).Handler())
+	if got, err := NewClient("http://punkd.test", "secret", h).Version(context.Background()); err != nil || got != version.Short() {
+		t.Errorf("got %q, %v; want %q", got, err, version.Short())
+	}
+	if _, err := NewClient("http://punkd.test", "", h).Version(context.Background()); !errors.Is(err, domain.ErrUnauthorized) {
+		t.Errorf("without a key: got %v, want ErrUnauthorized", err)
 	}
 }

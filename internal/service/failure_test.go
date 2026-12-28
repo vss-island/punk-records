@@ -87,6 +87,13 @@ func (s faultyStore) Search(ctx context.Context, q store.SearchQuery) ([]domain.
 	return attempt(s.faults, func() ([]domain.ScoredFact, error) { return s.Store.Search(ctx, q) })
 }
 
+func (s faultyStore) SearchWithScopeWide(ctx context.Context, q store.SearchQuery) ([]domain.ScoredFact, []domain.ScoredFact, error) {
+	if err := s.next(); err != nil {
+		return nil, nil, err
+	}
+	return s.Store.SearchWithScopeWide(ctx, q)
+}
+
 func (s faultyStore) ListOtherEmbeddings(ctx context.Context, company uuid.UUID, model string, dim, limit int) ([]domain.Fact, int, error) {
 	if err := s.next(); err != nil {
 		return nil, 0, err
