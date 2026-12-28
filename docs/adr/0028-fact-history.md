@@ -11,7 +11,7 @@ A replaced fact is kept, and names its replacement in `superseded_by`. That link
 
 1. **Reading a fact by ID also returns its history**: every fact in its chain of replacements, oldest first, itself included. This applies to `get_fact`, `GET /api/v1/facts/{id}`, and `punk get`. A fact that neither replaced another nor was replaced has none.
 2. **A version is short**: ID, status, content, dates, and author. Its ID leads to the rest. Content over 500 characters is cut and marked `content_truncated`, in structured output too.
-3. **At most 50 versions are returned.** A longer history keeps the current version and those nearest to the fact, and `history_omitted` counts the rest. Reading a version at the edge shows the ones around it.
+3. **At most 50 versions are returned.** A longer history keeps the current version and those nearest to the fact, and `history_omitted` counts the rest, which came before the first one listed or between the last two. Reading a version at the edge shows the ones around it.
 4. **Only real replacements count.** A proposed fact joins the chain when it is approved, and a rejected one never does.
 5. **No schema change.** The store walks `superseded_by` both ways in one snapshot, using the index from migration 002, so facts replaced before this release have a history too.
 

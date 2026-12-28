@@ -185,7 +185,7 @@ func factDetail(f domain.Fact) string {
 			sb.WriteString("- " + versionEntry(v, v.ID == f.ID) + "\n")
 		}
 		if f.HistoryOmitted > 0 {
-			sb.WriteString("The versions left out are far from this fact; call get_fact with an id above to see those near it.\n")
+			sb.WriteString("The versions left out came before the first one above, or between the last two; call get_fact with one of those ids to see them.\n")
 		}
 	}
 	return sb.String()

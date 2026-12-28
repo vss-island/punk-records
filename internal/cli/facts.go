@@ -307,7 +307,7 @@ func (a *App) printHistory(f domain.Fact) {
 	}
 	printText(a.Stdout, "\nHistory, oldest first")
 	if f.HistoryOmitted > 0 {
-		printText(a.Stdout, " (%d versions far from this one left out)", f.HistoryOmitted)
+		printText(a.Stdout, " (%d left out, before the first or between the last two)", f.HistoryOmitted)
 	}
 	printText(a.Stdout, ":\n")
 	for _, v := range f.History {

@@ -257,7 +257,7 @@ Fetch a single fact of the caller's company by UUID (`200 OK`).
     {"id": "...", "status": "active", "content": "Checkout's pool limit is 20", "created_at": "2026-12-22T09:00:00Z", "created_by": "bob"}
   ]
   ```
-  A version can also have `created_by_key`, `source_agent`, and `expires_at`. Content over 500 characters is cut, and the version then has `"content_truncated": true`; fetch it by its ID for the rest. A history of more than 50 versions keeps the current one and those nearest to this fact, and `history_omitted` says how many are left out. A proposed fact joins the history of the one it replaces when it is approved.
+  A version can also have `created_by_key`, `source_agent`, and `expires_at`. Content over 500 characters is cut, and the version then has `"content_truncated": true`; fetch it by its ID for the rest. A history of more than 50 versions keeps the current one and those nearest to this fact, and `history_omitted` says how many are left out, before the first one listed or between the last two. A proposed fact joins the history of the one it replaces when it is approved.
 
 #### `POST /api/v1/facts/{id}/archive`
 Mark a fact of the caller's company `archived` (`200 OK`, `{"status": "archived"}`).

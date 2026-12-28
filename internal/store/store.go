@@ -177,9 +177,10 @@ type Store interface {
 	ArchiveFact(ctx context.Context, companyID, id uuid.UUID) error
 	// GetFactWithHistory returns what GetFact does, and the chain of
 	// replacements the fact is part of: every fact before it, itself, and every
-	// fact after it, oldest first and with their full content. Both see one
-	// state of the store. A proposal is no part of the chain of the fact it
-	// would replace until it is approved.
+	// fact after it, oldest first. The content of a version may be cut, but not
+	// to domain.MaxHistoryContentRunes or less, so that SetHistory can tell.
+	// Both see one state of the store. A proposal is no part of the chain of
+	// the fact it would replace until it is approved.
 	GetFactWithHistory(ctx context.Context, companyID, id uuid.UUID) (*domain.Fact, []domain.FactVersion, error)
 	// VerifyFact records that a fact of companyID was checked now and still
 	// holds, merging v's commits into the ones already recorded, and returns

@@ -51,7 +51,7 @@ func TestCommandOutput(t *testing.T) {
 			{"id":"` + otherID + `","status":"superseded","content":"Pool size is 10","content_truncated":true,"created_at":"2026-12-20T09:00:00Z","created_by":"bob"},
 			{"id":"` + someID + `","status":"active","content":"Pool size is 20","created_at":"2026-12-21T09:00:00Z"}]}`,
 			"[company:acme | active] Pool size is 20\n   id=" + someID + "\n" +
-				"\nHistory, oldest first (3 versions far from this one left out):\n" +
+				"\nHistory, oldest first (3 left out, before the first or between the last two):\n" +
 				"- [superseded] Pool size is 10...\n   id=" + otherID + "\n   created=2026-12-20 by=bob\n" +
 				"- [active] (this one) Pool size is 20\n   id=" + someID + "\n   created=2026-12-21\n"},
 		"archive":             {"archive " + someID, `{"status":"archived"}`, "Archived fact " + someID + "\n"},

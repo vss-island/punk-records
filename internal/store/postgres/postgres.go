@@ -422,7 +422,7 @@ func (s *Store) GetFactWithHistory(ctx context.Context, companyID, id uuid.UUID)
 		if err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, historySQL, id, companyID)
+		rows, err := tx.Query(ctx, historySQL, id, companyID, domain.MaxHistoryContentRunes+1)
 		if err != nil {
 			return err
 		}
@@ -441,6 +441,8 @@ func (s *Store) GetFactWithHistory(ctx context.Context, companyID, id uuid.UUID)
 // historySQL walks superseded_by from the fact $1 of company $2 in both
 // directions. The chain has no loops, since only an active fact can be
 // superseded; the limit on steps keeps a hand-edited one from running forever.
+// It reads the first $3 characters of each content, so that a long chain of
+// large facts doesn't fill punkd's memory.
 const historySQL = `
 	WITH RECURSIVE older AS (
 		SELECT id, 0 AS step FROM facts WHERE id = $1 AND company_id = $2
@@ -455,7 +457,7 @@ const historySQL = `
 		FROM newer n JOIN facts f ON f.id = n.id AND f.company_id = $2
 		WHERE n.step < 10000
 	)
-	SELECT f.id, f.status, f.content, f.created_at, f.created_by, f.created_by_key, f.source_agent, f.expires_at
+	SELECT f.id, f.status, left(f.content, $3), f.created_at, f.created_by, f.created_by_key, f.source_agent, f.expires_at
 	FROM (SELECT * FROM older UNION ALL SELECT * FROM newer) chain
 	JOIN facts f ON f.id = chain.id AND f.company_id = $2
 	ORDER BY chain.step`

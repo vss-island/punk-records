@@ -489,7 +489,7 @@ type getFactArgs struct {
 type getFactOut struct {
 	Fact           factDTO          `json:"fact"`
 	History        []factVersionDTO `json:"history,omitempty" jsonschema:"If the fact replaced another or was replaced: every version from the oldest to the current one, this fact included"`
-	HistoryOmitted int              `json:"history_omitted,omitempty" jsonschema:"How many versions of a long history are left out; call get_fact with the id of one listed to see those near it"`
+	HistoryOmitted int              `json:"history_omitted,omitempty" jsonschema:"How many versions of a long history are left out, before the first one listed or between the last two; call get_fact with one of those ids to see them"`
 }
 
 func registerGetFact(server *mcp.Server, backend Backend, defaults domain.CallerContext) {
