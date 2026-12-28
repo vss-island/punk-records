@@ -188,7 +188,7 @@ const factColumns = `f.id, f.company_id, f.scope_type, f.team_id, f.unit_id, f.f
 		f.confidence, f.status, f.superseded_by, f.expires_at,
 		f.embedding_model, f.embedding_dim, f.created_at, f.updated_at,
 		f.sources, f.last_verified_at, f.last_verified_by, f.last_verified_agent, f.last_verified_commits,
-		f.supersedes_fact_id, f.reviewed_at, f.reviewed_by_key`
+		f.supersedes_fact_id, f.reviewed_at, f.reviewed_by_key, f.scope_wide`
 
 // factJoins resolves the scope slug for factColumns.
 const factJoins = `JOIN companies co ON co.id = f.company_id
@@ -248,13 +248,13 @@ func (s *Store) addFact(ctx context.Context, nf domain.NewFact, supersedeID *uui
 			content, summary, tags, metadata,
 			source_session_id, source_agent, created_by,
 			confidence, status, expires_at,
-			embedding, embedding_model, embedding_dim, sources, created_by_key
+			embedding, embedding_model, embedding_dim, sources, created_by_key, scope_wide
 		) VALUES (
 			$1, $2, $3, $4, $5,
 			$6, $7, $8, $9,
 			$10, $11, $12,
 			$13, $20, $14,
-			$15, $16, $17, $18, $19
+			$15, $16, $17, $18, $19, $21
 		)
 		RETURNING id
 	`,
@@ -263,7 +263,7 @@ func (s *Store) addFact(ctx context.Context, nf domain.NewFact, supersedeID *uui
 		nf.SourceSessionID, nf.SourceAgent, nf.CreatedBy,
 		float32(nf.Confidence), nf.ExpiresAt,
 		pgvector.NewVector(nf.Embedding.Vector()), nf.Embedding.Model(), nf.Embedding.Dim(), sourceBytes, nf.CreatedByKey,
-		string(status),
+		string(status), nf.ScopeWide,
 	).Scan(&id)
 	if err != nil {
 		return nil, mapPGError(err)
@@ -617,16 +617,20 @@ func searchSQL(params store.SearchQuery, exactMax int) (string, []any, error) {
 		// adds 1 to it in SQL; keep that within bigint.
 		args = append(args, min(int64(exactMax), math.MaxInt64-1))
 	}
-	tagsCond := ""
+	extraCond := ""
 	if len(params.Tags) > 0 {
 		args = append(args, params.Tags)
-		tagsCond = fmt.Sprintf("AND f.tags @> $%d", len(args))
+		extraCond = fmt.Sprintf("AND f.tags @> $%d", len(args))
+	}
+	if params.ScopeWideOnly {
+		// A literal, so the planner can use idx_facts_scope_wide.
+		extraCond += " AND f.scope_wide"
 	}
 
 	ctes := make([]string, 0, 3*len(params.Scopes))
 	branches := make([]string, 0, len(params.Scopes))
 	for i, scope := range params.Scopes {
-		cond, err := visibleInScopeCond(scope, status, dim, tagsCond, &args)
+		cond, err := visibleInScopeCond(scope, status, dim, extraCond, &args)
 		if err != nil {
 			return "", nil, err
 		}
@@ -789,7 +793,7 @@ func scanFactInto(row rowScanner, f *domain.Fact, extra ...any) error {
 		&confidence, &f.Status, &f.SupersededBy, &f.ExpiresAt,
 		&f.EmbeddingModel, &f.EmbeddingDim, &f.CreatedAt, &f.UpdatedAt,
 		&rawSources, &f.LastVerifiedAt, &f.LastVerifiedBy, &f.LastVerifiedAgent, &rawCommits,
-		&f.Supersedes, &f.ReviewedAt, &f.ReviewedByKey,
+		&f.Supersedes, &f.ReviewedAt, &f.ReviewedByKey, &f.ScopeWide,
 	}
 	if err := row.Scan(append(dest, extra...)...); err != nil {
 		return err

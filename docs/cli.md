@@ -22,6 +22,7 @@ Without Go, [download it](getting-started.md).
 | [`punk archive`](#list-and-archive) | Archive a fact |
 | [`punk verify`](#verify) | Compare a fact's sources with your clone, and record that it still holds |
 | [`punk import`, `punk export`](#import-and-export) | Load or save facts in bulk |
+| [`punk reembed`](#reembed) | Make facts searchable again after changing the embedding model |
 | `punk version` | Print the version |
 
 `punk <command> --help` lists every flag. A command exits with `0` on success, `1` on an error, and `2` for an unknown command.
@@ -128,6 +129,7 @@ punk store "Payments certificates rotate on the first Monday of each quarter" --
 | `--summary`, `--tags` | Extra detail to search and filter by |
 | `--source` | Evidence for the fact: a URL, or `host/repo:path@commit` with a full commit ID and no `https://`. Repeat it for up to 10. |
 | `--confidence` | How sure you are, above 0 and up to 1 (default 1) |
+| `--scope-wide` | The fact answers general questions about its scope; see [Mark general facts](guide.md#mark-general-facts) |
 | `--ttl-hours` | Expire the fact after this many hours |
 | `--dedup` | When a near-duplicate exists: `allow` (default), `skip`, or `supersede` |
 | `--supersedes` | ID of the fact this one replaces, in the same scope |
@@ -182,9 +184,9 @@ punk import -f backup.jsonl
 
 With a member key, unit, function, and company facts wait for [review](#review); the summary counts them separately.
 
-Near-duplicates are skipped by default, so importing a file twice is safe. Change that with `--dedup allow` or `--dedup supersede`.
+Near-duplicates are skipped by default, so importing a file twice is safe. Change that with `--dedup allow` or `--dedup supersede`. If an import with `--dedup allow` is cut off, some facts of its last batch may already be stored, so running it again can duplicate them.
 
-Facts are stored one at a time, and the import stops at the first one `punkd` refuses, such as another team's fact with a member key. The error gives its position; the facts before it stay stored.
+Facts are sent in batches and stored in the order of the file, and the import stops at the first one `punkd` refuses, such as another team's fact with a member key. The error gives its position; the facts before it stay stored.
 
 One fact per line looks like this:
 
@@ -203,6 +205,17 @@ Each fact in the file can name its own company, in `company` or, for company sco
 ### Provenance comes from the file
 
 `created_by`, `source_agent`, and `source_session_id` in the file are stored as written, and your own `PUNK_USER`, `PUNK_AGENT`, and `PUNK_SESSION_ID` only fill gaps. They record what the file claims, not who ran the import.
+
+## reembed
+
+```bash
+punk reembed --dry-run   # count the facts that need it
+punk reembed
+```
+
+Searches match only facts embedded with the model `punkd` uses now. After you change it, this embeds the older facts again. Each keeps its ID, history, and verification. It covers your company, or every company if none is set, and needs `punkd`'s own `PUNK_API_KEY` or an admin key.
+
+Searches find more facts as it goes. You can stop it and run it again: it continues where it left off. If the provider refuses a fact, it stops there, and `punkd`'s log names the fact. `--json` prints totals.
 
 ## Output safety
 

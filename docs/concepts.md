@@ -37,6 +37,8 @@ A search looks at every scope on the caller's path (their team, its unit, their 
 
 The verification weight is 1.00 for a fact someone has [verified](#sources-and-verification), and 0.95 for one nobody has. That step is smaller than any between the default scope weights, so it settles close calls without putting a unit fact above an equally similar team fact. It never drops a fact for being unverified: `min_similarity` applies to the similarity alone.
 
+When the results fill the limit, every second place goes to facts [marked as general](guide.md#mark-general-facts) while there are any, whatever their score. Otherwise, in a team with thousands of facts, those about single services hide the general rules.
+
 ## Sources and verification
 
 A fact can cite up to 10 **sources**, the evidence it is based on: a file in a Git repository at a given commit, or a URL. They are optional, and fixed once the fact is stored.

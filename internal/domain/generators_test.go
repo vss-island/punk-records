@@ -89,6 +89,7 @@ func genFact() *rapid.Generator[Fact] {
 			CreatedByKey:    rapid.String().Draw(t, "key"),
 			ReviewedByKey:   rapid.String().Draw(t, "reviewer"),
 			Confidence:      Confidence(rapid.Float32Range(0.01, 1).Draw(t, "confidence")),
+			ScopeWide:       rapid.Bool().Draw(t, "scope wide"),
 			Status:          rapid.SampledFrom([]FactStatus{StatusActive, StatusSuperseded, StatusArchived, StatusProposed}).Draw(t, "status"),
 			EmbeddingModel:  rapid.String().Draw(t, "model"),
 			EmbeddingDim:    rapid.IntRange(1, 4096).Draw(t, "dim"),

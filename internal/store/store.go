@@ -36,10 +36,12 @@ type ListFilter struct {
 // write is a duplicate, so it must not miss a match (ADR-0011). Without it a
 // store may use an approximate index for large scopes.
 type SearchQuery struct {
-	CompanyID     uuid.UUID
-	Scopes        []domain.Scope
-	Query         domain.Embedding
-	Tags          []string
+	CompanyID uuid.UUID
+	Scopes    []domain.Scope
+	Query     domain.Embedding
+	Tags      []string
+	// ScopeWideOnly matches only facts marked ScopeWide.
+	ScopeWideOnly bool
 	MinSimilarity float64
 	PerScopeLimit int
 	Limit         int
@@ -172,6 +174,14 @@ type Store interface {
 	VerifyFact(ctx context.Context, companyID, id uuid.UUID, v Verification) (*domain.Fact, error)
 	ListFacts(ctx context.Context, filter ListFilter) ([]domain.Fact, error)
 	Search(ctx context.Context, query SearchQuery) ([]domain.ScoredFact, error)
+
+	// ListOtherEmbeddings returns up to limit facts of companyID that a search
+	// with this model and dimension misses, oldest first, and how many there are.
+	// Only active and proposed, unexpired facts count: no search returns the rest.
+	ListOtherEmbeddings(ctx context.Context, companyID uuid.UUID, model string, dim, limit int) ([]domain.Fact, int, error)
+	// SetEmbedding replaces the embedding of a fact of companyID and nothing
+	// else. UpdatedAt is left alone, since the fact itself did not change.
+	SetEmbedding(ctx context.Context, companyID, id uuid.UUID, emb domain.Embedding) error
 
 	// API keys (ADR-0021)
 	// CreateAPIKey stores a new key. A name already used, even by a revoked

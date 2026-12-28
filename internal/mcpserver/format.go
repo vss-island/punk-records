@@ -94,6 +94,9 @@ func factEntry(f domain.Fact, ranking string) string {
 	add("key", token(f.CreatedByKey))
 	add("agent", token(f.SourceAgent))
 	add("confidence", confidenceLabel(f.Confidence))
+	if f.ScopeWide {
+		add("scope_wide", "true")
+	}
 	add("expires", expiryLabel(f))
 	if f.LastVerifiedAt != nil {
 		add("verified", f.LastVerifiedAt.UTC().Format(time.DateOnly))
@@ -146,6 +149,9 @@ func factDetail(f domain.Fact) string {
 	add("agent", token(f.SourceAgent))
 	add("session", token(f.SourceSessionID))
 	add("confidence", confidenceLabel(f.Confidence))
+	if f.ScopeWide {
+		add("scope_wide", "true")
+	}
 	if f.LastVerifiedAt != nil {
 		add("verified", f.LastVerifiedAt.UTC().Format(minuteLayout))
 		add("verified_by", token(f.LastVerifiedBy))

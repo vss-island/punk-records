@@ -721,4 +721,18 @@ func TestCLITextShowsProvenanceAndNearDuplicates(t *testing.T) {
 			t.Errorf("%v lacks provenance: %q", args, out)
 		}
 	}
+
+	run("store", "--scope", "company", "--scope-wide", "Services use at most 100 connections")
+	if out := run("list", "--scope", "company"); strings.Count(out, "scope_wide=true") != 1 {
+		t.Errorf("list should show one marked fact: %q", out)
+	}
+	exported := run("export", "--scope", "company")
+	if strings.Count(exported, `"scope_wide":true`) != 1 {
+		t.Errorf("export should carry one mark: %q", exported)
+	}
+	app.Stdin = strings.NewReader(exported)
+	run("import", "--dedup", "allow", "-f", "-")
+	if out := run("list", "--scope", "company"); strings.Count(out, "scope_wide=true") != 2 {
+		t.Errorf("import should keep the mark: %q", out)
+	}
 }

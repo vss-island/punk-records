@@ -88,6 +88,7 @@ func (s *Store) addFact(nf domain.NewFact, supersedeID *uuid.UUID, status domain
 		CreatedBy:       nf.CreatedBy,
 		CreatedByKey:    nf.CreatedByKey,
 		Confidence:      nf.Confidence,
+		ScopeWide:       nf.ScopeWide,
 		Status:          status,
 		ExpiresAt:       nf.ExpiresAt,
 		Sources:         nf.Sources,
@@ -316,6 +317,9 @@ func (s *Store) nearestInScopeLocked(q store.SearchQuery, scope domain.Scope, li
 			continue
 		}
 		if f.Scope != scope || !rec.emb.Comparable(q.Query) || !hasAllTags(f.Tags, q.Tags) {
+			continue
+		}
+		if q.ScopeWideOnly && !f.ScopeWide {
 			continue
 		}
 		sim := rec.emb.CosineSimilarity(q.Query)

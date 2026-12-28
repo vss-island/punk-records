@@ -135,35 +135,57 @@ func (s *Service) GetOrgHierarchy(ctx context.Context, companySlug string) (*dom
 // waits for review instead; if nearly the same one already does, that one is
 // returned, whatever the dedup mode.
 func (s *Service) StoreFact(ctx context.Context, input domain.StoreFactInput) (*domain.StoreFactResult, error) {
-	req, err := parseStoreFact(input, time.Now().UTC())
+	p, err := s.prepareFact(ctx, input, time.Now().UTC())
 	if err != nil {
 		return nil, err
+	}
+	emb, err := s.embedder.Embed(ctx, p.req.textToEmbed(), embedder.TaskDocument)
+	if err != nil {
+		return nil, err
+	}
+	return s.storePrepared(ctx, p, emb)
+}
+
+// preparedFact is a fact that passed every check that needs no embedding.
+type preparedFact struct {
+	input    domain.StoreFactInput
+	req      storeFactRequest
+	resolved domain.ResolvedContext
+	scope    domain.Scope
+	propose  bool // it must wait for review
+}
+
+// prepareFact checks input and that the caller may store it. now anchors its TTL.
+func (s *Service) prepareFact(ctx context.Context, input domain.StoreFactInput, now time.Time) (preparedFact, error) {
+	req, err := parseStoreFact(input, now)
+	if err != nil {
+		return preparedFact{}, err
 	}
 	caller, err := s.principal.Confine(input.Context)
 	if err != nil {
-		return nil, err
+		return preparedFact{}, err
 	}
 	resolved, err := s.store.ResolveContext(ctx, caller)
 	if err != nil {
-		return nil, err
+		return preparedFact{}, err
 	}
 	scope, err := targetScope(resolved, req.scopeType)
 	if err != nil {
-		return nil, err
+		return preparedFact{}, err
 	}
 	// A fact this one supersedes is in the same scope, so this covers it too.
 	propose := s.principal.MustPropose(scope)
 	if !propose {
 		if err := s.principal.CheckChange(scope); err != nil {
-			return nil, err
+			return preparedFact{}, err
 		}
 	}
+	return preparedFact{input: input, req: req, resolved: resolved, scope: scope, propose: propose}, nil
+}
 
-	emb, err := s.embedder.Embed(ctx, req.textToEmbed(), embedder.TaskDocument)
-	if err != nil {
-		return nil, err
-	}
-
+// storePrepared stores p, embedded as emb, handling near-duplicates and superseding.
+func (s *Service) storePrepared(ctx context.Context, p preparedFact, emb domain.Embedding) (*domain.StoreFactResult, error) {
+	input, req, resolved, scope, propose := p.input, p.req, p.resolved, p.scope, p.propose
 	similar, err := s.store.Search(ctx, store.SimilarInScopeQuery(resolved.CompanyID, scope, emb, similarReportThreshold, 5))
 	if err != nil {
 		return nil, err
@@ -171,6 +193,7 @@ func (s *Service) StoreFact(ctx context.Context, input domain.StoreFactInput) (*
 
 	supersedeID := input.SupersedesFactID
 	autoPicked := false
+	scopeWide := input.ScopeWide
 	if supersedeID == nil && len(similar) > 0 && similar[0].Similarity >= DedupThreshold {
 		switch req.dedupMode {
 		case domain.DedupSkip:
@@ -183,6 +206,8 @@ func (s *Service) StoreFact(ctx context.Context, input domain.StoreFactInput) (*
 			id := similar[0].Fact.ID
 			supersedeID = &id
 			autoPicked = true
+			// The caller never saw the match, so couldn't know it was marked.
+			scopeWide = scopeWide || similar[0].Fact.ScopeWide
 		}
 	}
 
@@ -223,6 +248,7 @@ func (s *Service) StoreFact(ctx context.Context, input domain.StoreFactInput) (*
 		CreatedBy:       strings.TrimSpace(input.Context.User),
 		CreatedByKey:    s.principal.KeyName,
 		Confidence:      req.confidence,
+		ScopeWide:       scopeWide,
 		ExpiresAt:       req.expiresAt,
 		Sources:         req.sources,
 		Embedding:       emb,
@@ -270,7 +296,7 @@ func (s *Service) SearchFacts(ctx context.Context, input domain.SearchFactsInput
 	if err != nil {
 		return nil, err
 	}
-	return s.store.Search(ctx, store.SearchQuery{
+	query := store.SearchQuery{
 		CompanyID:        resolved.CompanyID,
 		Scopes:           scopes,
 		Query:            q,
@@ -280,7 +306,49 @@ func (s *Service) SearchFacts(ctx context.Context, input domain.SearchFactsInput
 		Limit:            req.limit,
 		Weights:          req.weights,
 		UnverifiedWeight: req.unverifiedWeight,
-	})
+	}
+	ranked, err := s.store.Search(ctx, query)
+	// Fewer results than the limit are every match, so there is nothing to make room for.
+	if err != nil || len(ranked) < req.limit || req.limit < 2 {
+		return ranked, err
+	}
+	query.ScopeWideOnly = true
+	wide, err := s.store.Search(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	return keepPlaces(ranked, wide), nil
+}
+
+// keepPlaces returns as many facts as ranked holds, giving every second place
+// to the best fact of wide not placed yet, and the others, the first included,
+// to the best of ranked. In a scope with thousands of facts, those about single
+// services otherwise push out the general rule (ADR-0025). Both are best first.
+func keepPlaces(ranked, wide []domain.ScoredFact) []domain.ScoredFact {
+	out := make([]domain.ScoredFact, 0, len(ranked))
+	placed := make(map[uuid.UUID]bool, len(ranked))
+	// next drops the facts of from already placed, then places its first one.
+	next := func(from *[]domain.ScoredFact) bool {
+		for len(*from) > 0 {
+			f := (*from)[0]
+			*from = (*from)[1:]
+			if !placed[f.Fact.ID] {
+				placed[f.Fact.ID] = true
+				out = append(out, f)
+				return true
+			}
+		}
+		return false
+	}
+	for n := len(ranked); len(out) < n; {
+		if len(out)%2 == 1 && next(&wide) {
+			continue
+		}
+		if !next(&ranked) {
+			break
+		}
+	}
+	return out
 }
 
 // resolveCompany looks up the caller's company ID, which every fact operation requires.

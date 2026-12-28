@@ -17,7 +17,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/vss96/punk-records/internal/api"
 	"github.com/vss96/punk-records/internal/domain"
 	"go.yaml.in/yaml/v3"
 )
@@ -98,6 +97,7 @@ func (a *App) runStore(ctx context.Context, args []string) error {
 	summary := fs.String("summary", "", "Optional short summary")
 	tagsRaw := fs.String("tags", "", "Comma-separated tags")
 	confidence := fs.Float64("confidence", 0, "Confidence score in (0, 1] (default 1.0)")
+	scopeWide := fs.Bool("scope-wide", false, "The fact answers general questions about its scope, not only about one service in it")
 	ttlHours := fs.Int("ttl-hours", 0, "Optional TTL in hours (1 to 876000)")
 	dedupMode := fs.String("dedup", "", "Near-duplicate mode: allow (default), skip, or supersede")
 	supersedes := fs.String("supersedes", "", "Optional UUID of an active fact in the same scope superseded by this one")
@@ -146,6 +146,7 @@ func (a *App) runStore(ctx context.Context, args []string) error {
 		Tags:             splitCSV(*tagsRaw),
 		Sources:          sources,
 		Confidence:       float32(*confidence),
+		ScopeWide:        *scopeWide,
 		TTLHours:         ttlPtr,
 		SupersedesFactID: supersedesID,
 		DedupMode:        domain.DedupMode(strings.TrimSpace(*dedupMode)),
@@ -370,6 +371,7 @@ type portableFact struct {
 	// Verification isn't carried: an import is a new write, not a check.
 	Sources         []domain.Source `json:"sources,omitempty" yaml:"sources,omitempty"`
 	Confidence      float32         `json:"confidence,omitempty" yaml:"confidence,omitempty"`
+	ScopeWide       bool            `json:"scope_wide,omitempty" yaml:"scope_wide,omitempty"`
 	TTLHours        *int            `json:"ttl_hours,omitempty" yaml:"ttl_hours,omitempty"`
 	CreatedBy       string          `json:"created_by,omitempty" yaml:"created_by,omitempty"`
 	SourceAgent     string          `json:"source_agent,omitempty" yaml:"source_agent,omitempty"`
@@ -498,6 +500,7 @@ func (a *App) runExport(ctx context.Context, args []string) error {
 					Metadata:        f.Metadata,
 					Sources:         f.Sources,
 					Confidence:      float32(f.Confidence),
+					ScopeWide:       f.ScopeWide,
 					TTLHours:        ttlHours,
 					CreatedBy:       f.CreatedBy,
 					SourceAgent:     f.SourceAgent,
@@ -605,21 +608,32 @@ func (a *App) runImport(ctx context.Context, args []string) error {
 		return nil
 	}
 
-	for i, input := range inputs {
-		res, err := storeImportedFact(ctx, client, input)
+	for start := 0; start < len(inputs); {
+		n := importBatchLen(inputs[start:])
+		results, err := client.StoreFacts(ctx, inputs[start:start+n])
 		if err != nil {
-			return fmt.Errorf("fact #%d: %w", i+1, err)
-		}
-		switch {
-		case res.Deduplicated:
-			summary.Deduplicated++
-		case res.Fact.Status == domain.StatusProposed:
-			summary.Proposed++
-		default:
-			summary.Stored++
-			if res.SupersededID != nil {
-				summary.Superseded++
+			var failed *domain.BatchError
+			if errors.As(err, &failed) {
+				return fmt.Errorf("fact #%d: %w", start+failed.Index+1, failed.Err)
 			}
+			return fmt.Errorf("facts #%d to #%d: %w", start+1, start+n, err)
+		}
+		for _, res := range results {
+			switch {
+			case res.Deduplicated:
+				summary.Deduplicated++
+			case res.Status == domain.StatusProposed:
+				summary.Proposed++
+			default:
+				summary.Stored++
+				if res.SupersededID != nil {
+					summary.Superseded++
+				}
+			}
+		}
+		start += n
+		if start < len(inputs) && showProgress(start-n, start) {
+			printText(a.Stderr, "%d of %d facts done\n", start, len(inputs))
 		}
 	}
 
@@ -634,8 +648,27 @@ func (a *App) runImport(ctx context.Context, args []string) error {
 	return nil
 }
 
-func storeImportedFact(ctx context.Context, client *api.Client, input domain.StoreFactInput) (*domain.StoreFactResult, error) {
-	return client.StoreFact(ctx, input)
+// importBatchBytes keeps a batch well under punkd's 2 MiB request limit.
+const importBatchBytes = 1 << 20
+
+// showProgress reports whether a long run that went from prev to done facts
+// should say so: about every 100 facts.
+func showProgress(prev, done int) bool { return prev/100 != done/100 }
+
+// importBatchLen is how many of inputs, at least one, go in the next request.
+func importBatchLen(inputs []domain.StoreFactInput) int {
+	size := 0
+	for i, in := range inputs {
+		b, err := json.Marshal(in)
+		if err != nil {
+			return max(i, 1) // the request reports it
+		}
+		size += len(b)
+		if i > 0 && (i == domain.DefaultBatchFacts || size > importBatchBytes) {
+			return i
+		}
+	}
+	return len(inputs)
 }
 
 func validateStoreInput(in domain.StoreFactInput) error {
@@ -768,6 +801,7 @@ func recordToStoreInput(rec portableFact, defaults domain.CallerContext, dedup d
 		Metadata:   rec.Metadata,
 		Sources:    rec.Sources,
 		Confidence: rec.Confidence,
+		ScopeWide:  rec.ScopeWide,
 		TTLHours:   rec.TTLHours,
 		DedupMode:  dedup,
 	}
