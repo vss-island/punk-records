@@ -29,6 +29,7 @@ This directory documents the key architectural decisions made when designing **P
 | [0023](0023-batches-and-reembedding.md) | Batch Stores and Re-embedding | Accepted (amends 0004) | 2026-12-25 | Imports send batches that are embedded concurrently and stored in order; `punk reembed` gives facts of an earlier model a new embedding and keeps their IDs and history. |
 | [0024](0024-embeddings-in-the-row.md) | Embeddings Stored in the Row | Accepted (amends 0003) | 2026-12-26 | New facts keep their embedding in the row, which makes exact searches and duplicate checks two to three times as fast; existing rows are left as they are. |
 | [0025](0025-places-for-scope-wide-facts.md) | Places in Search for Scope-Wide Facts | Accepted (amends 0002) | 2026-12-27 | Agents can mark a fact that answers general questions about its scope, and searches that fill their limit give every second place to marked facts, so facts about single services no longer hide a general rule. |
+| [0026](0026-wider-hnsw-search.md) | Wider HNSW Search in Large Scopes | Accepted (amends 0011, 0022) | 2026-12-27 | Connections raise pgvector's default `hnsw.ef_search` from 40 to 400, so searches of scopes with more than 2,500 facts miss fewer of the best ones, for about 9 ms more. |
 
 ## Convention
 

@@ -100,6 +100,16 @@ func New(ctx context.Context, databaseURL string, embeddingDim int, opts ...Opti
 		if _, err := conn.Exec(ctx, "SELECT set_config('random_page_cost', '1.1', false) FROM pg_settings WHERE name = 'random_page_cost' AND source = 'default'"); err != nil {
 			return fmt.Errorf("set random_page_cost: %w", err)
 		}
+		// At pgvector's default, 40, searches of scopes with thousands of facts
+		// miss many of the best ones. Any other source of the value wins, as
+		// above. pg_settings only lists it once the cast has loaded pgvector's
+		// library into the connection (ADR-0026).
+		if _, err := conn.Exec(ctx, "SELECT '[1]'::vector"); err != nil {
+			return fmt.Errorf("load pgvector: %w", err)
+		}
+		if _, err := conn.Exec(ctx, "SELECT set_config('hnsw.ef_search', '400', false) FROM pg_settings WHERE name = 'hnsw.ef_search' AND source = 'default'"); err != nil {
+			return fmt.Errorf("set hnsw.ef_search: %w", err)
+		}
 		return nil
 	}
 

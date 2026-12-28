@@ -43,4 +43,4 @@ The second change came from a review of the first. With 59,100 made-up facts, pg
 ## References
 
 - [`internal/store/postgres/postgres.go`](../../internal/store/postgres/postgres.go) (`New`)
-- [`internal/store/postgres/postgres_integration_test.go`](../../internal/store/postgres/postgres_integration_test.go) (`TestRandomPageCost`)
+- [`internal/store/postgres/postgres_integration_test.go`](../../internal/store/postgres/postgres_integration_test.go) (`TestConnectionSettings`)

@@ -232,7 +232,7 @@ Response:
   ]
 }
 ```
-`final_score` is `similarity * scope_weight * verification_weight`. Results are ordered by it. If they fill the `limit`, though, every second place goes to the best fact with `"scope_wide": true` not placed yet, while there are any. `verification_weight` is `1` once the fact has been verified. A fact written with a named key has `created_by_key`. A fact with sources or a verification also has `sources`, `last_verified_at`, `last_verified_by`, `last_verified_agent`, and `last_verified_commits`.
+`final_score` is `similarity * scope_weight * verification_weight`. Results are ordered by it. If they fill the `limit` (default `10`, at most `100`; a higher one counts as `100`), though, every second place goes to the best fact with `"scope_wide": true` not placed yet, while there are any. `verification_weight` is `1` once the fact has been verified. A fact written with a named key has `created_by_key`. A fact with sources or a verification also has `sources`, `last_verified_at`, `last_verified_by`, `last_verified_agent`, and `last_verified_commits`.
 
 #### `GET /api/v1/facts`
 List active facts in one scope (`200 OK`).
