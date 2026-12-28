@@ -57,6 +57,7 @@ func Run(t *testing.T, st store.Store) {
 	t.Run("EqualScoresRankNewestFirst", func(t *testing.T) { testTieBreak(t, st) })
 	t.Run("InvalidAndExtremeQueries", func(t *testing.T) { testQueryEdgeCases(t, st) })
 	t.Run("BroadScopesDoNotCrowdOutNarrowOnes", func(t *testing.T) { testNoCrowding(t, st) })
+	t.Run("SearchNeverMixesAFactWithItsReplacement", func(t *testing.T) { testSearchSnapshot(t, st) })
 	t.Run("MatchesModel", func(t *testing.T) { rapid.Check(t, func(rt *rapid.T) { runModel(rt, st) }) })
 }
 
@@ -744,4 +745,54 @@ func scoredIDs(res []domain.ScoredFact) []string {
 		out[i] = fmt.Sprintf("%s(%.4f)", r.Fact.Content, r.FinalScore)
 	}
 	return out
+}
+
+// A fact is replaced over and over while searches run. Each search must see the
+// rule once, in both of its results: not the old one in one and its replacement
+// in the other.
+func testSearchSnapshot(t *testing.T, st store.Store) {
+	ctx := context.Background()
+	o := newOrg(t, st)
+	scope := domain.TeamScope(o.teams[0].ID)
+	near, far := embedding(t, mainModel, 1, 0, 0, 0), embedding(t, mainModel, 1, 1, 0, 0)
+	insert(t, st, newFact(o, scope, "about one service", far), nil)
+	rule := newFact(o, scope, "the rule", near)
+	rule.ScopeWide = true
+	current := insert(t, st, rule, nil)
+
+	replaced := make(chan error, 1)
+	go func() {
+		id := current.ID
+		for range 200 {
+			f, err := st.InsertFact(ctx, rule, &id)
+			if err != nil {
+				replaced <- err
+				return
+			}
+			id = f.ID
+		}
+		replaced <- nil
+	}()
+
+	q := store.SearchQuery{
+		CompanyID: o.company.ID, Scopes: []domain.Scope{scope}, Query: near,
+		Limit: 2, Weights: domain.UniformScopeWeights(), UnverifiedWeight: 1,
+	}
+	for {
+		ranked, wide, err := st.SearchWithScopeWide(ctx, q)
+		if err != nil || len(ranked) != 2 || len(wide) != 1 {
+			t.Fatalf("SearchWithScopeWide = %d and %d facts, %v; want 2 and 1", len(ranked), len(wide), err)
+		}
+		if ranked[0].Fact.ID != wide[0].Fact.ID {
+			t.Fatalf("one search returned both %s and %s, one of which replaced the other", ranked[0].Fact.ID, wide[0].Fact.ID)
+		}
+		select {
+		case err := <-replaced:
+			if err != nil {
+				t.Errorf("replacing the rule: %v", err)
+			}
+			return
+		default:
+		}
+	}
 }

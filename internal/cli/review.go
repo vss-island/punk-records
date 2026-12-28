@@ -3,11 +3,8 @@ package cli
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"strings"
 
-	"github.com/google/uuid"
 	"github.com/vss96/punk-records/internal/domain"
 )
 
@@ -65,11 +62,7 @@ func (a *App) runReviewList(ctx context.Context, args []string) error {
 	}
 	for i, f := range facts {
 		printText(a.Stdout, "%d. [%s:%s] %s\n   id=%s", i+1, f.Scope.Type(), f.ScopeSlug, f.Content, f.ID)
-		if len(f.Tags) > 0 {
-			printText(a.Stdout, " tags=%s", strings.Join(f.Tags, ","))
-		}
-		_, _ = fmt.Fprintln(a.Stdout)
-		a.printProvenance(f)
+		a.printTagsAndProvenance(f)
 		if err := a.printReviewDetails(f); err != nil {
 			return err
 		}
@@ -98,12 +91,9 @@ func (a *App) runReviewDecide(ctx context.Context, decision string, args []strin
 	if err := parseFlagsInterspersed(fs, args); err != nil {
 		return err
 	}
-	if fs.NArg() != 1 {
-		return errors.New("fact UUID is required: punk review " + decision + " [flags] <fact-id>")
-	}
-	id, err := uuid.Parse(strings.TrimSpace(fs.Arg(0)))
+	id, err := factIDArg(fs)
 	if err != nil {
-		return fmt.Errorf("invalid fact UUID: %w", err)
+		return err
 	}
 	client, cfg, err := a.resolveClientAndContext(cf)
 	if err != nil {

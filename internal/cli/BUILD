@@ -2,10 +2,15 @@ go_library(
     name = "cli",
     srcs = [
         "cli.go",
+        "doctor.go",
+        "export.go",
         "facts.go",
         "git.go",
+        "import.go",
+        "init.go",
         "keys.go",
         "org.go",
+        "portable.go",
         "reembed.go",
         "review.go",
         "text.go",
@@ -40,5 +45,6 @@ go_test(
         "//internal/embedder",
         "//internal/service",
         "//internal/store/memory",
+        "//internal/version",
     ],
 )

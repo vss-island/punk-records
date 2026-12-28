@@ -38,6 +38,16 @@ func isPlainNumber(arg any) bool {
 	return v.CanInt() || v.CanUint() || v.CanFloat()
 }
 
+// printTagsAndProvenance ends a line that shows f with its tags, if any, and
+// prints its provenance.
+func (a *App) printTagsAndProvenance(f domain.Fact) {
+	if len(f.Tags) > 0 {
+		printText(a.Stdout, " tags=%s", strings.Join(f.Tags, ","))
+	}
+	_, _ = fmt.Fprintln(a.Stdout)
+	a.printProvenance(f)
+}
+
 // printProvenance prints a line with what tells a reader how far to trust f,
 // leaving out what is unknown, or no line if nothing is known.
 func (a *App) printProvenance(f domain.Fact) {

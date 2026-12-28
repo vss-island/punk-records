@@ -1,3 +1,5 @@
+// Package config reads and checks the settings of punkd and its clients from
+// environment variables.
 package config
 
 import (

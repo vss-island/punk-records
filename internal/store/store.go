@@ -1,3 +1,5 @@
+// Package store defines the Store interface, with the queries and checks that
+// its implementations share.
 package store
 
 import (
@@ -112,6 +114,13 @@ func (q SearchQuery) Limits() (limit, perScope int) {
 	return limit, perScope
 }
 
+// Fills reports whether results leave no room for the matches a search cut off,
+// and there is a second place to give to one of them.
+func (q SearchQuery) Fills(results []domain.ScoredFact) bool {
+	limit, _ := q.Limits()
+	return limit >= 2 && len(results) >= limit
+}
+
 // Store abstracts persistence for organizational hierarchies and vector-indexed facts.
 //
 // Org operations are keyed by slug. Slugs are trimmed; a blank required slug
@@ -174,6 +183,10 @@ type Store interface {
 	VerifyFact(ctx context.Context, companyID, id uuid.UUID, v Verification) (*domain.Fact, error)
 	ListFacts(ctx context.Context, filter ListFilter) ([]domain.Fact, error)
 	Search(ctx context.Context, query SearchQuery) ([]domain.ScoredFact, error)
+	// SearchWithScopeWide returns what Search does and, if that fills a limit
+	// of at least 2, what it does with ScopeWideOnly. Both see one state of the
+	// store, so they never hold a fact and its replacement.
+	SearchWithScopeWide(ctx context.Context, query SearchQuery) (ranked, scopeWide []domain.ScoredFact, err error)
 
 	// ListOtherEmbeddings returns up to limit facts of companyID that a search
 	// with this model and dimension misses, oldest first, and how many there are.

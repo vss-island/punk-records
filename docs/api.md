@@ -95,6 +95,13 @@ This catches accidents, not every secret: a bare password, an AWS secret access 
   {"status": "ok"}
   ```
 
+### Version
+
+- **`GET /api/v1/version`** → `200 OK`, with the version of `punkd`. It needs a key like the rest of `/api/v1/*`.
+  ```json
+  {"version": "v0.4.0"}
+  ```
+
 ### Organization Hierarchy
 
 - **`POST /api/v1/companies`** — Upsert a company.

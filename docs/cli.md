@@ -52,13 +52,14 @@ punk doctor
 ```text
 [OK]   healthz        http://localhost:8080/healthz reachable
 [OK]   readyz         storage backend ready
+[OK]   version        punkd v0.4.0, punk v0.4.0
 [OK]   org            company=acme (2 units, 3 teams, 2 functions)
 [OK]   team           checkout (unit=payments)
 [OK]   function       engineering
 [OK]   search         embedding provider answers
 ```
 
-The last line runs a small search, which embeds a few words with your provider. A failed check prints a hint, and the command exits with `1`.
+The `version` line is a `[WARN]` if `punkd` and `punk` are different releases. The last line runs a small search, which embeds a few words with your provider. A failed check prints a hint, and the command exits with `1`.
 
 ## init
 
