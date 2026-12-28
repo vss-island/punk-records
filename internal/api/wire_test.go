@@ -209,8 +209,7 @@ func TestClientRequests(t *testing.T) {
 	}
 }
 
-// sameJSON reports whether got holds what want does. Fields of got that are
-// null, or empty, may be missing from want.
+// sameJSON reports whether got and want are the same JSON, in any order of keys.
 func sameJSON(t *testing.T, got []byte, want string) bool {
 	t.Helper()
 	normal := func(raw []byte) string {

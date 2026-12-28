@@ -388,6 +388,8 @@ func TestVerifyReport(t *testing.T) {
 func TestFindCheckout(t *testing.T) {
 	repo, first := newTestRepo(t)
 	empty := t.TempDir()
+	// The tests may run with their temporary directory inside a checkout, as Please does.
+	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(empty))
 	other := filepath.Join(t.TempDir(), "other")
 	repo.git(".", "clone", "-q", repo.remote, other)
 	repo.git(other, "remote", "set-url", "origin", "https://github.com/acme/other")
