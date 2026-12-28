@@ -42,7 +42,28 @@ go run ./cmd/punkd
 
 Then [model your org](model-your-org.md) and [connect agents](connect-agents.md).
 
+To keep the facts in Tortoise instead, see [Use Tortoise instead of PostgreSQL](#use-tortoise-instead-of-postgresql).
+
 On Kubernetes, use [the Helm chart](kubernetes.md) instead.
+
+## Use Tortoise instead of PostgreSQL
+
+[Tortoise](https://github.com/vss96/tortoise-datastore) is a key-value store and vector database with cheap branches: you can let agents work on a copy of all facts, and merge or drop it afterwards. Support for it is experimental. Tortoise has no release yet, so its commands may still change, and you have to build it yourself. It needs vector search (the `VADD` and `VSIM` commands), which is still [in review](https://github.com/vss96/tortoise-datastore/pull/30). Use PostgreSQL for facts you can't lose.
+
+Start Tortoise [as its README describes](https://github.com/vss96/tortoise-datastore#run-it), then point `punkd` at its port for Redis clients:
+
+```bash
+TORTOISE_URL="redis://localhost:8089" \
+EMBEDDING_PROVIDER=ollama \
+go run ./cmd/punkd
+```
+
+- **Token**: if Tortoise requires tokens, put one that can write in the URL as the password: `redis://:tortoise_...@localhost:8089`. With TLS, the URL starts with `rediss://`.
+- **Branch**: the user in the URL is the branch to work on, such as `redis://try-1@localhost:8089`, or `redis://try-1:tortoise_...@localhost:8089` with a token. Without one it is `main`. The branch has to exist.
+- **Search** is always exact, and takes time in proportion to the size of a scope. Tortoise keeps the vectors in memory, up to its `TORTOISE_VECTOR_MEMORY_MB` (1,024 by default). Each takes 4 bytes per dimension, so 100,000 facts with 768 dimensions take about 300 MB. Facts marked as general count twice.
+- **Size**: a fact can take up to 1.9 MB, with everything stored about it.
+- **Moving facts**: `punkd` doesn't copy facts from PostgreSQL to Tortoise, or back. `punk export` and `punk import` do, but only active facts, and as new ones: they get new IDs and dates, and lose their history and verifications.
+- **Backups** are up to you, as with PostgreSQL: see [Tortoise's README](https://github.com/vss96/tortoise-datastore#back-up-and-restore).
 
 ## Upgrade
 
@@ -119,8 +140,9 @@ punk review reject <fact-id>    # archive it
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `PUNK_ADDR` | `:8080` if `PUNK_API_KEY` is set, else `127.0.0.1:8080` | Listen address. An explicit value always wins; `punkd` logs a warning at startup if it is not a loopback address and there is no API key. The Docker image sets it to `:8080`. |
-| `DATABASE_URL` | unset | PostgreSQL URL. Unset means the in-memory store. |
-| `PUNK_STORAGE` | `postgres` if `DATABASE_URL` is set, else `memory` | Force a storage backend. |
+| `PUNK_STORAGE` | `postgres` if `DATABASE_URL` is set, `tortoise` if `TORTOISE_URL` is, else `memory` | Where facts are stored: `postgres`, `tortoise` ([experimental](#use-tortoise-instead-of-postgresql)), or `memory`, which loses them on restart. Needed if both URLs are set. |
+| `DATABASE_URL` | unset | PostgreSQL URL. |
+| `TORTOISE_URL` | unset | Tortoise URL, such as `redis://localhost:8089`. |
 | `PUNK_EXACT_SEARCH_MAX_FACTS` | `2500` | PostgreSQL only. Searches rank a scope with at most this many matching facts by exact distance, and larger scopes through the HNSW index, which can miss a few of the best facts. Raise it to search larger scopes exactly: 10,000 facts took about 34 ms in a test, against 23 through the index. Duplicate checks are always exact. |
 | `PUNK_API_KEY` | unset | When set, every `/api/v1/*` and `/mcp` request needs `Authorization: Bearer <key>`, with this key or [one you created](#give-each-team-a-key). Unset means no authentication, so `punkd` then listens only on loopback by default. Set it anywhere other than your laptop. |
 | `EMBEDDING_PROVIDER` | `localhash` | `localhash` (tests and demos only), `openai`, `gemini`, or `ollama`. |
@@ -130,4 +152,4 @@ punk review reject <fact-id>    # archive it
 | `OLLAMA_TASK_PROMPTS` | `true` | Ollama only. Adds the query and document prompts that models such as `nomic-embed-text` were trained with, and stores facts under `<model>+prompts-v1`. Set `false` to keep facts stored by an earlier release searchable and deduplicated. See [Ollama task prompts](embeddings.md#ollama-task-prompts). |
 | `PUNK_COMPANY`, `PUNK_TEAM`, `PUNK_UNIT`, `PUNK_FUNCTION`, `PUNK_USER`, `PUNK_SESSION_ID`, `PUNK_AGENT` | unset | Default caller context for `/mcp` sessions. `X-Punk-*` headers override it. REST calls ignore it. |
 
-On start, `punkd` runs its migrations and creates the vector index for the configured dimension. It stops cleanly on `SIGINT` or `SIGTERM`.
+On start with PostgreSQL, `punkd` runs its migrations and creates the vector index for the configured dimension. It stops cleanly on `SIGINT` or `SIGTERM`.

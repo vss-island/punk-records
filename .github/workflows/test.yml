@@ -70,6 +70,47 @@ jobs:
       - name: Run all tests
         run: make test-all
 
+  tortoise:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Tortoise has no releases yet, so this is a commit of it. The first one with
+      # vector search is in https://github.com/vss96/tortoise-datastore/pull/30.
+      TORTOISE_COMMIT: 7858107977d36d203be15cd4fb7c941350331c51
+      TORTOISE_ADMIN_TOKEN: a-token-only-for-these-tests
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Look for a build of Tortoise
+        id: tortoise
+        uses: actions/cache@v6
+        with:
+          path: ~/tortoise
+          key: tortoise-${{ runner.os }}-${{ env.TORTOISE_COMMIT }}
+
+      # Rust and the OpenSSL headers are preinstalled on GitHub's Ubuntu runners.
+      - name: Build Tortoise
+        if: steps.tortoise.outputs.cache-hit != 'true'
+        run: |
+          src="$RUNNER_TEMP/tortoise-src"
+          git init -q "$src"
+          git -C "$src" fetch -q --depth 1 https://github.com/vss96/tortoise-datastore "$TORTOISE_COMMIT"
+          git -C "$src" checkout -q FETCH_HEAD
+          (cd "$src" && cargo build --release --locked --bin server)
+          mkdir -p ~/tortoise
+          cp "$src/target/release/server" ~/tortoise/server
+
+      - name: Run the store contract and e2e against Tortoise
+        run: |
+          TORTOISE_DATA_DIR="$RUNNER_TEMP/tortoise-data" ~/tortoise/server &
+          curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:8088/health
+          TEST_TORTOISE_URL="redis://:$TORTOISE_ADMIN_TOKEN@127.0.0.1:8089" make test-tortoise
+
   please:
     runs-on: ubuntu-latest
     timeout-minutes: 15

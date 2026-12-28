@@ -111,7 +111,7 @@ go_repo(
 go_repo(
     licences = ["BSD-3-Clause"],
     module = "golang.org/x/sys",
-    version = "v0.41.0",
+    version = "v0.50.0",
 )
 
 go_repo(
@@ -124,4 +124,22 @@ go_repo(
     licences = ["BSD-3-Clause"],
     module = "golang.org/x/time",
     version = "v0.15.0",
+)
+
+go_repo(
+    licences = ["BSD-2-Clause"],
+    module = "github.com/redis/go-redis/v9",
+    version = "v9.24.1",
+)
+
+go_repo(
+    licences = ["MIT"],
+    module = "github.com/cespare/xxhash/v2",
+    version = "v2.3.0",
+)
+
+go_repo(
+    licences = ["MIT"],
+    module = "go.uber.org/atomic",
+    version = "v1.12.0",
 )

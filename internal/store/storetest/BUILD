@@ -13,6 +13,7 @@ go_library(
     visibility = [
         "//internal/store/memory:all",
         "//internal/store/postgres:all",
+        "//internal/store/tortoise:all",
     ],
     deps = [
         "///third_party/go/github.com_google_uuid//:uuid",

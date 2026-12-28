@@ -14,6 +14,7 @@ go_test(
         "PUNK_E2E_PUNKD_BIN": "cmd/punkd/punkd",
         "PUNK_E2E_PUNK_MCP_BIN": "cmd/punk-mcp/punk-mcp",
         "TEST_DATABASE_URL": CONFIG.TEST_DATABASE_URL,
+        "TEST_TORTOISE_URL": CONFIG.TEST_TORTOISE_URL,
     },
     filter_srcs = False,
     labels = ["e2e"],

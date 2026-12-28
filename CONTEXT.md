@@ -48,7 +48,7 @@ This document defines the ubiquitous domain language, structural invariants, and
 
 | Path | Responsibility |
 | --- | --- |
-| [`cmd/punkd/main.go`](cmd/punkd/main.go) | Daemon entrypoint: loads config, initializes embedder + Postgres/memory store, serves REST API + `/mcp` Streamable HTTP MCP endpoint. |
+| [`cmd/punkd/main.go`](cmd/punkd/main.go) | Daemon entrypoint: loads config, initializes embedder + Postgres/Tortoise/memory store, serves REST API + `/mcp` Streamable HTTP MCP endpoint. |
 | [`cmd/punk-mcp/main.go`](cmd/punk-mcp/main.go) | Stdio MCP entrypoint: forwards MCP tool calls over HTTP to `punkd`; logs strictly to `os.Stderr`. |
 | [`cmd/punk/main.go`](cmd/punk/main.go) | Operator & developer CLI entrypoint (`doctor`, `init`, `org apply`/`show`, `keys create`/`list`/`revoke`, `review list`/`approve`/`reject`, `search`, `store`, `list`, `get`, `archive`, `verify`, `export`, `import`, `reembed`). |
 | [`internal/cli/`](internal/cli/cli.go) | Implementation of the `punk` CLI commands on top of `api.Client`, one file per command or group of them. `portable.go` holds the record format of `punk export` and `punk import`. Text output goes through `printText` ([`text.go`](internal/cli/text.go)), which escapes control, bidi, and invisible characters; JSON, YAML, and exports are written unchanged. `punk verify` reads local checkouts through [`git.go`](internal/cli/git.go), which runs read-only `git` commands without a shell. |
@@ -57,6 +57,7 @@ This document defines the ubiquitous domain language, structural invariants, and
 | [`internal/config/config.go`](internal/config/config.go) | Environment variable loading for `punkd` (`ServerConfig`) and `punk-mcp` (`MCPClientConfig`). |
 | [`internal/embedder/`](internal/embedder/) | `Embedder` interface (returning validated `domain.Embedding`), `Config`/`New`, and `openai`, `gemini`, `ollama`, and `localhash` implementations. |
 | [`internal/store/store.go`](internal/store/store.go) | Persistence interface (`Store`: slug-keyed org ops, `ResolveContext`, `Search`, API keys, `Close`) and query structs (`ListFilter`, `SearchQuery`, `SimilarInScopeQuery`). |
+| [`internal/store/tortoise/`](internal/store/tortoise/) | Experimental Tortoise store over the Redis protocol: key layout ([`layout.go`](internal/store/tortoise/layout.go)), optimistic transactions, and one vector set per scope and model ([ADR-0029](docs/adr/0029-tortoise-store.md)). |
 | [`internal/store/postgres/`](internal/store/postgres/) | PostgreSQL + `pgvector` store, bootstrap migration runner, partial HNSW index setup, and per-scope `UNION ALL` cascade query. |
 | [`internal/store/memory/`](internal/store/memory/) | Thread-safe in-memory `Store` implementation for tests and zero-DB local development. |
 | [`internal/store/storetest/`](internal/store/storetest/) | The store contract every `Store` adapter must pass, including the model-based property test. |

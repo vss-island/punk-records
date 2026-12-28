@@ -1,5 +1,5 @@
-# You must set three things: auth, a database (database or postgresql), and
-# embedding.provider. Every secret can come from this file or from a Secret you
+# You must set three things: auth, a database (database, postgresql, or
+# tortoise), and embedding.provider. Every secret can come from this file or from a Secret you
 # created, which wins if both are set.
 
 image:
@@ -53,6 +53,15 @@ postgresql:
     requests:
       cpu: 100m
       memory: 256Mi
+
+# Your own Tortoise data store, instead of PostgreSQL. Experimental: see
+# "Use Tortoise instead of PostgreSQL" in docs/run-punkd.md.
+tortoise:
+  # rediss://:token@host:8089
+  url: ""
+  existingSecret:
+    name: ""
+    key: tortoise-url
 
 embedding:
   # openai, gemini, ollama, or localhash (matches shared words only; for trials).

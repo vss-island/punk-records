@@ -23,7 +23,8 @@ const MaxEmbeddingDimensions = 16000
 type ServerConfig struct {
 	ListenAddr          string
 	DatabaseURL         string
-	StorageBackend      string // "postgres" or "memory"
+	TortoiseURL         string
+	StorageBackend      string // "postgres", "tortoise", or "memory"
 	APIKey              string
 	EmbeddingProvider   string // "localhash", "openai", "gemini", "ollama"
 	EmbeddingModel      string
@@ -71,11 +72,17 @@ func ParseServerConfig(getenv func(string) string) (ServerConfig, error) {
 	}
 
 	dbURL := strings.TrimSpace(getenv("DATABASE_URL"))
+	tortoiseURL := strings.TrimSpace(getenv("TORTOISE_URL"))
 	storage := strings.ToLower(strings.TrimSpace(getenv("PUNK_STORAGE")))
 	if storage == "" {
-		if dbURL != "" {
+		switch {
+		case dbURL != "" && tortoiseURL != "":
+			return ServerConfig{}, errors.New("DATABASE_URL and TORTOISE_URL are both set; set PUNK_STORAGE to postgres or tortoise to choose one")
+		case dbURL != "":
 			storage = "postgres"
-		} else {
+		case tortoiseURL != "":
+			storage = "tortoise"
+		default:
 			storage = "memory"
 		}
 	}
@@ -84,9 +91,13 @@ func ParseServerConfig(getenv func(string) string) (ServerConfig, error) {
 		if dbURL == "" {
 			return ServerConfig{}, fmt.Errorf("DATABASE_URL is required when PUNK_STORAGE=postgres")
 		}
+	case "tortoise":
+		if tortoiseURL == "" {
+			return ServerConfig{}, fmt.Errorf("TORTOISE_URL is required when PUNK_STORAGE=tortoise")
+		}
 	case "memory":
 	default:
-		return ServerConfig{}, fmt.Errorf("unknown PUNK_STORAGE %q (supported: postgres, memory)", storage)
+		return ServerConfig{}, fmt.Errorf("unknown PUNK_STORAGE %q (supported: postgres, tortoise, memory)", storage)
 	}
 
 	provider := strings.ToLower(envOrDefaultFrom(getenv, "EMBEDDING_PROVIDER", "localhash"))
@@ -149,6 +160,7 @@ func ParseServerConfig(getenv func(string) string) (ServerConfig, error) {
 	return ServerConfig{
 		ListenAddr:          listenAddr,
 		DatabaseURL:         dbURL,
+		TortoiseURL:         tortoiseURL,
 		StorageBackend:      storage,
 		APIKey:              apiKey,
 		EmbeddingProvider:   provider,

@@ -72,7 +72,7 @@ spec:
             - name: PUNK_ADDR
               value: ""
             - name: PUNK_STORAGE
-              value: postgres
+              value: {{ ternary "tortoise" "postgres" (not (empty (or .Values.tortoise.url .Values.tortoise.existingSecret.name))) }}
             - name: PUNK_API_KEY
               valueFrom:
                 {{- include "punk-records.secretKeyRef" (dict "root" . "existingSecret" .Values.auth.existingSecret "key" "api-key") | nindent 16 }}
@@ -83,6 +83,10 @@ spec:
             - name: PGPASSWORD
               valueFrom:
                 {{- include "punk-records.secretKeyRef" (dict "root" . "existingSecret" .Values.postgresql.existingSecret "key" "postgres-password") | nindent 16 }}
+            {{- else if or .Values.tortoise.url .Values.tortoise.existingSecret.name }}
+            - name: TORTOISE_URL
+              valueFrom:
+                {{- include "punk-records.secretKeyRef" (dict "root" . "existingSecret" .Values.tortoise.existingSecret "key" "tortoise-url") | nindent 16 }}
             {{- else }}
             - name: DATABASE_URL
               valueFrom:

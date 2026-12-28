@@ -26,12 +26,17 @@ refuses() {
 }
 bundled=(-f "$chart/ci/bundled-values.yaml")
 external=(-f "$chart/ci/external-values.yaml")
+tortoise=(-f "$chart/ci/tortoise-values.yaml")
 gateway=(-f "$chart/ci/gateway-values.yaml")
 refuses 'Set auth.apiKey' "${bundled[@]}" --set auth.apiKey=
 refuses 'Set auth.apiKey' "${bundled[@]}" --set-string 'auth.apiKey=   '
 refuses 'Set database.url' "${bundled[@]}" --set postgresql.enabled=false
 refuses 'Set postgresql.password' "${bundled[@]}" --set postgresql.password=
 refuses 'not both' "${external[@]}" --set postgresql.enabled=true
+refuses 'not both' "${external[@]}" --set tortoise.url=redis://x
+refuses 'not both' "${tortoise[@]}" --set postgresql.enabled=true
+refuses 'tortoise.url' "${tortoise[@]}" --set tortoise.url=
+refuses "extraEnv can't set TORTOISE_URL" "${bundled[@]}" --set 'extraEnv[0].name=TORTOISE_URL,extraEnv[0].value=x'
 refuses 'Set embedding.provider' "${bundled[@]}" --set embedding.provider=
 refuses 'Set embedding.apiKey' "${external[@]}" --set embedding.existingSecret.name=
 refuses 'Set embedding.baseURL' "${gateway[@]}" --set embedding.baseURL=
@@ -45,6 +50,15 @@ refuses "podLabels can't set app.kubernetes.io/component" "${bundled[@]}" --set-
 pinned="$(render "${bundled[@]}" --set image.tag=1.2.3@sha256:abc)"
 grep -qF 'image: ghcr.io/vss96/punk-records:1.2.3@sha256:abc' <<<"$pinned"
 grep -qF 'app.kubernetes.io/version: "1.2.3"' <<<"$pinned"
+
+# Only one store is configured.
+on_tortoise="$(render "${tortoise[@]}")"
+grep -qF 'value: tortoise' <<<"$on_tortoise"
+grep -qF 'name: TORTOISE_URL' <<<"$on_tortoise"
+if grep -F 'DATABASE_URL' <<<"$on_tortoise$(render "${tortoise[@]}" --set tortoise.existingSecret.name=mine)"; then
+  echo "a chart with Tortoise still sets DATABASE_URL" >&2
+  exit 1
+fi
 
 # Names that YAML would read as numbers or booleans stay strings.
 numeric="$(render "${external[@]}" --set-string 'fullnameOverride=123,auth.existingSecret.name=456,ingress.className=true,ingress.tlsSecretName=789')"

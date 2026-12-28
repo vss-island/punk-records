@@ -5,7 +5,8 @@
 // Streamable HTTP /mcp endpoint for another, and SIGTERM to stop the daemon.
 //
 // Run with `make test-e2e`. It always runs against the in-memory store; set
-// TEST_DATABASE_URL to also run the same scenario against PostgreSQL.
+// TEST_DATABASE_URL to also run the same scenario against PostgreSQL, and
+// TEST_TORTOISE_URL to run it against Tortoise.
 package e2e
 
 import (
@@ -105,15 +106,27 @@ func TestMain(m *testing.M) {
 }
 
 func TestAgentsShareFactsAcrossTransports(t *testing.T) {
-	backends := map[string][]string{"memory": {"PUNK_STORAGE=memory"}}
-	if dbURL := os.Getenv("TEST_DATABASE_URL"); dbURL != "" {
-		backends["postgres"] = []string{"PUNK_STORAGE=postgres", "DATABASE_URL=" + dbURL}
-	} else {
-		t.Log("TEST_DATABASE_URL not set; running against the memory store only")
+	backends := persistentStores()
+	if len(backends) == 0 {
+		t.Log("TEST_DATABASE_URL and TEST_TORTOISE_URL not set; running against the memory store only")
 	}
+	backends["memory"] = []string{"PUNK_STORAGE=memory"}
 	for name, env := range backends {
 		t.Run(name, func(t *testing.T) { runScenario(t, env) })
 	}
+}
+
+// persistentStores returns the settings of punkd for each store that keeps
+// facts and that the tests were given.
+func persistentStores() map[string][]string {
+	stores := map[string][]string{}
+	if url := os.Getenv("TEST_DATABASE_URL"); url != "" {
+		stores["postgres"] = []string{"PUNK_STORAGE=postgres", "DATABASE_URL=" + url}
+	}
+	if url := os.Getenv("TEST_TORTOISE_URL"); url != "" {
+		stores["tortoise"] = []string{"PUNK_STORAGE=tortoise", "TORTOISE_URL=" + url}
+	}
+	return stores
 }
 
 func runScenario(t *testing.T, storageEnv []string) {
@@ -367,7 +380,7 @@ func checkTeamKey(t *testing.T, ctx context.Context, baseURL string, admin *api.
 		}
 	}
 
-	if storageEnv[0] == "PUNK_STORAGE=postgres" {
+	if storageEnv[0] != "PUNK_STORAGE=memory" {
 		// The keys outlive this punkd. One without PUNK_API_KEY must not ignore them.
 		startCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
 		defer cancel()
@@ -556,7 +569,7 @@ func cleanEnv() []string {
 	var out []string
 	for _, kv := range os.Environ() {
 		key, _, _ := strings.Cut(kv, "=")
-		if strings.HasPrefix(key, "PUNK_") || key == "DATABASE_URL" || strings.HasPrefix(key, "EMBEDDING_") ||
+		if strings.HasPrefix(key, "PUNK_") || key == "DATABASE_URL" || key == "TORTOISE_URL" || strings.HasPrefix(key, "EMBEDDING_") ||
 			strings.HasPrefix(key, "OPENAI_") || strings.HasPrefix(key, "GEMINI_") || strings.HasPrefix(key, "OLLAMA_") {
 			continue
 		}

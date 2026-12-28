@@ -1,0 +1,392 @@
+// Package tortoise is a store.Store backed by a Tortoise data store, which it
+// reaches over the Redis protocol (ADR-0029).
+package tortoise
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"math/rand/v2"
+	"time"
+
+	"github.com/redis/go-redis/v9"
+	"github.com/redis/go-redis/v9/maintnotifications"
+	"github.com/vss96/punk-records/internal/store"
+)
+
+const (
+	// maxPage is the most keys or search results that Tortoise returns at once.
+	maxPage = 1000
+	// maxBusyRetries is how often a request is sent again that Tortoise was too
+	// busy for. It has no effect until Tortoise takes it.
+	maxBusyRetries = 6
+	// defaultReadTimeout leaves time for the first search of a large scope, which
+	// reads its vectors from disk. TORTOISE_URL can set read_timeout instead.
+	defaultReadTimeout = 30 * time.Second
+)
+
+// Store keeps organizations and facts in Tortoise.
+type Store struct {
+	rdb *redis.Client
+}
+
+var _ store.Store = (*Store)(nil)
+
+// The client logs lost connections. Without this it writes plain text between
+// the JSON lines of punkd's log.
+func init() { redis.SetLogger(clientLogger{}) }
+
+type clientLogger struct{}
+
+func (clientLogger) Printf(ctx context.Context, format string, v ...any) {
+	slog.WarnContext(ctx, fmt.Sprintf(format, v...))
+}
+
+// New connects to the Tortoise at rawURL, such as
+// redis://branch:token@localhost:8089. The branch and the token are optional.
+// It fails if that server can't do what the store needs, or holds data that
+// this version can't read.
+func New(ctx context.Context, rawURL string) (*Store, error) {
+	opts, err := parseURL(rawURL)
+	if err != nil {
+		return nil, err
+	}
+	s := &Store{rdb: redis.NewClient(opts)}
+	if err := s.prepare(ctx); err != nil {
+		_ = s.Close()
+		return nil, err
+	}
+	return s, nil
+}
+
+// parseURL's errors leave the URL out, because it can hold a token.
+func parseURL(rawURL string) (*redis.Options, error) {
+	opts, err := redis.ParseURL(rawURL)
+	if err != nil {
+		return nil, errors.New("invalid Tortoise URL: use redis://host:8089, or rediss:// with TLS")
+	}
+	if opts.DB != 0 {
+		return nil, errors.New("invalid Tortoise URL: Tortoise has no numbered databases; name a branch as the user, as in redis://branch@host:8089")
+	}
+	opts.Protocol = 2
+	// Neither is a command that Tortoise has.
+	opts.DisableIdentity = true
+	opts.MaintNotificationsConfig = &maintnotifications.Config{Mode: maintnotifications.ModeDisabled}
+	// The client would also repeat writes that got no answer, though they may
+	// have been saved, and transactions on a new connection that watches nothing.
+	opts.MaxRetries = -1
+	opts.ContextTimeoutEnabled = true
+	if opts.ReadTimeout == 0 {
+		opts.ReadTimeout = defaultReadTimeout
+	}
+	// The client only sends the user along with a password. Without this, a
+	// branch without a token would be ignored, and main used instead.
+	if opts.Username != "" && opts.Password == "" {
+		branch := opts.Username
+		opts.Username = ""
+		opts.OnConnect = func(ctx context.Context, cn *redis.Conn) error {
+			return cn.Do(ctx, "BRANCH.USE", branch).Err()
+		}
+	}
+	return opts, nil
+}
+
+// prepare checks the server and the format of what is stored there.
+func (s *Store) prepare(ctx context.Context) error {
+	if err := s.Ping(ctx); err != nil {
+		return fmt.Errorf("connect to Tortoise: %w", err)
+	}
+	for _, probe := range [][]any{{"KV.SCAN", "PREFIX", formatKey, "LIMIT", 1}, {"VCARD", formatKey}} {
+		if err := s.rdb.Do(ctx, probe...).Err(); err != nil {
+			return fmt.Errorf("the server at the Tortoise URL is not a Tortoise with vector search: %s: %w", probe[0], err)
+		}
+	}
+	if err := s.rdb.Do(ctx, "SET", formatKey, format, "NX").Err(); err != nil && !errors.Is(err, redis.Nil) {
+		return fmt.Errorf("write to Tortoise: %w", err)
+	}
+	stored, err := s.rdb.Get(ctx, formatKey).Result()
+	if err != nil {
+		return fmt.Errorf("read the format of the stored facts: %w", err)
+	}
+	if stored != format {
+		return fmt.Errorf("the facts in Tortoise are stored in format %q, and this punkd only reads %q; run the version of punkd that wrote them", stored, format)
+	}
+	return nil
+}
+
+// Close closes the connections to Tortoise.
+func (s *Store) Close() error { return s.rdb.Close() }
+
+// Ping checks that Tortoise answers, and lets this client read. A plain PING
+// would succeed even if the branch is gone.
+func (s *Store) Ping(ctx context.Context) error {
+	return s.rdb.Exists(ctx, formatKey).Err()
+}
+
+// getter is a client, or a transaction on one connection.
+type getter interface {
+	Get(ctx context.Context, key string) *redis.StringCmd
+}
+
+// load reads the JSON value at key. It returns nil if there is none.
+func load[T any](ctx context.Context, from getter, key string) (*T, error) {
+	var raw []byte
+	err := retryBusy(ctx, func() (err error) {
+		raw, err = from.Get(ctx, key).Bytes()
+		return err
+	})
+	if errors.Is(err, redis.Nil) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return decode[T](key, raw)
+}
+
+// loadAll reads the JSON values at keys, nil where there is none. Each is read
+// by itself, as together they could be larger than one answer may be.
+func loadAll[T any](ctx context.Context, s *Store, keys []string) ([]*T, error) {
+	if len(keys) == 0 {
+		return nil, nil
+	}
+	var cmds []redis.Cmder
+	err := retryBusy(ctx, func() (err error) {
+		cmds, err = s.rdb.Pipelined(ctx, func(p redis.Pipeliner) error {
+			for _, key := range keys {
+				p.Get(ctx, key)
+			}
+			return nil
+		})
+		// The error is that of the first command that failed, so a missing key
+		// can hide a real one behind it.
+		return firstError(cmds, err)
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*T, len(keys))
+	for i, cmd := range cmds {
+		raw, err := cmd.(*redis.StringCmd).Bytes()
+		if errors.Is(err, redis.Nil) {
+			continue
+		}
+		if out[i], err = decode[T](keys[i], raw); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+func decode[T any](key string, raw []byte) (*T, error) {
+	var v T
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return nil, fmt.Errorf("decode %q: %w", key, err)
+	}
+	return &v, nil
+}
+
+// encode never fails for the types this package stores: whatever a caller can
+// make unencodable, such as metadata, is checked before.
+func encode(v any) []byte {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		panic(fmt.Sprintf("tortoise: encode %T: %v", v, err))
+	}
+	return raw
+}
+
+// firstError returns the first error that is more than a missing key, one from
+// Tortoise being too busy before any other. err is that of the whole pipeline.
+func firstError(cmds []redis.Cmder, err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, redis.Nil) {
+		err = nil
+	}
+	for _, cmd := range cmds {
+		cmdErr := cmd.Err()
+		if isBusy(cmdErr) {
+			return cmdErr
+		}
+		if err == nil && !errors.Is(cmdErr, redis.Nil) {
+			err = cmdErr
+		}
+	}
+	return err
+}
+
+func isBusy(err error) bool { return err != nil && redis.HasErrorPrefix(err, "BUSY") }
+
+// retryBusy runs do until Tortoise is not too busy for it, a few times at most.
+func retryBusy(ctx context.Context, do func() error) error {
+	for attempt := 0; ; attempt++ {
+		err := do()
+		if !isBusy(err) || attempt == maxBusyRetries {
+			return err
+		}
+		if waitErr := wait(ctx, attempt); waitErr != nil {
+			return errors.Join(err, waitErr)
+		}
+	}
+}
+
+// wait sleeps for longer the more attempts there were, up to about a second.
+func wait(ctx context.Context, attempt int) error {
+	longest := 20 * time.Millisecond << min(attempt, 6)
+	timer := time.NewTimer(longest/2 + rand.N(longest/2))
+	defer timer.Stop()
+	select {
+	case <-timer.C:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// change queues what a transaction writes.
+type change func(p redis.Pipeliner)
+
+// update makes the changes that plan returns, all or none. If a key that plan
+// watched has changed by then, it starts again, so plan must watch each key
+// before it reads it. Another writer got through each time, so this ends.
+func (s *Store) update(ctx context.Context, plan func(tx *redis.Tx) (change, error)) error {
+	for conflicts := 0; ; conflicts++ {
+		err := retryBusy(ctx, func() error {
+			return s.rdb.Watch(ctx, func(tx *redis.Tx) error {
+				write, err := plan(tx)
+				if err != nil {
+					return err
+				}
+				cmds, err := tx.TxPipelined(ctx, func(p redis.Pipeliner) error {
+					write(p)
+					return nil
+				})
+				return firstError(cmds, err)
+			})
+		})
+		if !errors.Is(err, redis.TxFailedErr) {
+			return err
+		}
+		if err := wait(ctx, min(conflicts, 2)); err != nil {
+			return err
+		}
+	}
+}
+
+// watched reads the JSON value at key, which must not change until the
+// transaction is done.
+func watched[T any](ctx context.Context, tx *redis.Tx, key string) (*T, error) {
+	if err := tx.Watch(ctx, key).Err(); err != nil {
+		return nil, err
+	}
+	// Not load, which tries again if Tortoise is busy: update does.
+	raw, err := tx.Get(ctx, key).Bytes()
+	if errors.Is(err, redis.Nil) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return decode[T](key, raw)
+}
+
+// item is a key with its value.
+type item struct {
+	key   string
+	value []byte
+}
+
+// scan calls each with the items whose key starts with prefix, in the order of
+// their keys and from the key start on if it is set, until each returns false.
+// Items beyond the first maxPage are read later than those before them.
+func (s *Store) scan(ctx context.Context, prefix, start string, each func(item) (bool, error)) error {
+	for {
+		var reply any
+		err := retryBusy(ctx, func() (err error) {
+			reply, err = s.rdb.Do(ctx, scanArgs(prefix, start)...).Result()
+			return err
+		})
+		if err != nil {
+			return err
+		}
+		items, next, err := parsePage(reply)
+		if err != nil {
+			return err
+		}
+		for _, it := range items {
+			if more, err := each(it); err != nil || !more {
+				return err
+			}
+		}
+		if next == "" {
+			return nil
+		}
+		start = next
+	}
+}
+
+func scanArgs(prefix, start string) []any {
+	args := []any{"KV.SCAN", "PREFIX", prefix, "LIMIT", maxPage}
+	if start != "" {
+		args = append(args, "START", start)
+	}
+	return args
+}
+
+// parsePage reads the answer to KV.SCAN: the key to go on from, if any, and a
+// list of keys with their values and versions.
+func parsePage(reply any) (items []item, next string, err error) {
+	unexpected := fmt.Errorf("unexpected answer to KV.SCAN: %T", reply)
+	page, ok := reply.([]any)
+	if !ok || len(page) != 2 {
+		return nil, "", unexpected
+	}
+	next, _ = page[0].(string) // nil on the last page
+	rows, ok := page[1].([]any)
+	if !ok {
+		return nil, "", unexpected
+	}
+	for _, row := range rows {
+		fields, ok := row.([]any)
+		if !ok || len(fields) < 2 {
+			return nil, "", unexpected
+		}
+		key, keyOK := fields[0].(string)
+		value, valueOK := fields[1].(string)
+		if !keyOK || !valueOK {
+			return nil, "", unexpected
+		}
+		items = append(items, item{key: key, value: []byte(value)})
+	}
+	return items, next, nil
+}
+
+// readAll reads several things at one moment.
+func (s *Store) readAll(ctx context.Context, commands [][]any) ([]any, error) {
+	var cmds []redis.Cmder
+	err := retryBusy(ctx, func() (err error) {
+		cmds, err = s.rdb.TxPipelined(ctx, func(p redis.Pipeliner) error {
+			for _, args := range commands {
+				p.Do(ctx, args...)
+			}
+			return nil
+		})
+		return firstError(cmds, err)
+	})
+	if err != nil {
+		return nil, err
+	}
+	replies := make([]any, 0, len(commands))
+	for _, cmd := range cmds {
+		reply, err := cmd.(*redis.Cmd).Result()
+		if err != nil {
+			return nil, err
+		}
+		replies = append(replies, reply)
+	}
+	return replies, nil
+}

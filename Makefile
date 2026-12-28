@@ -1,4 +1,4 @@
-.PHONY: build release-binaries eval test test-integration test-e2e test-all vet lint vulncheck docker-build docker-smoke helm-lint helm-smoke up up-ollama down run-punkd run-mcp
+.PHONY: build release-binaries eval test test-integration test-tortoise test-e2e test-all vet lint vulncheck docker-build docker-smoke helm-lint helm-smoke up up-ollama down run-punkd run-mcp
 
 # PostgreSQL used by the integration and end-to-end targets: the docker compose service (`make up`).
 DB_URL ?= postgres://punkrecords:punkrecords@localhost:5432/punkrecords?sslmode=disable
@@ -35,8 +35,13 @@ test:
 test-integration:
 	TEST_DATABASE_URL=$${TEST_DATABASE_URL:-$(DB_URL)} go test -race -count=1 -v ./internal/store/postgres/...
 
+# The store contract and the end-to-end tests against a running Tortoise data store.
+test-tortoise:
+	TEST_TORTOISE_URL=$${TEST_TORTOISE_URL:-redis://localhost:8089} go test -race -count=1 -v ./internal/store/tortoise/...
+	TEST_TORTOISE_URL=$${TEST_TORTOISE_URL:-redis://localhost:8089} go test -tags e2e -count=1 -v ./e2e/...
+
 # Builds and runs the real punkd and punk-mcp binaries against the memory store.
-# Set TEST_DATABASE_URL to run the same scenario against PostgreSQL too.
+# Set TEST_DATABASE_URL or TEST_TORTOISE_URL to run the same scenario against PostgreSQL or Tortoise too.
 test-e2e:
 	go test -tags e2e -count=1 -v ./e2e/...
 
