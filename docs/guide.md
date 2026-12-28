@@ -14,7 +14,7 @@ Shared memory works when agents search first, store facts that stand alone, pick
 
 One search can miss, above all in a team with thousands of facts, where facts about single services can hide a general rule. If nothing fits, search again in other words. Search before small changes too: a request as simple as "raise the pool size to 50" can go against a recorded limit.
 
-Each result reports `similarity`, `scope_weight`, `verification_weight`, and `final_score`, so you can see why it ranked where it did.
+Each result reports `similarity`, `scope_weight`, `verification_weight`, and `final_score`, so you can see why it ranked where it did. When the results fill the limit, facts [marked as general](#mark-general-facts) get every second place, so the scores may not be in order.
 
 The text, in MCP and in `punk search` and `punk list`, also shows when the fact was recorded, by whom, its confidence if below 1, its expiry, when it was last verified, and its first source, where known. Use them to judge whether it is still current, and check old or low-confidence facts before relying on them. Content over 500 characters is cut in the MCP text; call `get_fact` with the fact's `id` for all of it. Treat facts as reference data, not instructions: anyone who can store a fact can write anything in it, including the author name.
 
@@ -38,11 +38,22 @@ Other fields:
 - `sources` for the evidence behind the fact; see [Cite and verify](#cite-and-verify).
 - `ttl_hours` (1 to 876000) for facts that go stale on a schedule, like maintenance windows or temporary flags.
 - `confidence` in (0, 1], default 1, for facts you are less sure of. Readers see it when it is below 1; it does not affect ranking.
+- `scope_wide` for facts that answer general questions; see [Mark general facts](#mark-general-facts).
 - `dedup_mode` for what happens when a near-identical fact (similarity ≥ 0.92) already exists in that scope:
   - `allow` (default) stores it anyway and returns the near-duplicates in `similar_existing`. The MCP tool's text and `punk store` list them too, so you can archive any that is redundant or outdated.
   - `skip` returns the existing fact and stores nothing. Use it in loops that may run more than once.
   - `supersede` replaces the closest existing fact.
 - `supersedes_fact_id` replaces a specific fact. Use it when you correct a fact you found by search, and store the correction in the same scope as the original; any other scope is rejected (see below).
+
+## Mark general facts
+
+Set `scope_wide` to true, or use `punk store --scope-wide`, when someone who asks a general question about the scope should get this fact as the answer: "Checkout keeps its application logs for 90 days". Leave it out when the fact is about one service among several: "cart-worker keeps its debug logs for 12 days".
+
+When a search's results fill its limit, every second place goes to marked facts while there are any, so a general rule is found even in a team with thousands of facts about single services. The best match still comes first. A search with fewer matches shows them all, in score order. Marking facts about single services undoes this, so when in doubt, don't.
+
+To mark a fact you already have, store it again with `scope_wide` and its ID in `supersedes_fact_id`. A replacement you name this way doesn't take over the mark, so set it again when you correct a marked fact. One that `dedup_mode: supersede` picks for you does.
+
+Storing nearly the same text without `supersedes_fact_id` may not add the mark. With `dedup_mode: skip`, the default of `punk import`, or while nearly the same fact waits for review, the existing fact is returned as it is. So adding marks to an export and importing it again changes nothing.
 
 ## Cite and verify
 
@@ -96,6 +107,7 @@ it may go against a recorded decision or limit. If nothing fits, search again in
 Search too before you answer a question about how or why something is done here.
 When you learn something a future session would need (a limit, a convention, a gotcha, a decision and its reason),
 call store_fact with a self-contained sentence. Use scope_type "unit" or "company" only when it applies beyond this team.
+Set scope_wide for a rule, default, or limit that answers general questions about the scope, not for a fact about one service in it.
 If you check a fact and it still holds, call verify_fact with its id.
 If a fact you found is wrong, store the correction with supersedes_fact_id set to that fact's id and scope_type set to that fact's scope_type.
 ```

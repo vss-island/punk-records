@@ -97,6 +97,7 @@ func (a *App) runStore(ctx context.Context, args []string) error {
 	summary := fs.String("summary", "", "Optional short summary")
 	tagsRaw := fs.String("tags", "", "Comma-separated tags")
 	confidence := fs.Float64("confidence", 0, "Confidence score in (0, 1] (default 1.0)")
+	scopeWide := fs.Bool("scope-wide", false, "The fact answers general questions about its scope, not only about one service in it")
 	ttlHours := fs.Int("ttl-hours", 0, "Optional TTL in hours (1 to 876000)")
 	dedupMode := fs.String("dedup", "", "Near-duplicate mode: allow (default), skip, or supersede")
 	supersedes := fs.String("supersedes", "", "Optional UUID of an active fact in the same scope superseded by this one")
@@ -145,6 +146,7 @@ func (a *App) runStore(ctx context.Context, args []string) error {
 		Tags:             splitCSV(*tagsRaw),
 		Sources:          sources,
 		Confidence:       float32(*confidence),
+		ScopeWide:        *scopeWide,
 		TTLHours:         ttlPtr,
 		SupersedesFactID: supersedesID,
 		DedupMode:        domain.DedupMode(strings.TrimSpace(*dedupMode)),
@@ -369,6 +371,7 @@ type portableFact struct {
 	// Verification isn't carried: an import is a new write, not a check.
 	Sources         []domain.Source `json:"sources,omitempty" yaml:"sources,omitempty"`
 	Confidence      float32         `json:"confidence,omitempty" yaml:"confidence,omitempty"`
+	ScopeWide       bool            `json:"scope_wide,omitempty" yaml:"scope_wide,omitempty"`
 	TTLHours        *int            `json:"ttl_hours,omitempty" yaml:"ttl_hours,omitempty"`
 	CreatedBy       string          `json:"created_by,omitempty" yaml:"created_by,omitempty"`
 	SourceAgent     string          `json:"source_agent,omitempty" yaml:"source_agent,omitempty"`
@@ -497,6 +500,7 @@ func (a *App) runExport(ctx context.Context, args []string) error {
 					Metadata:        f.Metadata,
 					Sources:         f.Sources,
 					Confidence:      float32(f.Confidence),
+					ScopeWide:       f.ScopeWide,
 					TTLHours:        ttlHours,
 					CreatedBy:       f.CreatedBy,
 					SourceAgent:     f.SourceAgent,
@@ -797,6 +801,7 @@ func recordToStoreInput(rec portableFact, defaults domain.CallerContext, dedup d
 		Metadata:   rec.Metadata,
 		Sources:    rec.Sources,
 		Confidence: rec.Confidence,
+		ScopeWide:  rec.ScopeWide,
 		TTLHours:   rec.TTLHours,
 		DedupMode:  dedup,
 	}

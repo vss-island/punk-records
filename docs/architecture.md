@@ -72,6 +72,10 @@ sequenceDiagram
     E-->>S: validated query Embedding
     S->>DB: Search (per-scope top-K UNION ALL)
     DB-->>S: ranked by similarity * scope_weight * verification_weight
+    opt as many results as the limit
+        S->>DB: Search (only facts marked scope_wide)
+        S->>S: keepPlaces (every second place)
+    end
     S-->>A: ScoredFact list
 ```
 

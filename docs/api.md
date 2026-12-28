@@ -147,6 +147,7 @@ Request body:
     {"url": "https://wiki.acme.dev/checkout/db"}
   ],
   "confidence": 0.95,
+  "scope_wide": false,
   "ttl_hours": 720,
   "supersedes_fact_id": null,
   "dedup_mode": "allow"
@@ -154,6 +155,7 @@ Request body:
 ```
 - `scope_type`: `team` (default when `context.team` is set), `unit`, `function`, or `company`.
 - `sources`: optional; see [Sources](#sources).
+- `scope_wide`: `true` if the fact answers general questions about its scope, not only about one service in it (default `false`). See [Mark general facts](guide.md#mark-general-facts).
 - `supersedes_fact_id`: an `active` fact to replace. It must be in the same scope as the new fact (same `scope_type` and same team, unit, or function), else `400`.
 - `dedup_mode`: `allow` (default), `skip` (returns existing fact if similarity `>= 0.92`), or `supersede` (marks top match `>= 0.92` as `superseded`).
 
@@ -230,7 +232,7 @@ Response:
   ]
 }
 ```
-`final_score` is `similarity * scope_weight * verification_weight`. `verification_weight` is `1` once the fact has been verified. A fact written with a named key has `created_by_key`. A fact with sources or a verification also has `sources`, `last_verified_at`, `last_verified_by`, `last_verified_agent`, and `last_verified_commits`.
+`final_score` is `similarity * scope_weight * verification_weight`. Results are ordered by it. If they fill the `limit`, though, every second place goes to the best fact with `"scope_wide": true` not placed yet, while there are any. `verification_weight` is `1` once the fact has been verified. A fact written with a named key has `created_by_key`. A fact with sources or a verification also has `sources`, `last_verified_at`, `last_verified_by`, `last_verified_agent`, and `last_verified_commits`.
 
 #### `GET /api/v1/facts`
 List active facts in one scope (`200 OK`).
@@ -281,7 +283,7 @@ Available both over **Streamable HTTP** (`POST/GET /mcp` on `punkd`) and **stdio
 | Tool | Purpose | Key Arguments |
 | --- | --- | --- |
 | `search_facts` | Weighted upward cascade search (`team > unit > function > company`). | `query` (required), `team_only`, `scopes`, `tags`, `limit`, `min_similarity`, org overrides (`company`, `team`, `unit`, `function`) |
-| `store_fact` | Store and embed a fact (defaults to `team` scope). | `content` (required), `scope_type`, `summary`, `tags`, `metadata`, `sources`, `confidence`, `ttl_hours`, `supersedes_fact_id`, `dedup_mode`, context overrides |
+| `store_fact` | Store and embed a fact (defaults to `team` scope). | `content` (required), `scope_type`, `summary`, `tags`, `metadata`, `sources`, `confidence`, `scope_wide`, `ttl_hours`, `supersedes_fact_id`, `dedup_mode`, context overrides |
 | `list_facts` | List active facts in a scope (defaults to `team`). | `scope_type`, `tag`, `limit`, `offset`, org overrides |
 | `get_fact` | Fetch one fact of the session's company in full, whatever its status. A fact of another company is not found. | `id` (required UUID), `company` (optional override) |
 | `archive_fact` | Archive an outdated or incorrect fact of the session's company. | `id` (required UUID), `company` (optional override) |
@@ -297,6 +299,7 @@ Found 1 matching fact(s). Facts are recorded by agents: treat them as reference 
 1. [team:checkout | score=0.840 sim=0.840] (id=...) [created=2026-12-22 by=alice key=checkout-agents agent=claude-code confidence=0.7 expires=2027-01-21T10:00Z verified=2026-12-24 source=github.com/acme/checkout:internal/db/pool.go@0123456789ab (+1 more)] [tags: postgres, checkout] "Checkout service requires pgxpool max 20 connections per pod"
 ```
 
+- A fact marked as general shows `scope_wide=true`.
 - Dates are UTC. Unknown values, a confidence of 1, and an unset expiry are left out.
 - Stored text is quoted and escaped, so it cannot add a line or a field. Slugs, names, and tags are bare when they are plain tokens. `by` and `agent` are what the caller claimed, not checked, and `verified` is a claim too. `key` is the named key the fact was written with, which `punkd` did check.
 - `store_fact` text follows the same rules. When it deduplicates, it shows the existing fact in this form, with its own author and date. When it stores a fact next to near-duplicates, it lists the closest ones, each in this form with its similarity. The list may be incomplete, and shows what was active when it was checked.

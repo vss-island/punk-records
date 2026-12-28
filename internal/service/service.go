@@ -193,6 +193,7 @@ func (s *Service) storePrepared(ctx context.Context, p preparedFact, emb domain.
 
 	supersedeID := input.SupersedesFactID
 	autoPicked := false
+	scopeWide := input.ScopeWide
 	if supersedeID == nil && len(similar) > 0 && similar[0].Similarity >= DedupThreshold {
 		switch req.dedupMode {
 		case domain.DedupSkip:
@@ -205,6 +206,8 @@ func (s *Service) storePrepared(ctx context.Context, p preparedFact, emb domain.
 			id := similar[0].Fact.ID
 			supersedeID = &id
 			autoPicked = true
+			// The caller never saw the match, so couldn't know it was marked.
+			scopeWide = scopeWide || similar[0].Fact.ScopeWide
 		}
 	}
 
@@ -245,6 +248,7 @@ func (s *Service) storePrepared(ctx context.Context, p preparedFact, emb domain.
 		CreatedBy:       strings.TrimSpace(input.Context.User),
 		CreatedByKey:    s.principal.KeyName,
 		Confidence:      req.confidence,
+		ScopeWide:       scopeWide,
 		ExpiresAt:       req.expiresAt,
 		Sources:         req.sources,
 		Embedding:       emb,
@@ -292,7 +296,7 @@ func (s *Service) SearchFacts(ctx context.Context, input domain.SearchFactsInput
 	if err != nil {
 		return nil, err
 	}
-	return s.store.Search(ctx, store.SearchQuery{
+	query := store.SearchQuery{
 		CompanyID:        resolved.CompanyID,
 		Scopes:           scopes,
 		Query:            q,
@@ -302,7 +306,49 @@ func (s *Service) SearchFacts(ctx context.Context, input domain.SearchFactsInput
 		Limit:            req.limit,
 		Weights:          req.weights,
 		UnverifiedWeight: req.unverifiedWeight,
-	})
+	}
+	ranked, err := s.store.Search(ctx, query)
+	// Fewer results than the limit are every match, so there is nothing to make room for.
+	if err != nil || len(ranked) < req.limit || req.limit < 2 {
+		return ranked, err
+	}
+	query.ScopeWideOnly = true
+	wide, err := s.store.Search(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	return keepPlaces(ranked, wide), nil
+}
+
+// keepPlaces returns as many facts as ranked holds, giving every second place
+// to the best fact of wide not placed yet, and the others, the first included,
+// to the best of ranked. In a scope with thousands of facts, those about single
+// services otherwise push out the general rule (ADR-0025). Both are best first.
+func keepPlaces(ranked, wide []domain.ScoredFact) []domain.ScoredFact {
+	out := make([]domain.ScoredFact, 0, len(ranked))
+	placed := make(map[uuid.UUID]bool, len(ranked))
+	// next drops the facts of from already placed, then places its first one.
+	next := func(from *[]domain.ScoredFact) bool {
+		for len(*from) > 0 {
+			f := (*from)[0]
+			*from = (*from)[1:]
+			if !placed[f.Fact.ID] {
+				placed[f.Fact.ID] = true
+				out = append(out, f)
+				return true
+			}
+		}
+		return false
+	}
+	for n := len(ranked); len(out) < n; {
+		if len(out)%2 == 1 && next(&wide) {
+			continue
+		}
+		if !next(&ranked) {
+			break
+		}
+	}
+	return out
 }
 
 // resolveCompany looks up the caller's company ID, which every fact operation requires.

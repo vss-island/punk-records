@@ -56,6 +56,9 @@ func (a *App) printProvenance(f domain.Fact) {
 	if f.Confidence > 0 && f.Confidence < domain.DefaultConfidence {
 		add("confidence", strconv.FormatFloat(float64(f.Confidence), 'g', -1, 32))
 	}
+	if f.ScopeWide {
+		add("scope_wide", "true")
+	}
 	if f.ExpiresAt != nil {
 		add("expires", f.ExpiresAt.UTC().Format("2006-01-02T15:04Z"))
 	}

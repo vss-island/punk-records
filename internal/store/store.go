@@ -36,10 +36,12 @@ type ListFilter struct {
 // write is a duplicate, so it must not miss a match (ADR-0011). Without it a
 // store may use an approximate index for large scopes.
 type SearchQuery struct {
-	CompanyID     uuid.UUID
-	Scopes        []domain.Scope
-	Query         domain.Embedding
-	Tags          []string
+	CompanyID uuid.UUID
+	Scopes    []domain.Scope
+	Query     domain.Embedding
+	Tags      []string
+	// ScopeWideOnly matches only facts marked ScopeWide.
+	ScopeWideOnly bool
 	MinSimilarity float64
 	PerScopeLimit int
 	Limit         int
