@@ -1,4 +1,4 @@
-package tortoise
+package resp
 
 import (
 	"bytes"
@@ -16,8 +16,13 @@ import (
 	"github.com/vss96/punk-records/internal/store"
 )
 
-// maxFilterBytes is how long a filter can be in Tortoise.
+// maxFilterBytes is how long a filter can be, which is the limit of Tortoise.
 const maxFilterBytes = 8 << 10
+
+// maxTies is how many more vectors a search reads than it needs. If several are
+// just as similar as the last one, Redis returns any of them, and the newest
+// have to be chosen here.
+const maxTies = 50
 
 // hit is a vector that a search found, with the score of its fact.
 type hit struct {
@@ -26,8 +31,7 @@ type hit struct {
 	similarity, scopeWeight, verification, score float64
 }
 
-// Search implements store.Store. Tortoise compares every vector of a scope, so
-// all searches are exact.
+// Search implements store.Store. All searches are exact: see vectorSearch.
 func (s *Store) Search(ctx context.Context, q store.SearchQuery) ([]domain.ScoredFact, error) {
 	found, err := s.search(ctx, q)
 	if err != nil {
@@ -87,11 +91,7 @@ func (s *Store) search(ctx context.Context, queries ...store.SearchQuery) ([][]d
 				return nil, fmt.Errorf("query needs a scope: %w", domain.ErrInvalidInput)
 			}
 			set := vectorSet(q.CompanyID, scope, q.Query.Model(), q.Query.Dim(), q.ScopeWideOnly)
-			args := []any{"VSIM", set, "FP32", vector, "WITHSCORES", "WITHATTRIBS", "COUNT", min(perScope, maxPage), "FILTER", match}
-			if q.MinSimilarity > -1 {
-				args = append(args, "EPSILON", strconv.FormatFloat(epsilon(q.MinSimilarity), 'g', -1, 64))
-			}
-			commands = append(commands, args)
+			commands = append(commands, vectorSearch(set, vector, min(perScope+maxTies, maxPage), match))
 		}
 	}
 	replies, err := s.readAll(ctx, commands)
@@ -107,7 +107,8 @@ func (s *Store) search(ctx context.Context, queries ...store.SearchQuery) ([][]d
 			if err != nil {
 				return nil, err
 			}
-			ranked[i] = append(ranked[i], hits...)
+			slices.SortFunc(hits, mostSimilarFirst)
+			ranked[i] = append(ranked[i], hits[:min(perScope, len(hits))]...)
 		}
 		slices.SortFunc(ranked[i], rankedFirst)
 		ranked[i] = ranked[i][:min(limit, len(ranked[i]))]
@@ -132,10 +133,13 @@ func (s *Store) search(ctx context.Context, queries ...store.SearchQuery) ([][]d
 	return out, nil
 }
 
-// epsilon is the EPSILON that leaves out what is less similar than least. It is
-// a little too large, so that rounding never drops a fact that parseHits would
-// keep, and always above 0, as it must be.
-func epsilon(least float64) float64 { return math.Max(0, (1-least)/2) + 1e-9 }
+// vectorSearch is the command that finds the vectors of set most similar to
+// vector. TRUTH makes Redis compare all of them, as Tortoise always does, because
+// a duplicate that a search misses is stored again (ADR-0011). There is no limit
+// to the distance, as EPSILON means another one in Redis 8.2.
+func vectorSearch(set string, vector []byte, count int, match string) []any {
+	return []any{"VSIM", set, "FP32", vector, "WITHSCORES", "WITHATTRIBS", "COUNT", count, "FILTER", match, "TRUTH"}
+}
 
 // parseHits reads the answer to VSIM: the name, score, and attributes of each
 // vector, one after the other.
@@ -176,6 +180,11 @@ func parseHits(reply any, q store.SearchQuery, weight float64) ([]hit, error) {
 		out = append(out, h)
 	}
 	return out, nil
+}
+
+// mostSimilarFirst orders the hits of one scope by similarity, then newest first.
+func mostSimilarFirst(a, b hit) int {
+	return cmp.Or(cmp.Compare(b.similarity, a.similarity), cmp.Compare(b.created, a.created), bytes.Compare(a.id[:], b.id[:]))
 }
 
 // rankedFirst orders hits by score, then newest first.

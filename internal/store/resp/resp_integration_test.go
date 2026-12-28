@@ -1,4 +1,4 @@
-package tortoise
+package resp
 
 import (
 	"context"
@@ -18,25 +18,24 @@ import (
 	"github.com/vss96/punk-records/internal/store/storetest"
 )
 
-// openTestStore opens a store on TEST_TORTOISE_URL (see `make
-// test-tortoise`), skipping the test when it is not set.
+// openTestStore opens a store on TEST_RESP_URL (see `make test-resp`), skipping the test when it is not set.
 func openTestStore(t *testing.T) *Store {
 	t.Helper()
-	url := os.Getenv("TEST_TORTOISE_URL")
+	url := os.Getenv("TEST_RESP_URL")
 	if url == "" {
-		t.Skip("TEST_TORTOISE_URL not set; skipping Tortoise integration test")
+		t.Skip("TEST_RESP_URL not set; skipping RESP integration test")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	st, err := New(ctx, url)
 	if err != nil {
-		t.Fatalf("New tortoise store: %v", err)
+		t.Fatalf("New RESP store: %v", err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
 	return st
 }
 
-// TestStoreContract runs the shared store contract against a real Tortoise.
+// TestStoreContract runs the shared store contract against a real server.
 func TestStoreContract(t *testing.T) {
 	storetest.Run(t, openTestStore(t))
 }
@@ -44,7 +43,7 @@ func TestStoreContract(t *testing.T) {
 // newCompany creates a company with a unique slug.
 func newCompany(t *testing.T, st *Store) *domain.Company {
 	t.Helper()
-	co, err := st.UpsertCompany(t.Context(), "tortoise-"+uuid.NewString(), "Test Co")
+	co, err := st.UpsertCompany(t.Context(), "resp-"+uuid.NewString(), "Test Co")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,14 +52,14 @@ func newCompany(t *testing.T, st *Store) *domain.Company {
 
 func companyFact(t *testing.T, co *domain.Company, content string, vector ...float32) domain.NewFact {
 	t.Helper()
-	emb, err := domain.NewEmbedding("tortoise-test", vector, len(vector))
+	emb, err := domain.NewEmbedding("resp-test", vector, len(vector))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return domain.NewFact{CompanyID: co.ID, Scope: domain.CompanyScope(), Content: content, Confidence: 1, Embedding: emb}
 }
 
-// Lists longer than one page of Tortoise are complete and in order, and so are
+// Lists longer than one page are complete and in order, and so are
 // searches that ask for more than it returns at once.
 func TestMoreFactsThanAPage(t *testing.T) {
 	st := openTestStore(t)
@@ -113,7 +112,7 @@ func TestMoreFactsThanAPage(t *testing.T) {
 	}
 }
 
-// Tags are quoted in filters, so none can change what a filter means.
+// No tag can change what a filter means, or fail to match itself.
 func TestSearchByOddTags(t *testing.T) {
 	st := openTestStore(t)
 	co := newCompany(t, st)
@@ -138,7 +137,7 @@ func TestSearchByOddTags(t *testing.T) {
 	}
 }
 
-// What Tortoise can't hold is refused as invalid, and stored in no part.
+// What a server may not be able to hold is refused as invalid, and stored in no part.
 func TestRefusesWhatDoesNotFit(t *testing.T) {
 	st := openTestStore(t)
 	co := newCompany(t, st)
@@ -153,7 +152,7 @@ func TestRefusesWhatDoesNotFit(t *testing.T) {
 	if _, err := st.InsertFact(t.Context(), companyFact(t, co, strings.Repeat("x", maxFactBytes), 1, 1), nil); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Errorf("a fact that is too large: got %v, want ErrInvalidInput", err)
 	}
-	for name, slug := range map[string]string{"too long": strings.Repeat("x", maxSlugBytes+1), "not text": "\xff"} {
+	for name, slug := range map[string]string{"too long": strings.Repeat("x", maxSlugBytes+1), "not text": "\xff", "with a NUL": "a\x00b"} {
 		if _, err := st.UpsertCompany(t.Context(), slug, "x"); !errors.Is(err, domain.ErrInvalidInput) {
 			t.Errorf("a slug that is %s: got %v, want ErrInvalidInput", name, err)
 		}
@@ -166,17 +165,20 @@ func TestRefusesWhatDoesNotFit(t *testing.T) {
 	}
 }
 
-// The user in the URL is the branch that all connections work on, with a token
+// In Tortoise, the user in the URL is the branch that all connections work on, with a token
 // or without one.
 func TestBranchInURL(t *testing.T) {
 	st := openTestStore(t)
+	if st.lists != (scannedKeys{}) {
+		t.Skip("only Tortoise has branches")
+	}
 	co := newCompany(t, st)
 	branch := "test-" + uuid.NewString()
 	if err := st.rdb.Do(t.Context(), "BRANCH.CREATE", branch).Err(); err != nil {
 		t.Fatal(err)
 	}
 	defer st.rdb.Do(context.Background(), "BRANCH.DROP", branch)
-	u, err := url.Parse(os.Getenv("TEST_TORTOISE_URL"))
+	u, err := url.Parse(os.Getenv("TEST_RESP_URL"))
 	if err != nil {
 		t.Fatal(err)
 	}

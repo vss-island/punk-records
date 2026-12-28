@@ -1,4 +1,4 @@
-package tortoise
+package resp
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -29,21 +30,27 @@ import (
 //	punk/fact/<company>/<fact>                      record
 //
 // Slugs and the parent of a fact never change, and nothing of this is deleted.
-// These entries list facts in the order of their keys, and are kept in step
-// with the facts in the same transaction:
+// These lists (see lists.go) hold facts in the order of their names, and are
+// kept in step with the facts in the same transaction:
 //
-//	punk/list/<company>/<scope>/<status>/<newest first>  entry, of every fact
-//	punk/live/<company>/<oldest first>                   entry, of active and proposed facts
-//	punk/proposed/<company>/<oldest first>               entry, of proposed facts
+//	punk/list/<company>/<scope>/<status>/ <newest first>  entry, of every fact
+//	punk/live/<company>/ <oldest first>                   entry, of active and proposed facts
+//	punk/proposed/<company>/ <oldest first>               entry, of proposed facts
+//
+// Companies, units, teams, functions, and API keys are in lists too, whose names
+// are their keys without the last part.
 //
 // The embeddings of active and proposed facts are in sets of vectors, one for
 // each scope and model, with attributes to filter by. Facts marked as
 // scope-wide are also in a second set, so that searches for only those are fast:
 //
 //	punk/<all|wide>/<company>/<scope>/<dimensions>/<model>  <newest first>
+//
+// The set punk/probe is only there to try out the server.
 const (
 	format    = "1"
 	formatKey = "punk/format"
+	probeSet  = "punk/probe"
 
 	companyPrefix = "punk/company/"
 	apiKeyPrefix  = "punk/api-key/"
@@ -105,7 +112,8 @@ func vectorSets(f domain.Fact) []string {
 
 // oldestFirst and newestFirst name f so that names sort by its age, and those of
 // facts from the same moment by ID. Tortoise orders equally similar vectors by
-// name, so with the second one it cuts off the oldest of them.
+// name, so with the second one it cuts off the oldest of them. See maxTies for
+// Redis.
 func oldestFirst(f domain.Fact) string { return position(f.CreatedAt.UnixNano(), f.ID) }
 func newestFirst(f domain.Fact) string {
 	return position(math.MaxInt64-f.CreatedAt.UnixNano(), f.ID)
@@ -145,6 +153,7 @@ type entry struct {
 
 // attributes has what searches select and weigh facts by. A filter never
 // matches a vector that lacks a field it names, so none is left out.
+// The tags are in the form of filterTag.
 type attributes struct {
 	Status   domain.FactStatus `json:"status"`
 	Tags     []string          `json:"tags"`
@@ -157,9 +166,9 @@ type attributes struct {
 const neverExpires = 9_000_000_000_000_000
 
 func attributesOf(f domain.Fact) []byte {
-	a := attributes{Status: f.Status, Tags: f.Tags, Expires: neverExpires, Verified: f.LastVerifiedAt != nil}
-	if a.Tags == nil {
-		a.Tags = []string{}
+	a := attributes{Status: f.Status, Tags: []string{}, Expires: neverExpires, Verified: f.LastVerifiedAt != nil}
+	for _, tag := range f.Tags {
+		a.Tags = append(a.Tags, filterTag(tag))
 	}
 	if f.ExpiresAt != nil {
 		a.Expires = min(f.ExpiresAt.UnixMicro(), neverExpires)
@@ -170,17 +179,16 @@ func attributesOf(f domain.Fact) []byte {
 // filter selects the unexpired facts of a status that have all tags.
 func filter(status domain.FactStatus, tags []string, now time.Time) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, ".status == %s and .expires > %d", quote(string(status)), now.UnixMicro())
+	fmt.Fprintf(&b, `.status == "%s" and .expires > %d`, status, now.UnixMicro())
 	for _, tag := range tags {
-		fmt.Fprintf(&b, " and %s in .tags", quote(tag))
+		fmt.Fprintf(&b, ` and "%s" in .tags`, filterTag(tag))
 	}
 	return b.String()
 }
 
-var quoteReplacer = strings.NewReplacer(`\`, `\\`, `"`, `\"`)
-
-// quote writes text for a filter, where only these two characters are special.
-func quote(text string) string { return `"` + quoteReplacer.Replace(text) + `"` }
+// filterTag is tag without any character that is special in a filter. A
+// backslash before those isn't enough: Redis takes it for a part of the text.
+func filterTag(tag string) string { return url.QueryEscape(tag) }
 
 func isLive(f domain.Fact) bool {
 	return f.Status == domain.StatusActive || f.Status == domain.StatusProposed
@@ -190,31 +198,48 @@ func putRecord(ctx context.Context, p redis.Pipeliner, r record) {
 	p.Set(ctx, factKey(r.Fact.CompanyID, r.Fact.ID), encode(r), 0)
 }
 
+// putListed stores a value in list, and under the key list + name.
+func (s *Store) putListed(ctx context.Context, p redis.Pipeliner, list, name string, value []byte) {
+	p.Set(ctx, list+name, value, 0)
+	s.lists.put(ctx, p, list, name, value)
+}
+
 // putEntries lists f where its status belongs, and dropEntries takes it out.
-func putEntries(ctx context.Context, p redis.Pipeliner, f domain.Fact) {
+func (s *Store) putEntries(ctx context.Context, p redis.Pipeliner, f domain.Fact) {
 	value := encode(entry{Tags: f.Tags, Model: f.EmbeddingModel, Dim: f.EmbeddingDim, ExpiresAt: f.ExpiresAt})
-	for _, key := range entryKeys(f) {
-		p.Set(ctx, key, value, 0)
+	for list, name := range entryNames(f) {
+		s.lists.put(ctx, p, list, name, value)
 	}
 }
 
-func dropEntries(ctx context.Context, p redis.Pipeliner, f domain.Fact) { p.Del(ctx, entryKeys(f)...) }
+func (s *Store) dropEntries(ctx context.Context, p redis.Pipeliner, f domain.Fact) {
+	for list, name := range entryNames(f) {
+		s.lists.drop(ctx, p, list, name)
+	}
+}
 
-func entryKeys(f domain.Fact) []string {
-	keys := []string{listPrefix(f.CompanyID, f.Scope, f.Status) + newestFirst(f)}
+// entryNames returns the lists that f belongs in, with its name in each.
+func entryNames(f domain.Fact) map[string]string {
+	names := map[string]string{listPrefix(f.CompanyID, f.Scope, f.Status): newestFirst(f)}
 	if isLive(f) {
-		keys = append(keys, livePrefix(f.CompanyID)+oldestFirst(f))
+		names[livePrefix(f.CompanyID)] = oldestFirst(f)
 	}
 	if f.Status == domain.StatusProposed {
-		keys = append(keys, proposedPrefix(f.CompanyID)+oldestFirst(f))
+		names[proposedPrefix(f.CompanyID)] = oldestFirst(f)
 	}
-	return keys
+	return names
 }
 
 func putVectors(ctx context.Context, p redis.Pipeliner, f domain.Fact, emb domain.Embedding) {
 	for _, set := range vectorSets(f) {
-		p.Do(ctx, "VADD", set, "FP32", vectorBytes(emb), newestFirst(f), "SETATTR", attributesOf(f))
+		p.Do(ctx, vectorAdd(set, vectorBytes(emb), newestFirst(f), attributesOf(f))...)
 	}
+}
+
+// vectorAdd is the command that stores a vector. NOQUANT keeps Redis from
+// rounding it.
+func vectorAdd(set string, vector []byte, name string, attributes []byte) []any {
+	return []any{"VADD", set, "FP32", vector, name, "NOQUANT", "SETATTR", attributes}
 }
 
 func dropVectors(ctx context.Context, p redis.Pipeliner, f domain.Fact) {
@@ -242,7 +267,7 @@ func vectorBytes(emb domain.Embedding) []byte {
 func decodeEntry(it item) (entry, error) {
 	var e entry
 	if err := json.Unmarshal(it.value, &e); err != nil {
-		return entry{}, fmt.Errorf("decode %q: %w", it.key, err)
+		return entry{}, fmt.Errorf("decode the entry %q: %w", it.name, err)
 	}
 	return e, nil
 }

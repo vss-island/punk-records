@@ -61,7 +61,7 @@ helm install punk-records oci://ghcr.io/vss96/charts/punk-records -f values.yaml
 
 - **API key**: this is `punkd`'s own key, which opens everything. [Give each team its own](run-punkd.md#give-each-team-a-key).
 - **Database**: PostgreSQL with the `pgvector` extension. `punkd` creates the extension and its tables when it starts, so its user needs permission to. Connect directly or through a pooler in session mode, because migrations hold a session lock.
-- **Tortoise instead of PostgreSQL**: set `tortoise.existingSecret.name` instead of `database`, to a Secret with the URL under `tortoise-url`. The chart doesn't install Tortoise, and support for it is [experimental](run-punkd.md#use-tortoise-instead-of-postgresql).
+- **Redis or Tortoise instead of PostgreSQL**: set `resp.existingSecret.name` instead of `database`, to a Secret with the URL under `resp-url`. The chart installs neither, and support for them is [experimental](run-punkd.md#use-redis-or-tortoise-instead-of-postgresql).
 - **Embeddings**: [choose a provider](embeddings.md) before you store much, since changing it hides older facts. For Ollama, set `embedding.provider=ollama` and `embedding.baseURL` to your server. The chart doesn't install Ollama.
 - **TLS**: `punkd` serves plain HTTP, so terminate TLS at the Ingress. For the Gateway API, use `httpRoute` instead.
 - **Timeouts**: `/mcp` holds responses open. If your Ingress controller cuts agents off, raise its read timeout.

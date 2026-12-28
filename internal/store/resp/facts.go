@@ -1,4 +1,4 @@
-package tortoise
+package resp
 
 import (
 	"context"
@@ -16,7 +16,7 @@ import (
 )
 
 // maxFactBytes leaves room for two facts and an embedding in one transaction,
-// which can have 4 MiB.
+// which can have 4 MiB in Tortoise.
 const maxFactBytes = 1_900_000
 
 // InsertFact implements store.Store.
@@ -86,14 +86,14 @@ func (s *Store) addFact(ctx context.Context, nf domain.NewFact, supersedeID *uui
 			}
 		}
 		if size := len(encode(stored)); size > maxFactBytes {
-			return nil, fmt.Errorf("fact takes %d bytes, and the Tortoise store holds up to %d: %w", size, maxFactBytes, domain.ErrInvalidInput)
+			return nil, fmt.Errorf("fact takes %d bytes, and the RESP store holds up to %d: %w", size, maxFactBytes, domain.ErrInvalidInput)
 		}
 		return func(p redis.Pipeliner) {
 			if old != nil {
-				retire(ctx, p, *old, stored.Fact.ID, now)
+				s.retire(ctx, p, *old, stored.Fact.ID, now)
 			}
 			putRecord(ctx, p, stored)
-			putEntries(ctx, p, stored.Fact)
+			s.putEntries(ctx, p, stored.Fact)
 			putVectors(ctx, p, stored.Fact, nf.Embedding)
 		}, nil
 	})
@@ -150,14 +150,14 @@ func supersedable(ctx context.Context, tx *redis.Tx, id uuid.UUID, f domain.Fact
 }
 
 // retire marks a fact that supersedable returned as superseded by newID.
-func retire(ctx context.Context, p redis.Pipeliner, r record, newID uuid.UUID, now time.Time) {
+func (s *Store) retire(ctx context.Context, p redis.Pipeliner, r record, newID uuid.UUID, now time.Time) {
 	dropVectors(ctx, p, r.Fact)
-	dropEntries(ctx, p, r.Fact)
+	s.dropEntries(ctx, p, r.Fact)
 	r.Fact.Status = domain.StatusSuperseded
 	r.Fact.SupersededBy = &newID
 	r.Fact.UpdatedAt = now
 	putRecord(ctx, p, r)
-	putEntries(ctx, p, r.Fact)
+	s.putEntries(ctx, p, r.Fact)
 }
 
 // ReviewFact implements store.Store.
@@ -188,11 +188,11 @@ func (s *Store) ReviewFact(ctx context.Context, companyID, id uuid.UUID, review 
 		}
 		return func(p redis.Pipeliner) {
 			if old != nil {
-				retire(ctx, p, *old, id, now)
+				s.retire(ctx, p, *old, id, now)
 			}
-			dropEntries(ctx, p, before)
+			s.dropEntries(ctx, p, before)
 			putRecord(ctx, p, stored)
-			putEntries(ctx, p, stored.Fact)
+			s.putEntries(ctx, p, stored.Fact)
 			if review.Approve {
 				putAttributes(ctx, p, stored.Fact)
 			} else {
@@ -291,9 +291,9 @@ func (s *Store) ArchiveFact(ctx context.Context, companyID, id uuid.UUID) error 
 		r.Fact.UpdatedAt = time.Now().UTC()
 		return func(p redis.Pipeliner) {
 			dropVectors(ctx, p, before)
-			dropEntries(ctx, p, before)
+			s.dropEntries(ctx, p, before)
 			putRecord(ctx, p, *r)
-			putEntries(ctx, p, r.Fact)
+			s.putEntries(ctx, p, r.Fact)
 		}, nil
 	})
 }
@@ -342,7 +342,7 @@ func (s *Store) SetEmbedding(ctx context.Context, companyID, id uuid.UUID, emb d
 		r.Fact.EmbeddingModel, r.Fact.EmbeddingDim = emb.Model(), emb.Dim()
 		return func(p redis.Pipeliner) {
 			putRecord(ctx, p, *r)
-			putEntries(ctx, p, r.Fact)
+			s.putEntries(ctx, p, r.Fact)
 			// No search returns a retired fact, so its embedding isn't kept.
 			if isLive(before) {
 				dropVectors(ctx, p, before)
@@ -380,15 +380,15 @@ func (s *Store) ListProposals(ctx context.Context, companyID uuid.UUID, limit, o
 }
 
 // page returns up to limit unexpired facts, 50 if it isn't positive, from
-// offset on, of those listed below prefix that have tag, if it is set.
-func (s *Store) page(ctx context.Context, prefix, tag string, limit, offset int) ([]uuid.UUID, error) {
+// offset on, of those in list that have tag, if it is set.
+func (s *Store) page(ctx context.Context, list, tag string, limit, offset int) ([]uuid.UUID, error) {
 	if limit <= 0 {
 		limit = 50
 	}
 	offset = max(offset, 0)
 	now := time.Now()
 	var ids []uuid.UUID
-	err := s.scan(ctx, prefix, "", func(it item) (bool, error) {
+	err := s.scan(ctx, list, "", func(it item) (bool, error) {
 		e, err := decodeEntry(it)
 		if err != nil {
 			return false, err
@@ -400,7 +400,7 @@ func (s *Store) page(ctx context.Context, prefix, tag string, limit, offset int)
 			offset--
 			return true, nil
 		}
-		id, _, err := parsePosition(it.key[len(prefix):])
+		id, _, err := parsePosition(it.name)
 		ids = append(ids, id)
 		return len(ids) < limit, err
 	})
@@ -409,10 +409,10 @@ func (s *Store) page(ctx context.Context, prefix, tag string, limit, offset int)
 
 // ListOtherEmbeddings implements store.Store.
 func (s *Store) ListOtherEmbeddings(ctx context.Context, companyID uuid.UUID, model string, dim, limit int) ([]domain.Fact, int, error) {
-	prefix, now := livePrefix(companyID), time.Now()
+	now := time.Now()
 	var ids []uuid.UUID
 	total := 0
-	err := s.scan(ctx, prefix, "", func(it item) (bool, error) {
+	err := s.scan(ctx, livePrefix(companyID), "", func(it item) (bool, error) {
 		e, err := decodeEntry(it)
 		if err != nil {
 			return false, err
@@ -422,7 +422,7 @@ func (s *Store) ListOtherEmbeddings(ctx context.Context, companyID uuid.UUID, mo
 		}
 		total++
 		if len(ids) < limit {
-			id, _, err := parsePosition(it.key[len(prefix):])
+			id, _, err := parsePosition(it.name)
 			if err != nil {
 				return false, err
 			}

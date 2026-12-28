@@ -70,6 +70,36 @@ jobs:
       - name: Run all tests
         run: make test-all
 
+  # The RESP store on the oldest Redis that it supports, and a recent one.
+  redis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        redis: ["8.2.0", "8.12.2"]
+    services:
+      redis:
+        image: redis:${{ matrix.redis }}
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Run the store contract and e2e against Redis
+        run: make test-resp
+
+  # The RESP store on Tortoise.
   tortoise:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -109,7 +139,7 @@ jobs:
         run: |
           TORTOISE_DATA_DIR="$RUNNER_TEMP/tortoise-data" ~/tortoise/server &
           curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:8088/health
-          TEST_TORTOISE_URL="redis://:$TORTOISE_ADMIN_TOKEN@127.0.0.1:8089" make test-tortoise
+          TEST_RESP_URL="redis://:$TORTOISE_ADMIN_TOKEN@127.0.0.1:8089" make test-resp
 
   please:
     runs-on: ubuntu-latest

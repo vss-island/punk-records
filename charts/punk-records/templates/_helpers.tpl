@@ -54,9 +54,9 @@ secretKeyRef:
 {{- fail "Set auth.apiKey (for example, to the output of \"openssl rand -hex 32\") or auth.existingSecret.name" }}
 {{- end }}
 {{- $external := or .Values.database.url .Values.database.existingSecret.name }}
-{{- $tortoise := or .Values.tortoise.url .Values.tortoise.existingSecret.name }}
-{{- if and $tortoise (or $external .Values.postgresql.enabled) }}
-{{- fail "Set either tortoise or a PostgreSQL (database or postgresql.enabled), not both" }}
+{{- $resp := or .Values.resp.url .Values.resp.existingSecret.name }}
+{{- if and $resp (or $external .Values.postgresql.enabled) }}
+{{- fail "Set either resp or a PostgreSQL (database or postgresql.enabled), not both" }}
 {{- end }}
 {{- if .Values.postgresql.enabled }}
 {{- if $external }}
@@ -65,8 +65,8 @@ secretKeyRef:
 {{- if not (or .Values.postgresql.password .Values.postgresql.existingSecret.name) }}
 {{- fail "Set postgresql.password or postgresql.existingSecret.name" }}
 {{- end }}
-{{- else if not (or $external $tortoise) }}
-{{- fail "Set database.url or database.existingSecret.name to use your own PostgreSQL with pgvector, postgresql.enabled=true to run one here, or tortoise.url or tortoise.existingSecret.name to use your own Tortoise" }}
+{{- else if not (or $external $resp) }}
+{{- fail "Set database.url or database.existingSecret.name to use your own PostgreSQL with pgvector, postgresql.enabled=true to run one here, or resp.url or resp.existingSecret.name to use your own Redis or Tortoise" }}
 {{- end }}
 {{- $provider := .Values.embedding.provider }}
 {{- if not $provider }}
@@ -82,7 +82,7 @@ secretKeyRef:
 {{- fail "Set httpRoute.parentRefs to the Gateway to attach to" }}
 {{- end }}
 {{- /* Helm 4 rejects a variable that is listed twice, and Helm 3 can drop both on an upgrade. */}}
-{{- $managed := list "PUNK_ADDR" "PUNK_STORAGE" "PUNK_API_KEY" "DATABASE_URL" "TORTOISE_URL" "EMBEDDING_PROVIDER" "EMBEDDING_MODEL" "EMBEDDING_DIMENSIONS" "OPENAI_API_KEY" "OPENAI_BASE_URL" "GEMINI_API_KEY" "GEMINI_BASE_URL" "OLLAMA_URL" }}
+{{- $managed := list "PUNK_ADDR" "PUNK_STORAGE" "PUNK_API_KEY" "DATABASE_URL" "RESP_URL" "EMBEDDING_PROVIDER" "EMBEDDING_MODEL" "EMBEDDING_DIMENSIONS" "OPENAI_API_KEY" "OPENAI_BASE_URL" "GEMINI_API_KEY" "GEMINI_BASE_URL" "OLLAMA_URL" }}
 {{- if .Values.postgresql.enabled }}
 {{- $managed = append $managed "PGPASSWORD" }}
 {{- end }}

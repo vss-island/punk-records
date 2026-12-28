@@ -11,7 +11,7 @@ go_binary(
         "//internal/store",
         "//internal/store/memory",
         "//internal/store/postgres",
-        "//internal/store/tortoise",
+        "//internal/store/resp",
         "//internal/version",
     ],
 )

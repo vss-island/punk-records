@@ -26,17 +26,17 @@ refuses() {
 }
 bundled=(-f "$chart/ci/bundled-values.yaml")
 external=(-f "$chart/ci/external-values.yaml")
-tortoise=(-f "$chart/ci/tortoise-values.yaml")
+resp=(-f "$chart/ci/resp-values.yaml")
 gateway=(-f "$chart/ci/gateway-values.yaml")
 refuses 'Set auth.apiKey' "${bundled[@]}" --set auth.apiKey=
 refuses 'Set auth.apiKey' "${bundled[@]}" --set-string 'auth.apiKey=   '
 refuses 'Set database.url' "${bundled[@]}" --set postgresql.enabled=false
 refuses 'Set postgresql.password' "${bundled[@]}" --set postgresql.password=
 refuses 'not both' "${external[@]}" --set postgresql.enabled=true
-refuses 'not both' "${external[@]}" --set tortoise.url=redis://x
-refuses 'not both' "${tortoise[@]}" --set postgresql.enabled=true
-refuses 'tortoise.url' "${tortoise[@]}" --set tortoise.url=
-refuses "extraEnv can't set TORTOISE_URL" "${bundled[@]}" --set 'extraEnv[0].name=TORTOISE_URL,extraEnv[0].value=x'
+refuses 'not both' "${external[@]}" --set resp.url=redis://x
+refuses 'not both' "${resp[@]}" --set postgresql.enabled=true
+refuses 'resp.url' "${resp[@]}" --set resp.url=
+refuses "extraEnv can't set RESP_URL" "${bundled[@]}" --set 'extraEnv[0].name=RESP_URL,extraEnv[0].value=x'
 refuses 'Set embedding.provider' "${bundled[@]}" --set embedding.provider=
 refuses 'Set embedding.apiKey' "${external[@]}" --set embedding.existingSecret.name=
 refuses 'Set embedding.baseURL' "${gateway[@]}" --set embedding.baseURL=
@@ -52,11 +52,11 @@ grep -qF 'image: ghcr.io/vss96/punk-records:1.2.3@sha256:abc' <<<"$pinned"
 grep -qF 'app.kubernetes.io/version: "1.2.3"' <<<"$pinned"
 
 # Only one store is configured.
-on_tortoise="$(render "${tortoise[@]}")"
-grep -qF 'value: tortoise' <<<"$on_tortoise"
-grep -qF 'name: TORTOISE_URL' <<<"$on_tortoise"
-if grep -F 'DATABASE_URL' <<<"$on_tortoise$(render "${tortoise[@]}" --set tortoise.existingSecret.name=mine)"; then
-  echo "a chart with Tortoise still sets DATABASE_URL" >&2
+on_resp="$(render "${resp[@]}")"
+grep -qF 'value: resp' <<<"$on_resp"
+grep -qF 'name: RESP_URL' <<<"$on_resp"
+if grep -F 'DATABASE_URL' <<<"$on_resp$(render "${resp[@]}" --set resp.existingSecret.name=mine)"; then
+  echo "a chart with a RESP server still sets DATABASE_URL" >&2
   exit 1
 fi
 

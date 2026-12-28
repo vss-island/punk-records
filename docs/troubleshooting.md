@@ -28,5 +28,5 @@ Start with `punk doctor`: it checks that `punkd` is reachable, that the API key 
 | `409` with `waits for review, so it cannot be archived` | Use `punk review reject <id>`, which records who decided. |
 | Search finds nothing you know exists | Check the fact's scope is on your path, `min_similarity` isn't too high, and the fact was embedded by the model `punkd` uses now (`embedding_model` on the fact); after a change of model, run [`punk reembed`](cli.md#reembed). Superseded, archived, and expired facts never appear, nor do proposed ones until they are [approved](run-punkd.md#review-wider-facts). |
 | Facts vanish after a restart | `punkd` is using the in-memory store. Set `DATABASE_URL`, and unset `PUNK_STORAGE` (or set it to `postgres`): `PUNK_STORAGE=memory` wins over `DATABASE_URL`. |
-| `punkd` stops with `not a Tortoise with vector search` | `TORTOISE_URL` points to another server, such as Redis, or to a version of Tortoise without `VADD` and `VSIM`. The port is the one for Redis clients, 8089 by default. |
-| `punkd` stops with `NOBRANCH` | The user in `TORTOISE_URL` is a branch that Tortoise doesn't have. Create it, or leave the user out for `main`. |
+| `punkd` stops with `no vector sets` or `can't search as the store needs` | The server at `RESP_URL` is too old, or lacks vector sets. Use Redis 8.2 or later, or [Tortoise](run-punkd.md#use-redis-or-tortoise-instead-of-postgresql). |
+| `punkd` stops with `NOBRANCH` | The user in `RESP_URL` is a branch that Tortoise doesn't have. Create it, or leave the user out for `main`. |

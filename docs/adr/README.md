@@ -32,7 +32,7 @@ This directory documents the key architectural decisions made when designing **P
 | [0026](0026-wider-hnsw-search.md) | Wider HNSW Search in Large Scopes | Accepted (amends 0011, 0022) | 2026-12-27 | Connections raise pgvector's default `hnsw.ef_search` from 40 to 400, so searches of scopes with more than 2,500 facts miss fewer of the best ones, for about 9 ms more. |
 | [0027](0027-smaller-search-results-over-mcp.md) | Smaller Search Results over MCP | Accepted (amends 0016) | 2026-12-28 | The structured output of `search_facts` has at most 500 characters of each fact and only the fields an agent needs to judge it, because some clients give the model that output instead of the text; `get_fact` and REST stay complete. |
 | [0028](0028-fact-history.md) | History with a Fact Read by ID | Accepted (amends 0016) | 2026-12-28 | Reading a fact by ID also returns the chain of replacements it is part of, shortened so that it stays small; searches and listings are unchanged. |
-| [0029](0029-tortoise-store.md) | Tortoise as a Store | Accepted | 2026-12-28 | An experimental third store keeps facts in Tortoise over the Redis protocol, with one vector set per scope and model, lists kept in step by transactions, and exact searches read at one moment. |
+| [0029](0029-resp-store.md) | A Store on the Redis Protocol | Accepted | 2026-12-28 | An experimental third store keeps facts in Redis or Tortoise, with one vector set per scope and model, lists kept in step by transactions, and exact searches read at one moment. |
 
 ## Convention
 

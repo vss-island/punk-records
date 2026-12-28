@@ -1,12 +1,13 @@
 go_library(
-    name = "tortoise",
+    name = "resp",
     srcs = [
         "facts.go",
         "keys.go",
         "layout.go",
+        "lists.go",
         "org.go",
+        "resp.go",
         "search.go",
-        "tortoise.go",
     ],
     visibility = ["//cmd/punkd:all"],
     deps = [
@@ -19,14 +20,14 @@ go_library(
 )
 
 go_test(
-    name = "tortoise_test",
+    name = "resp_test",
     srcs = [
-        "tortoise_integration_test.go",
-        "tortoise_test.go",
+        "resp_integration_test.go",
+        "resp_test.go",
     ],
-    env = {"TEST_TORTOISE_URL": CONFIG.TEST_TORTOISE_URL},
+    env = {"TEST_RESP_URL": CONFIG.TEST_RESP_URL},
     deps = [
-        ":tortoise",
+        ":resp",
         "///third_party/go/github.com_google_uuid//:uuid",
         "///third_party/go/github.com_redis_go-redis_v9//:v9",
         "//internal/domain",

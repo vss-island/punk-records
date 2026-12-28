@@ -7,7 +7,7 @@ PreloadSubincludes = ///go//build_defs:go
 [BuildConfig]
 puku-version = 1.18.0
 test-database-url = ""
-test-tortoise-url = ""
+test-resp-url = ""
 
 [Plugin "go"]
 Target = //plugins:go

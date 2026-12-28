@@ -51,16 +51,16 @@ func TestPunkdRefusesToStart(t *testing.T) {
 		env  []string
 		want string
 	}{
-		"unknown storage":         {[]string{"PUNK_STORAGE=sqlite"}, "sqlite"},
-		"no database":             {[]string{"PUNK_STORAGE=postgres"}, "DATABASE_URL"},
-		"an unreachable database": {[]string{"PUNK_STORAGE=postgres", "DATABASE_URL=postgres://punk:" + secret + "@127.0.0.1:1/x?connect_timeout=2"}, "failed to initialize postgres store"},
-		"no tortoise":             {[]string{"PUNK_STORAGE=tortoise"}, "TORTOISE_URL"},
-		"an unreachable tortoise": {[]string{"TORTOISE_URL=redis://:" + secret + "@127.0.0.1:1"}, "failed to initialize tortoise store"},
-		"a bad tortoise address":  {[]string{"TORTOISE_URL=http://:" + secret + "@127.0.0.1:1"}, "invalid Tortoise URL"},
-		"unknown provider":        {[]string{"PUNK_STORAGE=memory", "EMBEDDING_PROVIDER=nope"}, "nope"},
-		"a provider without key":  {[]string{"PUNK_STORAGE=memory", "EMBEDDING_PROVIDER=openai"}, "OPENAI_API_KEY"},
-		"a bad address":           {[]string{"PUNK_STORAGE=memory", "PUNK_ADDR=127.0.0.1:99999"}, "PUNK_ADDR"},
-		"an address in use":       {[]string{"PUNK_STORAGE=memory", "PUNK_ADDR=" + busy}, "address already in use"},
+		"unknown storage":            {[]string{"PUNK_STORAGE=sqlite"}, "sqlite"},
+		"no database":                {[]string{"PUNK_STORAGE=postgres"}, "DATABASE_URL"},
+		"an unreachable database":    {[]string{"PUNK_STORAGE=postgres", "DATABASE_URL=postgres://punk:" + secret + "@127.0.0.1:1/x?connect_timeout=2"}, "failed to initialize postgres store"},
+		"no RESP server":             {[]string{"PUNK_STORAGE=resp"}, "RESP_URL"},
+		"an unreachable RESP server": {[]string{"RESP_URL=redis://:" + secret + "@127.0.0.1:1"}, "failed to initialize resp store"},
+		"a bad RESP address":         {[]string{"RESP_URL=http://:" + secret + "@127.0.0.1:1"}, "invalid RESP_URL"},
+		"unknown provider":           {[]string{"PUNK_STORAGE=memory", "EMBEDDING_PROVIDER=nope"}, "nope"},
+		"a provider without key":     {[]string{"PUNK_STORAGE=memory", "EMBEDDING_PROVIDER=openai"}, "OPENAI_API_KEY"},
+		"a bad address":              {[]string{"PUNK_STORAGE=memory", "PUNK_ADDR=127.0.0.1:99999"}, "PUNK_ADDR"},
+		"an address in use":          {[]string{"PUNK_STORAGE=memory", "PUNK_ADDR=" + busy}, "address already in use"},
 	} {
 		env := append([]string{"PUNK_ADDR=127.0.0.1:0", "PUNK_API_KEY=" + secret, "EMBEDDING_PROVIDER=localhash"}, tc.env...)
 		code, _, logs := runBinary(t, punkdBin, env, "")
@@ -75,7 +75,7 @@ func TestPunkdRefusesToStart(t *testing.T) {
 func TestStoresSurviveARestart(t *testing.T) {
 	stores := persistentStores()
 	if len(stores) == 0 {
-		t.Skip("TEST_DATABASE_URL and TEST_TORTOISE_URL not set")
+		t.Skip("TEST_DATABASE_URL and TEST_RESP_URL not set")
 	}
 	for name, storage := range stores {
 		t.Run(name, func(t *testing.T) { testRestart(t, storage) })

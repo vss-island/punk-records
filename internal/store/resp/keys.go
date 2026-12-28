@@ -1,4 +1,4 @@
-package tortoise
+package resp
 
 import (
 	"context"
@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 	"github.com/vss96/punk-records/internal/domain"
+	"github.com/vss96/punk-records/internal/store"
 )
 
 // apiKey is a stored API key. domain.APIKey's JSON form leaves its IDs out.
@@ -27,6 +28,9 @@ func (k apiKey) read() *domain.APIKey {
 
 // CreateAPIKey implements store.Store.
 func (s *Store) CreateAPIKey(ctx context.Context, nk domain.NewAPIKey) (*domain.APIKey, error) {
+	if err := checkSlugs(store.Req("key name", &nk.Name)); err != nil {
+		return nil, err
+	}
 	k := apiKey{
 		ID:        uuid.New(),
 		Name:      nk.Name,
@@ -59,7 +63,7 @@ func (s *Store) CreateAPIKey(ctx context.Context, nk domain.NewAPIKey) (*domain.
 			}
 		}
 		return func(p redis.Pipeliner) {
-			p.Set(ctx, apiKeyKey(k.Name), encode(k), 0)
+			s.putListed(ctx, p, apiKeyPrefix, k.Name, encode(k))
 			p.Set(ctx, apiKeyHashKey(nk.SecretHash), encode(k.Name), 0)
 		}, nil
 	})
@@ -116,7 +120,7 @@ func (s *Store) RevokeAPIKey(ctx context.Context, name string) (*domain.APIKey, 
 			k.RevokedAt = &now
 		}
 		out = k.read()
-		return func(p redis.Pipeliner) { p.Set(ctx, apiKeyKey(name), encode(k), 0) }, nil
+		return func(p redis.Pipeliner) { s.putListed(ctx, p, apiKeyPrefix, name, encode(k)) }, nil
 	})
 	if err != nil {
 		return nil, err

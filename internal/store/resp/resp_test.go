@@ -1,4 +1,4 @@
-package tortoise
+package resp
 
 import (
 	"bufio"
@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -23,10 +24,11 @@ import (
 func TestParseURL(t *testing.T) {
 	for raw, want := range map[string]struct {
 		addr, user, password string
+		db                   int
 		usesBranch           bool
 	}{
 		"redis://localhost:8089":              {addr: "localhost:8089"},
-		"redis://:secret@localhost:8089":      {addr: "localhost:8089", password: "secret"},
+		"redis://:secret@localhost:6379/3":    {addr: "localhost:6379", password: "secret", db: 3},
 		"rediss://try-1:secret@tortoise:8089": {addr: "tortoise:8089", user: "try-1", password: "secret"},
 		// The client would never send this user, so the store has to.
 		"redis://try-1@localhost:8089": {addr: "localhost:8089", usesBranch: true},
@@ -36,12 +38,12 @@ func TestParseURL(t *testing.T) {
 			t.Errorf("%s: %v", raw, err)
 			continue
 		}
-		if opts.Addr != want.addr || opts.Username != want.user || opts.Password != want.password ||
+		if opts.Addr != want.addr || opts.Username != want.user || opts.Password != want.password || opts.DB != want.db ||
 			(opts.OnConnect != nil) != want.usesBranch || (opts.TLSConfig != nil) != strings.HasPrefix(raw, "rediss") {
 			t.Errorf("%s: got %s, user %q, password %q, sends a branch: %v", raw, opts.Addr, opts.Username, opts.Password, opts.OnConnect != nil)
 		}
 	}
-	for _, raw := range []string{"", "localhost:8089", "http://:secret@localhost:8089", "redis://:secret@localhost:8089/3", "redis://:secret@local host"} {
+	for _, raw := range []string{"", "localhost:8089", "http://:secret@localhost:8089", "redis://:secret@local host"} {
 		if _, err := parseURL(raw); err == nil || strings.Contains(err.Error(), "secret") {
 			t.Errorf("%q: got %v, want an error without the token", raw, err)
 		}
@@ -56,7 +58,7 @@ func TestStoredFormStaysTheSame(t *testing.T) {
 	later, old := at.Add(time.Hour), id(4)
 	f := domain.Fact{
 		ID: id(1), CompanyID: id(2), Scope: domain.TeamScope(id(3)), ScopeSlug: "checkout",
-		Content: "limit is 3", Tags: []string{"a"}, Confidence: 1, ScopeWide: true, Status: domain.StatusActive,
+		Content: "limit is 3", Tags: []string{"a", "x \"y\""}, Confidence: 1, ScopeWide: true, Status: domain.StatusActive,
 		ExpiresAt: &later, EmbeddingModel: "m", EmbeddingDim: 2, CreatedAt: at, UpdatedAt: at,
 	}
 	const (
@@ -67,15 +69,20 @@ func TestStoredFormStaysTheSame(t *testing.T) {
 	)
 	proposed := f
 	proposed.Status = domain.StatusProposed
+	var names []string
+	for list, name := range entryNames(proposed) {
+		names = append(names, list+name)
+	}
+	slices.Sort(names)
 	for name, tc := range map[string]struct{ got, want string }{
 		"record": {string(encode(record{Fact: f, Replaces: &old})), `{"fact":{"id":"00000000-0000-0000-0000-000000000001","company_id":"` + company + `",` +
-			`"scope_type":"team","team_id":"00000000-0000-0000-0000-000000000003","scope_slug":"checkout","content":"limit is 3","tags":["a"],` +
+			`"scope_type":"team","team_id":"00000000-0000-0000-0000-000000000003","scope_slug":"checkout","content":"limit is 3","tags":["a","x \"y\""],` +
 			`"confidence":1,"scope_wide":true,"status":"active","expires_at":"2026-12-28T02:02:03.000004005Z","embedding_model":"m","embedding_dim":2,` +
 			`"created_at":"2026-12-28T01:02:03.000004005Z","updated_at":"2026-12-28T01:02:03.000004005Z"},"replaces":"00000000-0000-0000-0000-000000000004"}`},
 		"key":        {factKey(f.CompanyID, f.ID), "punk/fact/" + company + "/00000000-0000-0000-0000-000000000001"},
-		"entries":    {strings.Join(entryKeys(proposed), " "), "punk/list/" + scope + "/proposed/" + newest + " punk/live/" + company + "/" + oldest + " punk/proposed/" + company + "/" + oldest},
+		"entries":    {strings.Join(names, " "), "punk/list/" + scope + "/proposed/" + newest + " punk/live/" + company + "/" + oldest + " punk/proposed/" + company + "/" + oldest},
 		"sets":       {strings.Join(vectorSets(f), " "), "punk/all/" + scope + "/2/m punk/wide/" + scope + "/2/m"},
-		"attributes": {string(attributesOf(f)), `{"status":"active","tags":["a"],"expires":1798423323000004,"verified":false}`},
+		"attributes": {string(attributesOf(f)), `{"status":"active","tags":["a","x+%22y%22"],"expires":1798423323000004,"verified":false}`},
 		"no tags":    {string(attributesOf(domain.Fact{Status: domain.StatusProposed})), `{"status":"proposed","tags":[],"expires":9000000000000000,"verified":false}`},
 	} {
 		if tc.got != tc.want {
@@ -161,23 +168,27 @@ func readCommand(r *bufio.Reader) ([]string, error) {
 	return command, nil
 }
 
-// A server that isn't a Tortoise, or can't search vectors, or holds a later
-// format, is refused with the reason, and nothing is written to the first two.
+// A server without what the store needs, or with a later format, is refused with
+// the reason, and nothing is written to one without vectors or ordered lists.
 func TestNewRefusesOtherServers(t *testing.T) {
 	for name, tc := range map[string]struct {
-		unknown, format, want string
+		unknown      []string
+		format, want string
+		writes       bool
 	}{
-		"Redis":                {unknown: "KV.SCAN", want: "not a Tortoise with vector search"},
-		"an old Tortoise":      {unknown: "VCARD", want: "not a Tortoise with vector search"},
-		"facts of a new punkd": {format: "2", want: `stored in format "2"`},
+		"no vectors":           {unknown: []string{"VCARD"}, want: "has no vector sets; use Redis 8.2"},
+		"no lists":             {unknown: []string{"KV.SCAN", "ZRANGE"}, want: "can't list facts in order"},
+		"old Redis 8":          {unknown: []string{"KV.SCAN", "VSIM"}, format: "1", want: "can't search as the store needs; use Redis 8.2", writes: true},
+		"facts of a new punkd": {format: "2", want: `stored in format "2"`, writes: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var mu sync.Mutex
 			var wrote bool
 			url := fakeServer(t, func(command []string) string {
-				switch command[0] {
-				case tc.unknown:
+				if slices.Contains(tc.unknown, command[0]) {
 					return "-ERR unknown command\r\n"
+				}
+				switch command[0] {
 				case "KV.SCAN":
 					return "*2\r\n$-1\r\n*0\r\n"
 				case "GET":
@@ -198,14 +209,14 @@ func TestNewRefusesOtherServers(t *testing.T) {
 			}
 			mu.Lock()
 			defer mu.Unlock()
-			if tc.unknown != "" && wrote {
-				t.Error("wrote to a server it can't use")
+			if wrote != tc.writes {
+				t.Errorf("wrote to the server: %v, want %v", wrote, tc.writes)
 			}
 		})
 	}
 }
 
-// A transaction that Tortoise was too busy for, or that lost to another writer,
+// A transaction that the server was too busy for, or that lost to another writer,
 // is planned again from the start, and one that got no answer never is.
 func TestUpdateStartsAgain(t *testing.T) {
 	for name, tc := range map[string]struct {
@@ -214,6 +225,7 @@ func TestUpdateStartsAgain(t *testing.T) {
 		fails   bool
 	}{
 		"busy":              {answers: []string{"-BUSY try again later\r\n", "*1\r\n+OK\r\n"}, plans: 2},
+		"starting":          {answers: []string{"-LOADING Redis is loading\r\n", "*1\r\n+OK\r\n"}, plans: 2},
 		"a conflict":        {answers: []string{"*-1\r\n", "*-1\r\n", "*1\r\n+OK\r\n"}, plans: 3},
 		"always busy":       {answers: slices.Repeat([]string{"-BUSY try again later\r\n"}, maxBusyRetries+1), plans: maxBusyRetries + 1, fails: true},
 		"a refusal":         {answers: []string{"-ERR no\r\n"}, plans: 1, fails: true},
@@ -268,5 +280,28 @@ func TestWaitEndsWithTheRequest(t *testing.T) {
 	cancel()
 	if err := wait(ctx, 6); !errors.Is(err, context.Canceled) {
 		t.Errorf("wait = %v, want context.Canceled", err)
+	}
+}
+
+// A server that is busy for a moment is still ready.
+func TestPingWaitsForABusyServer(t *testing.T) {
+	var asked atomic.Int32
+	url := fakeServer(t, func(command []string) string {
+		switch {
+		case command[0] == "HELLO":
+			return "*0\r\n"
+		case asked.Add(1) == 1:
+			return "-BUSY try again later\r\n"
+		}
+		return ":1\r\n"
+	})
+	opts, err := parseURL(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Store{rdb: redis.NewClient(opts)}
+	defer func() { _ = s.Close() }()
+	if err := s.Ping(t.Context()); err != nil || asked.Load() != 2 {
+		t.Errorf("Ping = %v after %d requests, want success after 2", err, asked.Load())
 	}
 }

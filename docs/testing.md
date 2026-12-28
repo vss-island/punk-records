@@ -5,11 +5,11 @@ Punk Records is tested in six layers. Each layer checks what only it can see and
 | Layer | Where | What it proves | Needs |
 | --- | --- | --- | --- |
 | Domain | `internal/domain/*_test.go` | Typed values hold their invariants: a `Scope` always has exactly one valid column set, an `Embedding` is always finite and non-zero, `Fact` JSON round-trips byte for byte, and `CallerContext.Merge` is associative and idempotent. | nothing |
-| Store contract | `internal/store/storetest` | Every `store.Store` behaves the same way: examples for the org rules, supersede, archive, renames, tie-breaks, and HNSW crowding, plus a **model-based test** that runs random operation sequences against the store and a brute-force reference model. | nothing for memory; PostgreSQL or Tortoise for their adapters |
+| Store contract | `internal/store/storetest` | Every `store.Store` behaves the same way: examples for the org rules, supersede, archive, renames, tie-breaks, and HNSW crowding, plus a **model-based test** that runs random operation sequences against the store and a brute-force reference model. | nothing for memory; PostgreSQL, or Redis or Tortoise, for the other adapters |
 | Service | `internal/service/*_test.go` | Search results are always well formed (within the limit, ranked, above the floor, carrying the requested tags, and never from a sibling team); a fact is always found by its own words; dedup modes behave; every malformed request is rejected and stores nothing; when any call to the store or the embedding provider fails, the caller gets that error. | nothing |
 | Transport | `internal/api`, `internal/mcpserver` | Calling the service over HTTP gives the same answer as calling it directly, for random valid and invalid requests; domain errors survive the wire; each client method and MCP tool sends exactly what it was given; the MCP tools work over in-memory transports. | nothing |
 | Command line | `internal/cli` | Every `punk` command sends what its flags say, prints what `punkd` answers, exits non-zero with the reason when it fails, and sends nothing when the call makes no sense; an exported fact imports as it was. | nothing |
-| End-to-end | `e2e/` (build tag `e2e`) | The real `punkd`, `punk-mcp`, and `punk` binaries work together: REST seeding, a stdio agent and a Streamable HTTP agent sharing facts, team isolation, supersede, archive, API-key enforcement, clean shutdown on `SIGTERM`, facts and keys that survive a restart, and a `punkd` that refuses to start with settings that can't work. | a free local port; PostgreSQL and Tortoise optional |
+| End-to-end | `e2e/` (build tag `e2e`) | The real `punkd`, `punk-mcp`, and `punk` binaries work together: REST seeding, a stdio agent and a Streamable HTTP agent sharing facts, team isolation, supersede, archive, API-key enforcement, clean shutdown on `SIGTERM`, facts and keys that survive a restart, and a `punkd` that refuses to start with settings that can't work. | a free local port; PostgreSQL, Redis, and Tortoise optional |
 
 ## Running the tests
 
@@ -30,16 +30,17 @@ make test-integration
 `make up` starts PostgreSQL + pgvector in Docker. `make test-integration` then runs the same store contract against it, including the model-based test and the HNSW crowding checks from [ADR-0007](adr/0007-pgvector-hnsw-iterative-scan-and-literal-dim-predicate.md). It also checks, with `EXPLAIN (GENERIC_PLAN)`, that every search branch can use the partial HNSW index when PostgreSQL plans the query generically. Point it at another database with `TEST_DATABASE_URL`.
 
 ```bash
-make test-tortoise
+docker run --rm -d -p 6379:6379 redis:8.12.2
+make test-resp
 ```
 
-This runs the store contract and the end-to-end tests against a Tortoise at `redis://localhost:8089`, or at `TEST_TORTOISE_URL`. Start one [as its README describes](https://github.com/vss96/tortoise-datastore#run-it). CI builds the commit named in [`test.yml`](../.github/workflows/test.yml). The tests never delete their companies, so use a Tortoise you can throw away.
+This runs the store contract and the end-to-end tests against the server at `TEST_RESP_URL`, `redis://localhost:6379` by default. CI runs it on the oldest supported Redis, on a recent one, and on the commit of [Tortoise](https://github.com/vss96/tortoise-datastore#run-it) named in [`test.yml`](../.github/workflows/test.yml). The tests never delete their companies, so use a server you can throw away.
 
 ```bash
 make test-e2e
 ```
 
-This builds the three binaries and runs the end-to-end tests against the in-memory store. With `TEST_DATABASE_URL` set it also runs them against PostgreSQL, and with `TEST_TORTOISE_URL` against Tortoise.
+This builds the three binaries and runs the end-to-end tests against the in-memory store. With `TEST_DATABASE_URL` set it also runs them against PostgreSQL, and with `TEST_RESP_URL` against Redis or Tortoise.
 
 ```bash
 make test-all

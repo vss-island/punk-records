@@ -105,12 +105,12 @@ func TestParseServerConfigDefaultsAndValidOverrides(t *testing.T) {
 		env  map[string]string
 		want string
 	}{
-		"tortoise by its URL": {map[string]string{"TORTOISE_URL": "redis://localhost:8089"}, "tortoise"},
-		"tortoise chosen":     {map[string]string{"TORTOISE_URL": "redis://localhost:8089", "DATABASE_URL": "postgres://x", "PUNK_STORAGE": "Tortoise"}, "tortoise"},
-		"postgres chosen":     {map[string]string{"TORTOISE_URL": "redis://localhost:8089", "DATABASE_URL": "postgres://x", "PUNK_STORAGE": "postgres"}, "postgres"},
+		"resp by its URL": {map[string]string{"RESP_URL": "redis://localhost:6379"}, "resp"},
+		"resp chosen":     {map[string]string{"RESP_URL": "redis://localhost:6379", "DATABASE_URL": "postgres://x", "PUNK_STORAGE": "RESP"}, "resp"},
+		"postgres chosen": {map[string]string{"RESP_URL": "redis://localhost:6379", "DATABASE_URL": "postgres://x", "PUNK_STORAGE": "postgres"}, "postgres"},
 	} {
-		if cfg, err := ParseServerConfig(envFromMap(tc.env)); err != nil || cfg.StorageBackend != tc.want || cfg.TortoiseURL != "redis://localhost:8089" {
-			t.Errorf("%s: got %q at %q, %v; want %s", name, cfg.StorageBackend, cfg.TortoiseURL, err, tc.want)
+		if cfg, err := ParseServerConfig(envFromMap(tc.env)); err != nil || cfg.StorageBackend != tc.want || cfg.RESPURL != "redis://localhost:6379" {
+			t.Errorf("%s: got %q at %q, %v; want %s", name, cfg.StorageBackend, cfg.RESPURL, err, tc.want)
 		}
 	}
 
@@ -188,8 +188,8 @@ func TestParseServerConfigRejectsInvalidInput(t *testing.T) {
 		{"invalid addr port out of range", map[string]string{"PUNK_ADDR": ":99999"}},
 		{"invalid addr negative port", map[string]string{"PUNK_ADDR": ":-1"}},
 		{"postgres without DATABASE_URL", map[string]string{"PUNK_STORAGE": "postgres"}},
-		{"tortoise without TORTOISE_URL", map[string]string{"PUNK_STORAGE": "tortoise"}},
-		{"two databases and no choice", map[string]string{"DATABASE_URL": "postgres://x", "TORTOISE_URL": "redis://x"}},
+		{"resp without RESP_URL", map[string]string{"PUNK_STORAGE": "resp"}},
+		{"two databases and no choice", map[string]string{"DATABASE_URL": "postgres://x", "RESP_URL": "redis://x"}},
 		{"unknown storage backend", map[string]string{"PUNK_STORAGE": "sqlite"}},
 		{"unknown embedding provider", map[string]string{"EMBEDDING_PROVIDER": "cohere"}},
 		{"openai missing key", map[string]string{"EMBEDDING_PROVIDER": "openai"}},

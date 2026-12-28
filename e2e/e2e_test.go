@@ -6,7 +6,7 @@
 //
 // Run with `make test-e2e`. It always runs against the in-memory store; set
 // TEST_DATABASE_URL to also run the same scenario against PostgreSQL, and
-// TEST_TORTOISE_URL to run it against Tortoise.
+// TEST_RESP_URL to run it against a server that speaks the Redis protocol.
 package e2e
 
 import (
@@ -108,7 +108,7 @@ func TestMain(m *testing.M) {
 func TestAgentsShareFactsAcrossTransports(t *testing.T) {
 	backends := persistentStores()
 	if len(backends) == 0 {
-		t.Log("TEST_DATABASE_URL and TEST_TORTOISE_URL not set; running against the memory store only")
+		t.Log("TEST_DATABASE_URL and TEST_RESP_URL not set; running against the memory store only")
 	}
 	backends["memory"] = []string{"PUNK_STORAGE=memory"}
 	for name, env := range backends {
@@ -123,8 +123,8 @@ func persistentStores() map[string][]string {
 	if url := os.Getenv("TEST_DATABASE_URL"); url != "" {
 		stores["postgres"] = []string{"PUNK_STORAGE=postgres", "DATABASE_URL=" + url}
 	}
-	if url := os.Getenv("TEST_TORTOISE_URL"); url != "" {
-		stores["tortoise"] = []string{"PUNK_STORAGE=tortoise", "TORTOISE_URL=" + url}
+	if url := os.Getenv("TEST_RESP_URL"); url != "" {
+		stores["resp"] = []string{"PUNK_STORAGE=resp", "RESP_URL=" + url}
 	}
 	return stores
 }
@@ -569,7 +569,7 @@ func cleanEnv() []string {
 	var out []string
 	for _, kv := range os.Environ() {
 		key, _, _ := strings.Cut(kv, "=")
-		if strings.HasPrefix(key, "PUNK_") || key == "DATABASE_URL" || key == "TORTOISE_URL" || strings.HasPrefix(key, "EMBEDDING_") ||
+		if strings.HasPrefix(key, "PUNK_") || key == "DATABASE_URL" || key == "RESP_URL" || strings.HasPrefix(key, "EMBEDDING_") ||
 			strings.HasPrefix(key, "OPENAI_") || strings.HasPrefix(key, "GEMINI_") || strings.HasPrefix(key, "OLLAMA_") {
 			continue
 		}

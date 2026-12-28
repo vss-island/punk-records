@@ -9,8 +9,8 @@ go_library(
         "//internal/service:all",
         "//internal/store/memory:all",
         "//internal/store/postgres:all",
+        "//internal/store/resp:all",
         "//internal/store/storetest:all",
-        "//internal/store/tortoise:all",
     ],
     deps = [
         "///third_party/go/github.com_google_uuid//:uuid",

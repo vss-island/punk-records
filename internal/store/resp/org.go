@@ -1,9 +1,10 @@
-package tortoise
+package resp
 
 import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -13,7 +14,7 @@ import (
 	"github.com/vss96/punk-records/internal/store"
 )
 
-// maxSlugBytes keeps every key with a slug well below the 16 KiB of Tortoise.
+// maxSlugBytes keeps every key with a slug well below the 16 KiB that Tortoise allows.
 const maxSlugBytes = 8 << 10
 
 // checkSlugs trims the required slugs and names in place and refuses what can't
@@ -34,30 +35,30 @@ func checkOptionalSlugs(fields ...store.Field) error {
 
 func checkKeyText(fields []store.Field) error {
 	for _, f := range fields {
-		if !utf8.ValidString(*f.Value) || len(*f.Value) > maxSlugBytes {
-			return fmt.Errorf("%s must be UTF-8 text of at most %d bytes: %w", f.Name, maxSlugBytes, domain.ErrInvalidInput)
+		if !utf8.ValidString(*f.Value) || strings.Contains(*f.Value, "\x00") || len(*f.Value) > maxSlugBytes {
+			return fmt.Errorf("%s must be UTF-8 text without NUL of at most %d bytes: %w", f.Name, maxSlugBytes, domain.ErrInvalidInput)
 		}
 	}
 	return nil
 }
 
-// upsert stores what create returns under key, and slug under the key idKey
-// names, or replaces an existing value with what rename makes of it.
-func upsert[T any](ctx context.Context, s *Store, key, slug string, create func() T, idKey func(T) string, rename func(*T)) (*T, error) {
+// upsert stores what create returns as slug in list, and slug under the key
+// idKey names, or replaces an existing value with what rename makes of it.
+func upsert[T any](ctx context.Context, s *Store, list, slug string, create func() T, idKey func(T) string, rename func(*T)) (*T, error) {
 	var out T
 	err := s.update(ctx, func(tx *redis.Tx) (change, error) {
-		old, err := watched[T](ctx, tx, key)
+		old, err := watched[T](ctx, tx, list+slug)
 		if err != nil {
 			return nil, err
 		}
 		if old != nil {
 			rename(old)
 			out = *old
-			return func(p redis.Pipeliner) { p.Set(ctx, key, encode(out), 0) }, nil
+			return func(p redis.Pipeliner) { s.putListed(ctx, p, list, slug, encode(out)) }, nil
 		}
 		out = create()
 		return func(p redis.Pipeliner) {
-			p.Set(ctx, key, encode(out), 0)
+			s.putListed(ctx, p, list, slug, encode(out))
 			p.Set(ctx, idKey(out), slug, 0)
 		}, nil
 	})
@@ -72,7 +73,7 @@ func (s *Store) UpsertCompany(ctx context.Context, slug, name string) (*domain.C
 	if err := checkSlugs(store.Req("company slug", &slug), store.Req("company name", &name)); err != nil {
 		return nil, err
 	}
-	return upsert(ctx, s, companyKey(slug), slug,
+	return upsert(ctx, s, companyPrefix, slug,
 		func() domain.Company {
 			return domain.Company{ID: uuid.New(), Slug: slug, Name: name, CreatedAt: time.Now().UTC()}
 		},
@@ -94,7 +95,7 @@ func (s *Store) UpsertUnit(ctx context.Context, companySlug, slug, name string) 
 	if err != nil {
 		return nil, err
 	}
-	return upsert(ctx, s, orgPrefix(co.ID, unitKind)+slug, slug,
+	return upsert(ctx, s, orgPrefix(co.ID, unitKind), slug,
 		func() domain.Unit {
 			return domain.Unit{ID: uuid.New(), CompanyID: co.ID, Slug: slug, Name: name, CreatedAt: time.Now().UTC()}
 		},
@@ -120,7 +121,7 @@ func (s *Store) UpsertTeam(ctx context.Context, companySlug, unitSlug, slug, nam
 	if err != nil {
 		return nil, err
 	}
-	return upsert(ctx, s, orgPrefix(co.ID, teamKind)+slug, slug,
+	return upsert(ctx, s, orgPrefix(co.ID, teamKind), slug,
 		func() domain.Team {
 			return domain.Team{ID: uuid.New(), CompanyID: co.ID, UnitID: unit.ID, UnitSlug: unit.Slug, Slug: slug, Name: name, CreatedAt: time.Now().UTC()}
 		},
@@ -142,7 +143,7 @@ func (s *Store) UpsertFunction(ctx context.Context, companySlug, slug, name stri
 	if err != nil {
 		return nil, err
 	}
-	return upsert(ctx, s, orgPrefix(co.ID, functionKind)+slug, slug,
+	return upsert(ctx, s, orgPrefix(co.ID, functionKind), slug,
 		func() domain.Function {
 			return domain.Function{ID: uuid.New(), CompanyID: co.ID, Slug: slug, Name: name, CreatedAt: time.Now().UTC()}
 		},
@@ -168,7 +169,7 @@ func (s *Store) GetOrgHierarchy(ctx context.Context, companySlug string) (*domai
 	kinds := []string{unitKind, teamKind, functionKind}
 	commands := make([][]any, len(kinds))
 	for i, kind := range kinds {
-		commands[i] = scanArgs(orgPrefix(co.ID, kind), "")
+		commands[i] = s.lists.page(orgPrefix(co.ID, kind), "")
 	}
 	replies, err := s.readAll(ctx, commands)
 	if err != nil {
@@ -262,11 +263,11 @@ func listOrg[T any](ctx context.Context, s *Store, companySlug, kind string) ([]
 	return listAll[T](ctx, s, orgPrefix(co.ID, kind), "")
 }
 
-// listAll decodes everything whose key starts with prefix, from start on.
-func listAll[T any](ctx context.Context, s *Store, prefix, start string) ([]T, error) {
+// listAll decodes everything in a list, from start on.
+func listAll[T any](ctx context.Context, s *Store, list, start string) ([]T, error) {
 	out := []T{}
-	err := s.scan(ctx, prefix, start, func(it item) (bool, error) {
-		v, err := decode[T](it.key, it.value)
+	err := s.scan(ctx, list, start, func(it item) (bool, error) {
+		v, err := decode[T](list+it.name, it.value)
 		if err != nil {
 			return false, err
 		}
@@ -280,20 +281,20 @@ func listAll[T any](ctx context.Context, s *Store, prefix, start string) ([]T, e
 }
 
 // listRest is listAll for which the first page has been read.
-func listRest[T any](ctx context.Context, s *Store, prefix string, firstPage any) ([]T, error) {
-	items, next, err := parsePage(firstPage)
+func listRest[T any](ctx context.Context, s *Store, list string, firstPage any) ([]T, error) {
+	items, next, err := s.lists.parse(list, firstPage)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]T, len(items))
 	for i, it := range items {
 		if err := json.Unmarshal(it.value, &out[i]); err != nil {
-			return nil, fmt.Errorf("decode %q: %w", it.key, err)
+			return nil, fmt.Errorf("decode %q: %w", list+it.name, err)
 		}
 	}
 	if next == "" {
 		return out, nil
 	}
-	rest, err := listAll[T](ctx, s, prefix, next)
+	rest, err := listAll[T](ctx, s, list, next)
 	return append(out, rest...), err
 }

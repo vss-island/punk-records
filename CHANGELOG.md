@@ -8,7 +8,7 @@ Each release has a section here, headed by its tag. [The release workflow](https
 
 - **See how a fact changed.** `get_fact`, `punk get`, and `GET /api/v1/facts/{id}` now show a fact's history: every version from the oldest to the current one, with what each said, when, and by whom. Before, a replaced fact only named its replacement, and nothing led back to what a fact had replaced. Facts replaced before this release have a history too. Upgrade `punkd` to get it; an older `punk` or `punk-mcp` just doesn't show it. [ADR-0028](https://github.com/vss96/punk-records/blob/main/docs/adr/0028-fact-history.md) has the details.
 
-- **Choose Tortoise as the store (experimental).** `punkd` can now keep facts in [Tortoise](https://github.com/vss96/tortoise-datastore), a data store with cheap branches, instead of PostgreSQL: set `TORTOISE_URL`, or `tortoise` in the Helm chart. Tortoise has no release yet, so use PostgreSQL for facts you can't lose. Nothing changes if you don't set it. See [Use Tortoise instead of PostgreSQL](https://vss96.github.io/punk-records/run-punkd#use-tortoise-instead-of-postgresql).
+- **Choose Redis or Tortoise as the store (experimental).** `punkd` can now keep facts in a server that speaks the Redis protocol and has vector sets, instead of PostgreSQL: set `RESP_URL`, or `resp` in the Helm chart. It is tested on Redis 8.2.0 and 8.12.2, and on [Tortoise](https://github.com/vss96/tortoise-datastore), which has no release yet. Use PostgreSQL for facts you can't lose. Nothing changes if you don't set it. See [Use Redis or Tortoise instead of PostgreSQL](https://vss96.github.io/punk-records/run-punkd#use-redis-or-tortoise-instead-of-postgresql).
 
 ### Changed
 

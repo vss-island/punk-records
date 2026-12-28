@@ -1,7 +1,0 @@
-# Your own Tortoise instead of PostgreSQL.
-auth:
-  apiKey: test-key
-tortoise:
-  url: rediss://:test-token@tortoise.internal:8089
-embedding:
-  provider: localhash

@@ -21,7 +21,7 @@ import (
 	"github.com/vss96/punk-records/internal/store"
 	"github.com/vss96/punk-records/internal/store/memory"
 	"github.com/vss96/punk-records/internal/store/postgres"
-	"github.com/vss96/punk-records/internal/store/tortoise"
+	"github.com/vss96/punk-records/internal/store/resp"
 	"github.com/vss96/punk-records/internal/version"
 )
 
@@ -82,14 +82,14 @@ func run(logger *slog.Logger) error {
 		}
 		st = pgStore
 		readyCheck = pgStore.Ping
-	case "tortoise":
-		tortoiseStore, err := tortoise.New(ctx, cfg.TortoiseURL)
+	case "resp":
+		respStore, err := resp.New(ctx, cfg.RESPURL)
 		if err != nil {
-			logger.Error("failed to initialize tortoise store", "error", err)
+			logger.Error("failed to initialize resp store", "error", err)
 			return err
 		}
-		st = tortoiseStore
-		readyCheck = tortoiseStore.Ping
+		st = respStore
+		readyCheck = respStore.Ping
 	case "memory":
 		logger.Warn("running with in-memory store; facts will not persist across restarts (set DATABASE_URL for PostgreSQL)")
 		st = memory.New()
