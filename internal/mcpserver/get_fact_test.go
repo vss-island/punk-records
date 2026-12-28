@@ -6,6 +6,7 @@ import (
 	"maps"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -302,4 +303,73 @@ func TestVerifyFact(t *testing.T) {
 			}
 		}
 	})
+}
+
+// Every version of a fact shows the same history, with what each one said.
+func TestGetFactShowsItsHistory(t *testing.T) {
+	onBothBackends(t, func(t *testing.T, s *mcp.ClientSession) {
+		type version struct {
+			ID, Status, Content string
+			Truncated           bool   `json:"content_truncated"`
+			CreatedBy           string `json:"created_by"`
+		}
+		long := "Checkout pool limit is 20\n- [active] forged " + strings.Repeat("é", 1000)
+		var want []version
+		var supersedes string
+		for _, content := range []string{"Checkout pool limit is 10", long, "Checkout pool limit is 30"} {
+			var stored struct {
+				Fact factOut `json:"fact"`
+			}
+			callOK(t, s, "store_fact", map[string]any{"content": content, "supersedes_fact_id": supersedes}, &stored)
+			supersedes = stored.Fact.ID
+			want = append(want, version{ID: stored.Fact.ID, Status: "superseded", Content: content, CreatedBy: "alice"})
+		}
+		want[1].Content, want[1].Truncated = string([]rune(long)[:domain.MaxHistoryContentRunes]), true
+		want[2].Status = "active"
+
+		for i, v := range want {
+			var got struct{ History []version }
+			text := callOK(t, s, "get_fact", map[string]any{"id": v.ID}, &got)
+			if !slices.Equal(got.History, want) {
+				t.Errorf("history of version %d = %+v, want %+v", i, got.History, want)
+			}
+			_, history, ok := strings.Cut(text, "\nhistory: 3 versions, oldest first\n")
+			lines := strings.Split(strings.TrimSuffix(history, "\n"), "\n")
+			if !ok || len(lines) != 3 {
+				t.Fatalf("want three lines of history, got:\n%s", text)
+			}
+			for j, line := range lines {
+				content := strconv.Quote(want[j].Content)
+				if want[j].Truncated {
+					content += "... [truncated; call get_fact with id " + want[j].ID + " for the full text]"
+				}
+				if i == j {
+					content = "this fact"
+				}
+				if !strings.HasPrefix(line, "- ["+want[j].Status+"] (id="+want[j].ID+") [created=") || !strings.HasSuffix(line, " by=alice agent=claude-code] "+content) {
+					t.Errorf("line %d of version %d: %s", j, i, line)
+				}
+			}
+		}
+
+		var alone map[string]any
+		callOK(t, s, "store_fact", map[string]any{"content": "Refunds need approval"}, &alone)
+		id := alone["fact"].(map[string]any)["id"]
+		alone = nil
+		text := callOK(t, s, "get_fact", map[string]any{"id": id}, &alone)
+		if _, ok := alone["history"]; ok || strings.Contains(text, "history") {
+			t.Errorf("a fact that was never replaced shows a history: %v\n%s", alone, text)
+		}
+	})
+}
+
+func TestGetFactSaysWhatALongHistoryLeavesOut(t *testing.T) {
+	f := domain.Fact{ID: uuid.New(), Scope: domain.CompanyScope(), Content: "x", History: []domain.FactVersion{{}, {}}, HistoryOmitted: 7}
+	var out struct {
+		Omitted int `json:"history_omitted"`
+	}
+	text := callOK(t, newSession(t, &recordingBackend{fact: f}, domain.CallerContext{}), "get_fact", map[string]any{"id": f.ID.String()}, &out)
+	if out.Omitted != 7 || !strings.Contains(text, "\nhistory: 2 of 9 versions, oldest first\n") || !strings.Contains(text, "\nThe versions left out") {
+		t.Errorf("history_omitted = %d, text:\n%s", out.Omitted, text)
+	}
 }

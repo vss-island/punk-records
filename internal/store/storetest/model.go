@@ -272,6 +272,26 @@ func runModel(t *rapid.T, st store.Store) {
 				(got.LastVerifiedAt == nil) != (want.LastVerifiedAt == nil) || got.Content != want.Content || got.ScopeWide != want.ScopeWide || !slices.Equal(got.Tags, want.Tags) || !sameID(got.SupersededBy, want.SupersededBy) {
 				t.Fatalf("GetFact:\n got %+v\nwant %+v", got, want)
 			}
+
+			same, chain, err := st.GetFactWithHistory(ctx, o.company.ID, want.ID)
+			if err != nil || same.Status != got.Status || !slices.ContainsFunc(chain, func(v domain.FactVersion) bool { return v.ID == want.ID }) {
+				t.Fatalf("GetFactWithHistory(%s) = %+v, %+v, %v", want.ID, same, chain, err)
+			}
+			for i, v := range chain {
+				f := m.find(v.ID).fact
+				var next *uuid.UUID
+				if i+1 < len(chain) {
+					next = &chain[i+1].ID
+				}
+				if v.Status != f.Status || v.Content != f.Content || !sameID(f.SupersededBy, next) {
+					t.Fatalf("version %d of %+v doesn't match %+v", i, chain, f)
+				}
+			}
+			for _, r := range m.facts {
+				if sameID(r.fact.SupersededBy, &chain[0].ID) {
+					t.Fatalf("history of %s starts at %s, but %s came before it", want.ID, chain[0].ID, r.fact.ID)
+				}
+			}
 		},
 		"foreign access": func(t *rapid.T) {
 			f := pickFact(t)

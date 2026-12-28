@@ -200,6 +200,41 @@ func (s *Store) GetFact(_ context.Context, companyID, id uuid.UUID) (*domain.Fac
 	return &out, nil
 }
 
+func (s *Store) GetFactWithHistory(_ context.Context, companyID, id uuid.UUID) (*domain.Fact, []domain.FactVersion, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	rec, ok := s.facts[id]
+	if !ok || rec.fact.CompanyID != companyID {
+		return nil, nil, fmt.Errorf("fact %s: %w", id, domain.ErrNotFound)
+	}
+	replaced := make(map[uuid.UUID]domain.Fact) // by the ID of the replacement
+	for _, r := range s.facts {
+		if r.fact.SupersededBy != nil {
+			replaced[*r.fact.SupersededBy] = r.fact
+		}
+	}
+	chain := []domain.FactVersion{version(rec.fact)}
+	for f, ok := replaced[id]; ok; f, ok = replaced[f.ID] {
+		chain = append(chain, version(f))
+	}
+	slices.Reverse(chain)
+	for next := rec.fact.SupersededBy; next != nil; {
+		f := s.facts[*next].fact
+		chain = append(chain, version(f))
+		next = f.SupersededBy
+	}
+	out := s.readLocked(rec.fact)
+	return &out, chain, nil
+}
+
+func version(f domain.Fact) domain.FactVersion {
+	f = cloneFact(f) // ExpiresAt is a pointer
+	return domain.FactVersion{
+		ID: f.ID, Status: f.Status, Content: f.Content, CreatedAt: f.CreatedAt, CreatedBy: f.CreatedBy,
+		CreatedByKey: f.CreatedByKey, SourceAgent: f.SourceAgent, ExpiresAt: f.ExpiresAt,
+	}
+}
+
 func (s *Store) ArchiveFact(_ context.Context, companyID, id uuid.UUID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

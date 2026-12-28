@@ -296,7 +296,34 @@ func (a *App) runGet(ctx context.Context, args []string) error {
 			printText(a.Stdout, "   source: %s\n", sourceLabel(s))
 		}
 	}
+	a.printHistory(*f)
 	return nil
+}
+
+// printHistory lists the versions of a fact that replaced another or was replaced.
+func (a *App) printHistory(f domain.Fact) {
+	if len(f.History) == 0 {
+		return
+	}
+	printText(a.Stdout, "\nHistory, oldest first")
+	if f.HistoryOmitted > 0 {
+		printText(a.Stdout, " (%d left out, before the first or between the last two)", f.HistoryOmitted)
+	}
+	printText(a.Stdout, ":\n")
+	for _, v := range f.History {
+		mark, more := "", ""
+		if v.ID == f.ID {
+			mark = " (this one)"
+		}
+		if v.ContentTruncated {
+			more = "..."
+		}
+		printText(a.Stdout, "- [%s]%s %s%s\n   id=%s\n", v.Status, mark, v.Content, more, v.ID)
+		a.printProvenance(domain.Fact{
+			CreatedAt: v.CreatedAt, CreatedBy: v.CreatedBy, CreatedByKey: v.CreatedByKey,
+			SourceAgent: v.SourceAgent, ExpiresAt: v.ExpiresAt,
+		})
+	}
 }
 
 func (a *App) runArchive(ctx context.Context, args []string) error {

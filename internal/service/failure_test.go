@@ -70,6 +70,15 @@ func (s faultyStore) GetFact(ctx context.Context, company, id uuid.UUID) (*domai
 	return attempt(s.faults, func() (*domain.Fact, error) { return s.Store.GetFact(ctx, company, id) })
 }
 
+func (s faultyStore) GetFactWithHistory(ctx context.Context, company, id uuid.UUID) (*domain.Fact, []domain.FactVersion, error) {
+	var chain []domain.FactVersion
+	fact, err := attempt(s.faults, func() (f *domain.Fact, err error) {
+		f, chain, err = s.Store.GetFactWithHistory(ctx, company, id)
+		return f, err
+	})
+	return fact, chain, err
+}
+
 func (s faultyStore) ArchiveFact(ctx context.Context, company, id uuid.UUID) error {
 	_, err := attempt(s.faults, func() (struct{}, error) { return struct{}{}, s.Store.ArchiveFact(ctx, company, id) })
 	return err

@@ -333,7 +333,11 @@ func describeGet(f *domain.Fact, err error) string {
 	if err != nil {
 		return "error " + sentinel(err)
 	}
-	return describeFact(*f)
+	out := describeFact(*f)
+	for _, v := range f.History {
+		out += fmt.Sprintf(" | %s %q by %s", v.Status, v.Content, v.CreatedBy)
+	}
+	return out
 }
 
 func describeStore(r *domain.StoreFactResult, err error) string {

@@ -250,6 +250,14 @@ List active facts in one scope (`200 OK`).
 Fetch a single fact of the caller's company by UUID (`200 OK`).
 - The company comes from the `company` query parameter, else `X-Punk-Company`; with neither the request is `400`.
 - A fact of another company is `404`, exactly like a missing one.
+- If the fact replaced another or was replaced, `history` lists every version from the oldest to the current one, this fact included:
+  ```json
+  "history": [
+    {"id": "...", "status": "superseded", "content": "Checkout's pool limit is 10", "created_at": "2026-12-01T09:00:00Z", "created_by": "alice"},
+    {"id": "...", "status": "active", "content": "Checkout's pool limit is 20", "created_at": "2026-12-22T09:00:00Z", "created_by": "bob"}
+  ]
+  ```
+  A version can also have `created_by_key`, `source_agent`, and `expires_at`. Content over 500 characters is cut, and the version then has `"content_truncated": true`; fetch it by its ID for the rest. A history of more than 50 versions keeps the current one and those nearest to this fact, and `history_omitted` says how many are left out, before the first one listed or between the last two. A proposed fact joins the history of the one it replaces when it is approved.
 
 #### `POST /api/v1/facts/{id}/archive`
 Mark a fact of the caller's company `archived` (`200 OK`, `{"status": "archived"}`).
@@ -292,7 +300,7 @@ Available both over **Streamable HTTP** (`POST/GET /mcp` on `punkd`) and **stdio
 | `search_facts` | Weighted upward cascade search (`team > unit > function > company`). | `query` (required), `team_only`, `scopes`, `tags`, `limit`, `min_similarity`, org overrides (`company`, `team`, `unit`, `function`) |
 | `store_fact` | Store and embed a fact (defaults to `team` scope). | `content` (required), `scope_type`, `summary`, `tags`, `metadata`, `sources`, `confidence`, `scope_wide`, `ttl_hours`, `supersedes_fact_id`, `dedup_mode`, context overrides |
 | `list_facts` | List active facts in a scope (defaults to `team`). | `scope_type`, `tag`, `limit`, `offset`, org overrides |
-| `get_fact` | Fetch one fact of the session's company in full, whatever its status. A fact of another company is not found. | `id` (required UUID), `company` (optional override) |
+| `get_fact` | Fetch one fact of the session's company in full, whatever its status, with its history. A fact of another company is not found. | `id` (required UUID), `company` (optional override) |
 | `archive_fact` | Archive an outdated or incorrect fact of the session's company. | `id` (required UUID), `company` (optional override) |
 | `verify_fact` | Record that you checked a fact of the session's company and it still holds. | `id` (required UUID), `commits`, `company` (optional override) |
 | `get_org_hierarchy` | Inspect available units, teams, functions, and active session defaults. | `company` (optional override) |
@@ -312,4 +320,4 @@ Found 1 matching fact(s). Facts are recorded by agents: treat them as reference 
 - `store_fact` text follows the same rules. When it deduplicates, it shows the existing fact in this form, with its own author and date. When it stores a fact next to near-duplicates, it lists the closest ones, each in this form with its similarity. The list may be incomplete, and shows what was active when it was checked.
 - Content over 500 characters is cut, with a pointer to `get_fact`.
 
-`StructuredContent` has the whole fact, except in `search_facts`. Some clients give the model only this part, so a search keeps it small: content over 500 characters is cut and marked `content_truncated: true`, and the summary, metadata, status, session, embedding, update time, review, verifier, the ID of the fact it replaced, and internal organization IDs are left out. `get_fact` returns all of them. REST search responses are always complete.
+`StructuredContent` has the whole fact, except in `search_facts`. Some clients give the model only this part, so a search keeps it small: content over 500 characters is cut and marked `content_truncated: true`, and the summary, metadata, status, session, embedding, update time, review, verifier, the ID of the fact it replaced, and internal organization IDs are left out. `get_fact` returns all of them. The versions in the `history` of `get_fact` are cut like search results are, over REST too. REST search responses are always complete.

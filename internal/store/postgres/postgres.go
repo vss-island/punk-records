@@ -409,6 +409,59 @@ func (s *Store) GetFact(ctx context.Context, companyID, id uuid.UUID) (*domain.F
 	return &f, nil
 }
 
+func (s *Store) GetFactWithHistory(ctx context.Context, companyID, id uuid.UUID) (*domain.Fact, []domain.FactVersion, error) {
+	var (
+		fact  domain.Fact
+		chain []domain.FactVersion
+	)
+	// Repeatable read, so that both queries use one snapshot.
+	opts := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
+	err := pgx.BeginTxFunc(ctx, s.pool, opts, func(tx pgx.Tx) error {
+		var err error
+		fact, err = scanFact(tx.QueryRow(ctx, `SELECT `+factColumns+` FROM facts f `+factJoins+` WHERE f.id = $1 AND f.company_id = $2`, id, companyID))
+		if err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, historySQL, id, companyID, domain.MaxHistoryContentRunes+1)
+		if err != nil {
+			return err
+		}
+		chain, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (v domain.FactVersion, err error) {
+			err = row.Scan(&v.ID, &v.Status, &v.Content, &v.CreatedAt, &v.CreatedBy, &v.CreatedByKey, &v.SourceAgent, &v.ExpiresAt)
+			return v, err
+		})
+		return err
+	})
+	if err != nil {
+		return nil, nil, mapPGError(err)
+	}
+	return &fact, chain, nil
+}
+
+// historySQL walks superseded_by from the fact $1 of company $2 in both
+// directions. The chain has no loops, since only an active fact can be
+// superseded; the limit on steps keeps a hand-edited one from running forever.
+// It reads the first $3 characters of each content, so that a long chain of
+// large facts doesn't fill punkd's memory.
+const historySQL = `
+	WITH RECURSIVE older AS (
+		SELECT id, 0 AS step FROM facts WHERE id = $1 AND company_id = $2
+		UNION ALL
+		SELECT f.id, o.step - 1
+		FROM older o JOIN facts f ON f.superseded_by = o.id AND f.company_id = $2
+		WHERE o.step > -10000
+	), newer AS (
+		SELECT superseded_by AS id, 1 AS step FROM facts WHERE id = $1 AND company_id = $2
+		UNION ALL
+		SELECT f.superseded_by, n.step + 1
+		FROM newer n JOIN facts f ON f.id = n.id AND f.company_id = $2
+		WHERE n.step < 10000
+	)
+	SELECT f.id, f.status, left(f.content, $3), f.created_at, f.created_by, f.created_by_key, f.source_agent, f.expires_at
+	FROM (SELECT * FROM older UNION ALL SELECT * FROM newer) chain
+	JOIN facts f ON f.id = chain.id AND f.company_id = $2
+	ORDER BY chain.step`
+
 func (s *Store) ArchiveFact(ctx context.Context, companyID, id uuid.UUID) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
