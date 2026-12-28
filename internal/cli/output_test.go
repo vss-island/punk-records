@@ -47,6 +47,13 @@ func TestCommandOutput(t *testing.T) {
 		"get with everything": {"get " + someID, fullFact,
 			"[company:acme | superseded] Pool size is 20\n   id=" + someID + " tags=db,limits\n   created=2026-12-21 by=alice source=https://wiki.test/a (+1 more)\n" +
 				"   summary: Pool\n   superseded by " + otherID + "\n   superseded " + otherID + "\n   source: https://wiki.test/a\n   source: https://wiki.test/b\n"},
+		"get with a history": {"get " + someID, strings.TrimSuffix(plainFact, "}") + `,"history_omitted":3,"history":[
+			{"id":"` + otherID + `","status":"superseded","content":"Pool size is 10","content_truncated":true,"created_at":"2026-12-20T09:00:00Z","created_by":"bob"},
+			{"id":"` + someID + `","status":"active","content":"Pool size is 20","created_at":"2026-12-21T09:00:00Z"}]}`,
+			"[company:acme | active] Pool size is 20\n   id=" + someID + "\n" +
+				"\nHistory, oldest first (3 versions far from this one left out):\n" +
+				"- [superseded] Pool size is 10...\n   id=" + otherID + "\n   created=2026-12-20 by=bob\n" +
+				"- [active] (this one) Pool size is 20\n   id=" + someID + "\n   created=2026-12-21\n"},
 		"archive":             {"archive " + someID, `{"status":"archived"}`, "Archived fact " + someID + "\n"},
 		"archive as JSON":     {"archive " + someID + " --json", `{"status":"archived"}`, "{\n  \"id\": \"" + someID + "\",\n  \"status\": \"archived\"\n}\n"},
 		"no keys":             {"keys list", `{}`, "No keys.\n"},

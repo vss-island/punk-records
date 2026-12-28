@@ -109,6 +109,16 @@ func genFact() *rapid.Generator[Fact] {
 		f.Supersedes = rapid.Ptr(genUUID(), true).Draw(t, "supersedes")
 		f.ReviewedAt = rapid.Ptr(genTime(), true).Draw(t, "reviewed at")
 		f.ExpiresAt = rapid.Ptr(genTime(), true).Draw(t, "expires at")
+		if n := rapid.IntRange(0, 2).Draw(t, "versions"); n > 0 {
+			f.HistoryOmitted = rapid.IntRange(0, 9).Draw(t, "omitted versions")
+			for range n {
+				f.History = append(f.History, FactVersion{
+					ID: genUUID().Draw(t, "version id"), Status: StatusSuperseded, Content: rapid.String().Draw(t, "version content"),
+					ContentTruncated: rapid.Bool().Draw(t, "truncated"), CreatedAt: genTime().Draw(t, "version created"),
+					ExpiresAt: rapid.Ptr(genTime(), true).Draw(t, "version expires"),
+				})
+			}
+		}
 		return f
 	})
 }

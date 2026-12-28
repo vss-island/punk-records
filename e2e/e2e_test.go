@@ -231,8 +231,14 @@ func runScenario(t *testing.T, storageEnv []string) {
 				Status       string `json:"status"`
 				SupersededBy string `json:"superseded_by"`
 			} `json:"fact"`
+			History []struct {
+				ID string `json:"id"`
+			} `json:"history"`
 		}
 		call(t, ctx, agent, "get_fact", map[string]any{"id": teamFact.Fact.ID}, &got)
+		if h := got.History; len(h) != 2 || h[0].ID != teamFact.Fact.ID || h[1].ID != replaced.Fact.ID {
+			t.Fatalf("get_fact over %s has the history %+v, want the fact and its replacement", name, h)
+		}
 		if got.Fact.Content != poolFact["content"] || got.Fact.Status != "superseded" || got.Fact.SupersededBy != replaced.Fact.ID {
 			t.Fatalf("get_fact over %s = %+v, want it superseded by %s", name, got, replaced.Fact.ID)
 		}

@@ -108,6 +108,18 @@ type sourceDTO struct {
 	URL    string `json:"url,omitempty" jsonschema:"Instead of repo, path, and commit: an http or https URL of evidence outside a repository"`
 }
 
+type factVersionDTO struct {
+	ID               string     `json:"id"`
+	Status           string     `json:"status"`
+	Content          string     `json:"content"`
+	ContentTruncated bool       `json:"content_truncated,omitempty" jsonschema:"True if content is only the start; get_fact with this id has the rest"`
+	CreatedAt        time.Time  `json:"created_at"`
+	CreatedBy        string     `json:"created_by,omitempty"`
+	CreatedByKey     string     `json:"created_by_key,omitempty"`
+	SourceAgent      string     `json:"source_agent,omitempty"`
+	ExpiresAt        *time.Time `json:"expires_at,omitempty"`
+}
+
 type scoredFactDTO struct {
 	Fact               factDTO `json:"fact"`
 	Similarity         float64 `json:"similarity"`
@@ -181,6 +193,24 @@ func toFactDTO(f domain.Fact) factDTO {
 		LastVerifiedAgent:   f.LastVerifiedAgent,
 		LastVerifiedCommits: f.LastVerifiedCommits,
 	}
+}
+
+func toFactVersionDTOs(versions []domain.FactVersion) []factVersionDTO {
+	var out []factVersionDTO
+	for _, v := range versions {
+		out = append(out, factVersionDTO{
+			ID:               v.ID.String(),
+			Status:           string(v.Status),
+			Content:          v.Content,
+			ContentTruncated: v.ContentTruncated,
+			CreatedAt:        v.CreatedAt,
+			CreatedBy:        v.CreatedBy,
+			CreatedByKey:     v.CreatedByKey,
+			SourceAgent:      v.SourceAgent,
+			ExpiresAt:        v.ExpiresAt,
+		})
+	}
+	return out
 }
 
 func toScoredFactDTOs(items []domain.ScoredFact) []scoredFactDTO {
@@ -457,14 +487,16 @@ type getFactArgs struct {
 }
 
 type getFactOut struct {
-	Fact factDTO `json:"fact"`
+	Fact           factDTO          `json:"fact"`
+	History        []factVersionDTO `json:"history,omitempty" jsonschema:"If the fact replaced another or was replaced: every version from the oldest to the current one, this fact included"`
+	HistoryOmitted int              `json:"history_omitted,omitempty" jsonschema:"How many versions of a long history are left out; call get_fact with the id of one listed to see those near it"`
 }
 
 func registerGetFact(server *mcp.Server, backend Backend, defaults domain.CallerContext) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "get_fact",
 		Title:       "Get Fact",
-		Description: "Fetch one fact of the company by its UUID, with its full content, provenance, and status. Also returns proposed, superseded, archived, and expired facts, which search_facts and list_facts leave out; superseded_by names the replacement.",
+		Description: "Fetch one fact of the company by its UUID, with its full content, provenance, and status. Also returns proposed, superseded, archived, and expired facts, which search_facts and list_facts leave out. If the fact replaced another or was replaced, history lists every version, oldest first, so you can see what changed.",
 		Annotations: &mcp.ToolAnnotations{
 			Title:          "Get Fact",
 			ReadOnlyHint:   true,
@@ -483,7 +515,7 @@ func registerGetFact(server *mcp.Server, backend Backend, defaults domain.Caller
 		}
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{&mcp.TextContent{Text: factDetail(*fact)}},
-		}, getFactOut{Fact: toFactDTO(*fact)}, nil
+		}, getFactOut{Fact: toFactDTO(*fact), History: toFactVersionDTOs(fact.History), HistoryOmitted: fact.HistoryOmitted}, nil
 	})
 }
 

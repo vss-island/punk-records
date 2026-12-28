@@ -118,7 +118,8 @@ func factEntry(f domain.Fact, ranking string) string {
 	return sb.String()
 }
 
-// factDetail renders all of f, one field per line, with its full content last.
+// factDetail renders all of f, one field per line, with its full content after
+// the other fields and then one line per version of its history.
 func factDetail(f domain.Fact) string {
 	var sb strings.Builder
 	sb.WriteString(factsNotice + "\n")
@@ -174,7 +175,45 @@ func factDetail(f domain.Fact) string {
 		add("metadata", metadataJSON(f.Metadata))
 	}
 	add("content", quote(f.Content))
+	if len(f.History) > 0 {
+		count := strconv.Itoa(len(f.History))
+		if f.HistoryOmitted > 0 {
+			count = fmt.Sprintf("%d of %d", len(f.History), len(f.History)+f.HistoryOmitted)
+		}
+		fmt.Fprintf(&sb, "history: %s versions, oldest first\n", count)
+		for _, v := range f.History {
+			sb.WriteString("- " + versionEntry(v, v.ID == f.ID) + "\n")
+		}
+		if f.HistoryOmitted > 0 {
+			sb.WriteString("The versions left out are far from this fact; call get_fact with an id above to see those near it.\n")
+		}
+	}
 	return sb.String()
+}
+
+// versionEntry renders v on one line. The content of the fact the history
+// belongs to is left out, since it was just shown.
+func versionEntry(v domain.FactVersion, shown bool) string {
+	parts := []string{"created=" + v.CreatedAt.UTC().Format(time.DateOnly)}
+	add := func(key, value string) {
+		if value != "" {
+			parts = append(parts, key+"="+value)
+		}
+	}
+	add("by", token(v.CreatedBy))
+	add("key", token(v.CreatedByKey))
+	add("agent", token(v.SourceAgent))
+	if v.ExpiresAt != nil {
+		add("expires", v.ExpiresAt.UTC().Format(minuteLayout))
+	}
+	content := quote(v.Content)
+	switch {
+	case shown:
+		content = "this fact"
+	case v.ContentTruncated:
+		content += fmt.Sprintf("... [truncated; call get_fact with id %s for the full text]", v.ID)
+	}
+	return fmt.Sprintf("[%s] (id=%s) [%s] %s", token(string(v.Status)), v.ID, strings.Join(parts, " "), content)
 }
 
 // shortCommitLen is how much of a commit ID search and list lines show.

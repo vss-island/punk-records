@@ -46,6 +46,7 @@ func Run(t *testing.T, st store.Store) {
 	t.Run("InsertRejectsUnstorableMetadata", func(t *testing.T) { testUnstorableMetadata(t, st) })
 	t.Run("InsertRejectsInvalidFacts", func(t *testing.T) { testInsertRejects(t, st) })
 	t.Run("Supersede", func(t *testing.T) { testSupersede(t, st) })
+	t.Run("History", func(t *testing.T) { testHistory(t, st) })
 	t.Run("ConcurrentSupersedesHaveOneWinner", func(t *testing.T) { testConcurrentSupersede(t, st) })
 	t.Run("RetiringUpdatesFacts", func(t *testing.T) { testUpdatedAt(t, st) })
 	t.Run("ArchiveAndMissingFacts", func(t *testing.T) { testArchive(t, st) })

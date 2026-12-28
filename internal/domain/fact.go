@@ -185,6 +185,12 @@ type Fact struct {
 	// LastVerifiedCommits maps a repository to the commit it was last checked
 	// at. A verification without a commit leaves its repository's entry as is.
 	LastVerifiedCommits map[string]string
+
+	// History is the chain of replacements the fact is part of, oldest first
+	// and itself included. Only the service's GetFact sets it; see SetHistory.
+	// HistoryOmitted is how many versions of a long chain it leaves out.
+	History        []FactVersion
+	HistoryOmitted int
 }
 
 // factJSON is Fact's wire form.
@@ -223,6 +229,9 @@ type factJSON struct {
 	LastVerifiedBy      string            `json:"last_verified_by,omitempty"`
 	LastVerifiedAgent   string            `json:"last_verified_agent,omitempty"`
 	LastVerifiedCommits map[string]string `json:"last_verified_commits,omitempty"`
+
+	History        []FactVersion `json:"history,omitempty"`
+	HistoryOmitted int           `json:"history_omitted,omitempty"`
 }
 
 // MarshalJSON encodes f in its flat wire form.
@@ -263,6 +272,9 @@ func (f Fact) MarshalJSON() ([]byte, error) {
 		LastVerifiedBy:      f.LastVerifiedBy,
 		LastVerifiedAgent:   f.LastVerifiedAgent,
 		LastVerifiedCommits: f.LastVerifiedCommits,
+
+		History:        f.History,
+		HistoryOmitted: f.HistoryOmitted,
 	})
 }
 
@@ -308,6 +320,9 @@ func (f *Fact) UnmarshalJSON(data []byte) error {
 		LastVerifiedBy:      w.LastVerifiedBy,
 		LastVerifiedAgent:   w.LastVerifiedAgent,
 		LastVerifiedCommits: w.LastVerifiedCommits,
+
+		History:        w.History,
+		HistoryOmitted: w.HistoryOmitted,
 	}
 	return nil
 }

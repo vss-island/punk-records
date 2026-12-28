@@ -361,13 +361,18 @@ func (s *Service) resolveCompany(ctx context.Context, caller domain.CallerContex
 
 // GetFact fetches a single fact of the caller's company by UUID. A fact of
 // another company is reported as ErrNotFound, like a missing one. Only the
-// company in the caller context is checked.
+// company in the caller context is checked. The fact comes with its History.
 func (s *Service) GetFact(ctx context.Context, caller domain.CallerContext, id uuid.UUID) (*domain.Fact, error) {
 	companyID, err := s.resolveCompany(ctx, caller)
 	if err != nil {
 		return nil, err
 	}
-	return s.store.GetFact(ctx, companyID, id)
+	fact, chain, err := s.store.GetFactWithHistory(ctx, companyID, id)
+	if err != nil {
+		return nil, err
+	}
+	fact.SetHistory(chain)
+	return fact, nil
 }
 
 // ArchiveFact marks a fact of the caller's company as archived so it no longer

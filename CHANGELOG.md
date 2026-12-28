@@ -2,6 +2,12 @@
 
 Each release has a section here, headed by its tag. [The release workflow](https://github.com/vss96/punk-records/blob/main/.github/workflows/release-binaries.yml) copies that section into the GitHub Release, so links must be absolute.
 
+## v0.5.0
+
+### Added
+
+- **See how a fact changed.** `get_fact`, `punk get`, and `GET /api/v1/facts/{id}` now show a fact's history: every version from the oldest to the current one, with what each said, when, and by whom. Before, a replaced fact only named its replacement, and nothing led back to what a fact had replaced. Facts replaced before this release have a history too. Upgrade `punkd` to get it; an older `punk` or `punk-mcp` just doesn't show it. [ADR-0028](https://github.com/vss96/punk-records/blob/main/docs/adr/0028-fact-history.md) has the details.
+
 ## v0.4.0
 
 ### Added

@@ -144,7 +144,7 @@ punk store "Payments certificates rotate on the first Monday of each quarter" --
 punk get 3e0d5cc6-ffa9-44b1-a109-8de882c59f96
 ```
 
-This shows one fact of your company, whatever its status, with its sources and the fact that replaced it, if any. `--json` prints every field.
+This shows one fact of your company, whatever its status, with its sources. If it replaced another fact or was replaced, it also lists every version, oldest first, so you can see what changed, when, and by whom. `--json` prints every field.
 
 ## list and archive
 
