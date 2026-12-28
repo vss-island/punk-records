@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/google/uuid"
 	"github.com/vss96/punk-records/internal/domain"
 )
 
@@ -49,12 +48,9 @@ func (a *App) runVerify(ctx context.Context, args []string) error {
 	if err := parseFlagsInterspersed(fs, args); err != nil {
 		return err
 	}
-	if fs.NArg() != 1 {
-		return errors.New("fact UUID is required: punk verify [flags] <fact-id>")
-	}
-	id, err := uuid.Parse(strings.TrimSpace(fs.Arg(0)))
+	id, err := factIDArg(fs)
 	if err != nil {
-		return fmt.Errorf("invalid fact UUID: %w", err)
+		return err
 	}
 	client, cfg, err := a.resolveClientAndContext(cf)
 	if err != nil {

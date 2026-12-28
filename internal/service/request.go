@@ -9,9 +9,7 @@ import (
 	"github.com/vss96/punk-records/internal/domain"
 )
 
-// maxTTLHours caps ttl_hours at 100 years, well inside time.Duration's range
-// (about 292 years), so a huge TTL can never overflow into a past expiry.
-const maxTTLHours = 100 * 365 * 24
+const maxTTLHours = domain.MaxTTLHours
 
 // storeFactRequest is a StoreFactInput whose fields have all been checked.
 type storeFactRequest struct {
