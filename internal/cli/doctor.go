@@ -10,6 +10,7 @@ import (
 
 	"github.com/vss96/punk-records/internal/api"
 	"github.com/vss96/punk-records/internal/domain"
+	"github.com/vss96/punk-records/internal/version"
 )
 
 // doctorReport prints the outcome of each check and remembers if any failed.
@@ -51,6 +52,7 @@ func (a *App) runDoctor(ctx context.Context, args []string) error {
 	report := &doctorReport{out: a.Stdout}
 	report.check("healthz", client.Health(ctx), cfg.ServerURL+"/healthz reachable", "Verify punkd is running and PUNK_URL is correct")
 	report.check("readyz", client.Ready(ctx), "storage backend ready", "Check punkd logs and DATABASE_URL connectivity")
+	checkVersion(ctx, report, client)
 
 	if cfg.DefaultContext.CompanySlug == "" {
 		checkAuth(ctx, report, client)
@@ -64,6 +66,19 @@ func (a *App) runDoctor(ctx context.Context, args []string) error {
 		return errors.New("one or more doctor checks failed")
 	}
 	return nil
+}
+
+// checkVersion warns if punkd and punk are different releases.
+func checkVersion(ctx context.Context, report *doctorReport, client *api.Client) {
+	server, err := client.Version(ctx)
+	switch {
+	case err == nil && !version.Mismatch(server, version.Short()):
+		report.check("version", nil, fmt.Sprintf("punkd %s, punk %s", server, version.Short()), "")
+	case err == nil:
+		printText(report.out, "[WARN] %-14s punkd is %s but punk is %s; use one version of both, and upgrade punkd first\n", "version", server, version.Short())
+	case errors.Is(err, domain.ErrNotFound):
+		printText(report.out, "[WARN] %-14s punkd is older than v0.4.0; upgrade it before punk and punk-mcp\n", "version")
+	} // any other error also fails the checks that follow, which say what to do
 }
 
 // authHint returns the hint for err: how to set a key if punkd refused it, or else otherwise.

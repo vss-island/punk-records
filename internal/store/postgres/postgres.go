@@ -555,6 +555,32 @@ func (s *Store) queryFacts(ctx context.Context, query string, args ...any) ([]do
 }
 
 func (s *Store) Search(ctx context.Context, params store.SearchQuery) ([]domain.ScoredFact, error) {
+	return s.search(ctx, s.pool, params)
+}
+
+func (s *Store) SearchWithScopeWide(ctx context.Context, params store.SearchQuery) (ranked, scopeWide []domain.ScoredFact, err error) {
+	// Repeatable read, so that both queries use one snapshot.
+	opts := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
+	err = pgx.BeginTxFunc(ctx, s.pool, opts, func(tx pgx.Tx) error {
+		ranked, err = s.search(ctx, tx, params)
+		if err != nil || !params.Fills(ranked) {
+			return err
+		}
+		params.ScopeWideOnly = true
+		scopeWide, err = s.search(ctx, tx, params)
+		return err
+	})
+	if err != nil {
+		return nil, nil, mapPGError(err)
+	}
+	return ranked, scopeWide, nil
+}
+
+type querier interface {
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+}
+
+func (s *Store) search(ctx context.Context, db querier, params store.SearchQuery) ([]domain.ScoredFact, error) {
 	if len(params.Scopes) == 0 {
 		return []domain.ScoredFact{}, nil
 	}
@@ -562,7 +588,7 @@ func (s *Store) Search(ctx context.Context, params store.SearchQuery) ([]domain.
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.pool.Query(ctx, query, args...)
+	rows, err := db.Query(ctx, query, args...)
 	if err != nil {
 		return nil, mapPGError(err)
 	}

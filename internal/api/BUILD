@@ -18,6 +18,7 @@ go_library(
         "///third_party/go/github.com_google_uuid//:uuid",
         "//internal/domain",
         "//internal/service",
+        "//internal/version",
     ],
 )
 

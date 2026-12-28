@@ -45,6 +45,16 @@ func (c *Client) Ready(ctx context.Context) error {
 	return c.checkProbe(ctx, "/readyz")
 }
 
+// Version returns the version of punkd. One older than v0.4.0 can't tell, which
+// is domain.ErrNotFound.
+func (c *Client) Version(ctx context.Context) (string, error) {
+	var resp struct {
+		Version string `json:"version"`
+	}
+	err := c.doJSON(ctx, http.MethodGet, "/api/v1/version", nil, nil, &resp)
+	return resp.Version, err
+}
+
 func (c *Client) checkProbe(ctx context.Context, path string) error {
 	var resp struct {
 		Status string `json:"status"`

@@ -3,6 +3,7 @@ package version
 
 import (
 	"fmt"
+	"regexp"
 	"runtime/debug"
 	"strings"
 )
@@ -100,6 +101,16 @@ func Format(binary string) string {
 		return fmt.Sprintf("%s %s", binary, info.Version)
 	}
 	return fmt.Sprintf("%s %s (%s)", binary, info.Version, strings.Join(details, ", "))
+}
+
+// release matches v0.4.0 and v0.4.0-rc.1, but not what a build of a checkout
+// gets: a Go pseudo-version or the output of git describe.
+var release = regexp.MustCompile(`^v?\d+\.\d+\.\d+(-[a-z]+\.?\d+)?$`)
+
+// Mismatch reports whether a and b are different releases. A build of a
+// checkout has no release to compare, so it matches everything.
+func Mismatch(a, b string) bool {
+	return release.MatchString(a) && release.MatchString(b) && strings.TrimPrefix(a, "v") != strings.TrimPrefix(b, "v")
 }
 
 func truncateCommit(c string) string {

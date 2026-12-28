@@ -18,6 +18,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/vss96/punk-records/internal/domain"
 	"github.com/vss96/punk-records/internal/service"
+	"github.com/vss96/punk-records/internal/version"
 )
 
 const maxRequestBodyBytes = 2 << 20
@@ -82,6 +83,8 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("GET /healthz", s.handleHealth)
 	s.mux.HandleFunc("GET /readyz", s.handleReady)
 
+	s.route("GET /api/v1/version", s.handleVersion)
+
 	s.route("POST /api/v1/companies", s.handleUpsertCompany)
 	s.route("GET /api/v1/companies", s.handleListCompanies)
 
@@ -133,6 +136,13 @@ func (s *Server) route(pattern string, h handlerFunc) {
 
 func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+// handleVersion needs a key if punkd has any, unlike the probes, so that
+// strangers can't look up which release it runs.
+func (s *Server) handleVersion(w http.ResponseWriter, _ *http.Request) error {
+	writeJSON(w, http.StatusOK, map[string]string{"version": version.Short()})
+	return nil
 }
 
 func (s *Server) handleReady(w http.ResponseWriter, r *http.Request) {
@@ -557,9 +567,19 @@ func (s *Server) respondError(w http.ResponseWriter, r *http.Request, err error)
 	writeError(w, err)
 }
 
+// IsServerFailure reports whether err is punkd's failure, which belongs in the
+// log, rather than the caller's mistake or a caller that gave up. A provider's
+// own cancellation counts: PublicError sends its reader to the log.
+func IsServerFailure(ctx context.Context, err error) bool {
+	if statusForError(err) < http.StatusInternalServerError || ctx.Err() != nil {
+		return false
+	}
+	return !errors.Is(err, context.Canceled) || errors.Is(err, domain.ErrEmbeddingFailed)
+}
+
 // logServerError logs err if it is punkd's failure rather than the caller's.
 func (s *Server) logServerError(r *http.Request, err error) {
-	if statusForError(err) >= http.StatusInternalServerError && r.Context().Err() == nil && !errors.Is(err, context.Canceled) {
+	if IsServerFailure(r.Context(), err) {
 		s.logger.ErrorContext(r.Context(), "internal api error",
 			"method", r.Method,
 			"path", r.URL.Path,

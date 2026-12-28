@@ -274,6 +274,24 @@ func (s *Store) ListFacts(_ context.Context, filter store.ListFilter) ([]domain.
 }
 
 func (s *Store) Search(_ context.Context, params store.SearchQuery) ([]domain.ScoredFact, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.searchLocked(params)
+}
+
+func (s *Store) SearchWithScopeWide(_ context.Context, params store.SearchQuery) (ranked, scopeWide []domain.ScoredFact, err error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	ranked, err = s.searchLocked(params)
+	if err != nil || !params.Fills(ranked) {
+		return ranked, nil, err
+	}
+	params.ScopeWideOnly = true
+	scopeWide, err = s.searchLocked(params)
+	return ranked, scopeWide, err
+}
+
+func (s *Store) searchLocked(params store.SearchQuery) ([]domain.ScoredFact, error) {
 	if len(params.Scopes) == 0 {
 		return []domain.ScoredFact{}, nil
 	}
@@ -287,8 +305,6 @@ func (s *Store) Search(_ context.Context, params store.SearchQuery) ([]domain.Sc
 	}
 	limit, perScopeLimit := params.Limits()
 
-	s.mu.RLock()
-	defer s.mu.RUnlock()
 	combined := []domain.ScoredFact{}
 	for _, scope := range params.Scopes {
 		combined = append(combined, s.nearestInScopeLocked(params, scope, perScopeLimit)...)

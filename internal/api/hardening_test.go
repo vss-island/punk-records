@@ -338,3 +338,23 @@ func TestResponseRecorderImplementsFlusherAndUnwrap(t *testing.T) {
 		t.Fatalf("Flush() did not flush underlying writer or mark wroteHeader")
 	}
 }
+
+func TestIsServerFailure(t *testing.T) {
+	gone, cancel := context.WithCancel(context.Background())
+	cancel()
+	for name, tc := range map[string]struct {
+		ctx  context.Context
+		err  error
+		want bool
+	}{
+		"internal error":                   {context.Background(), errors.New("boom"), true},
+		"caller's mistake":                 {context.Background(), domain.ErrInvalidInput, false},
+		"caller gave up":                   {gone, fmt.Errorf("%w: %w", domain.ErrEmbeddingFailed, context.Canceled), false},
+		"cancelled work":                   {context.Background(), context.Canceled, false},
+		"provider's own cancelled request": {context.Background(), fmt.Errorf("%w: %w", domain.ErrEmbeddingFailed, context.Canceled), true},
+	} {
+		if got := IsServerFailure(tc.ctx, tc.err); got != tc.want {
+			t.Errorf("%s: IsServerFailure = %v, want %v", name, got, tc.want)
+		}
+	}
+}

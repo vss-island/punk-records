@@ -45,5 +45,6 @@ go_test(
         "//internal/embedder",
         "//internal/service",
         "//internal/store/memory",
+        "//internal/version",
     ],
 )

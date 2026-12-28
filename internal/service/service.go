@@ -298,7 +298,7 @@ func (s *Service) SearchFacts(ctx context.Context, input domain.SearchFactsInput
 	if err != nil {
 		return nil, err
 	}
-	query := store.SearchQuery{
+	ranked, wide, err := s.store.SearchWithScopeWide(ctx, store.SearchQuery{
 		CompanyID:        resolved.CompanyID,
 		Scopes:           scopes,
 		Query:            q,
@@ -308,14 +308,7 @@ func (s *Service) SearchFacts(ctx context.Context, input domain.SearchFactsInput
 		Limit:            req.limit,
 		Weights:          req.weights,
 		UnverifiedWeight: req.unverifiedWeight,
-	}
-	ranked, err := s.store.Search(ctx, query)
-	// Fewer results than the limit are every match, so there is nothing to make room for.
-	if err != nil || len(ranked) < req.limit || req.limit < 2 {
-		return ranked, err
-	}
-	query.ScopeWideOnly = true
-	wide, err := s.store.Search(ctx, query)
+	})
 	if err != nil {
 		return nil, err
 	}
