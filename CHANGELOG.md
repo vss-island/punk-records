@@ -8,6 +8,10 @@ Each release has a section here, headed by its tag. [The release workflow](https
 
 - **See how a fact changed.** `get_fact`, `punk get`, and `GET /api/v1/facts/{id}` now show a fact's history: every version from the oldest to the current one, with what each said, when, and by whom. Before, a replaced fact only named its replacement, and nothing led back to what a fact had replaced. Facts replaced before this release have a history too. Upgrade `punkd` to get it; an older `punk` or `punk-mcp` just doesn't show it. [ADR-0028](https://github.com/vss96/punk-records/blob/main/docs/adr/0028-fact-history.md) has the details.
 
+### Changed
+
+- **Searches over MCP cost agents fewer tokens.** Some clients, such as Codex and VS Code, give the model a search's structured output, which held every fact in full. It now has the first 500 characters of a fact, marked `content_truncated` when there is more, and leaves out the summary, metadata, status, session, embedding, update time, review, verifier, the ID of the fact it replaced, and internal organization IDs. `get_fact` still returns all of it. Ten typical short facts take a third less space, and ten facts of 4,000 characters take 79% less. REST and `punk search` are unchanged. A program that reads those fields from `search_facts` should call `get_fact` or use REST. See [ADR-0027](https://github.com/vss96/punk-records/blob/main/docs/adr/0027-smaller-search-results-over-mcp.md).
+
 ## v0.4.0
 
 ### Added
