@@ -31,11 +31,10 @@ type batchFailure struct {
 	Error  string `json:"error"`
 }
 
-func (s *Server) handleStoreFacts(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleStoreFacts(w http.ResponseWriter, r *http.Request) error {
 	var req storeFactsReq
 	if err := decodeJSON(w, r, &req); err != nil {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 	defaults := ContextFromHeaders(r)
 	for i := range req.Facts {
@@ -46,29 +45,28 @@ func (s *Server) handleStoreFacts(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var failed *domain.BatchError
 		if !errors.As(err, &failed) {
-			s.respondError(w, r, err)
-			return
+			return err
 		}
 		s.logServerError(r, err)
 		status, msg := PublicError(failed.Err)
 		resp.Failed = &batchFailure{Index: failed.Index, Status: status, Error: msg}
 	}
 	writeJSON(w, http.StatusOK, resp)
+	return nil
 }
 
-func (s *Server) handleReembed(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleReembed(w http.ResponseWriter, r *http.Request) error {
 	var req domain.ReembedInput
 	if err := decodeJSON(w, r, &req); err != nil {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 	req.Context = ContextFromHeaders(r).Merge(req.Context)
 	res, err := s.as(r).ReembedFacts(r.Context(), req)
 	if err != nil {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 	writeJSON(w, http.StatusOK, res)
+	return nil
 }
 
 // StoreFacts stores up to domain.MaxBatchFacts facts in order. If one fails, it
@@ -89,11 +87,7 @@ func (c *Client) StoreFacts(ctx context.Context, inputs []domain.StoreFactInput)
 
 // ReembedFacts embeds one batch of a company's facts with the model punkd uses now.
 func (c *Client) ReembedFacts(ctx context.Context, input domain.ReembedInput) (*domain.ReembedResult, error) {
-	var out domain.ReembedResult
-	if err := c.forBatches().doJSON(ctx, http.MethodPost, "/api/v1/reembed", input, nil, &out); err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return call[domain.ReembedResult](ctx, c.forBatches(), http.MethodPost, "/api/v1/reembed", input, nil)
 }
 
 // forBatches returns a copy of c that waits long enough for a batch.

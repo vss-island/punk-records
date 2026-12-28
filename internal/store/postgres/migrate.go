@@ -183,7 +183,7 @@ func applyMigration(ctx context.Context, conn *pgx.Conn, name string, sqlBytes [
 }
 
 func hasNoTransactionDirective(sqlBytes []byte) bool {
-	for _, line := range strings.Split(string(sqlBytes), "\n") {
+	for line := range strings.SplitSeq(string(sqlBytes), "\n") {
 		trimmed := strings.TrimSpace(line)
 		if trimmed == "" {
 			continue

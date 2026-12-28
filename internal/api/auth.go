@@ -54,38 +54,36 @@ func (s *Server) as(r *http.Request) *service.Service {
 	return s.svc.As(PrincipalFromContext(r.Context()))
 }
 
-func (s *Server) handleCreateKey(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleCreateKey(w http.ResponseWriter, r *http.Request) error {
 	var req domain.CreateKeyInput
 	if err := decodeJSON(w, r, &req); err != nil {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 	if s.apiKey == "" {
-		s.respondError(w, r, fmt.Errorf("punkd runs without authentication, so a key would protect nothing; set PUNK_API_KEY on punkd first: %w", domain.ErrConflict))
-		return
+		return fmt.Errorf("punkd runs without authentication, so a key would protect nothing; set PUNK_API_KEY on punkd first: %w", domain.ErrConflict)
 	}
 	created, err := s.as(r).CreateKey(r.Context(), req)
 	if err != nil {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 	writeJSON(w, http.StatusCreated, created)
+	return nil
 }
 
-func (s *Server) handleListKeys(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleListKeys(w http.ResponseWriter, r *http.Request) error {
 	keys, err := s.as(r).ListKeys(r.Context())
 	if err != nil {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"keys": keys})
+	return nil
 }
 
-func (s *Server) handleRevokeKey(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleRevokeKey(w http.ResponseWriter, r *http.Request) error {
 	key, err := s.as(r).RevokeKey(r.Context(), r.PathValue("name"))
 	if err != nil {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 	writeJSON(w, http.StatusOK, key)
+	return nil
 }

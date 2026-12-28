@@ -1,3 +1,5 @@
+// Package domain defines facts, the organization they belong to, and who may
+// change them. It depends on no storage, transport, or embedding provider.
 package domain
 
 import (
@@ -342,6 +344,10 @@ type ScoredFact struct {
 	VerificationWeight float64 `json:"verification_weight"`
 	FinalScore         float64 `json:"final_score"`
 }
+
+// MaxTTLHours caps ttl_hours at 100 years, well inside time.Duration's range
+// (about 292 years), so a huge TTL can never overflow into a past expiry.
+const MaxTTLHours = 100 * 365 * 24
 
 // StoreFactInput is the raw request to persist a new fact, as it arrives over HTTP or MCP.
 type StoreFactInput struct {

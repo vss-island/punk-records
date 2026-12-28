@@ -1,3 +1,5 @@
+// Package service implements what callers do with facts: it checks input and
+// permissions, embeds text, handles near-duplicates, and searches.
 package service
 
 import (

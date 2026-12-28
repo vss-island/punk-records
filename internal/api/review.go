@@ -9,33 +9,31 @@ import (
 	"github.com/vss96/punk-records/internal/service"
 )
 
-func (s *Server) handleListProposals(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleListProposals(w http.ResponseWriter, r *http.Request) error {
 	limit, offset, err := pageParams(r.URL.Query())
 	if err != nil {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 	facts, err := s.as(r).ListProposals(r.Context(), domain.ListProposalsInput{Context: factCaller(r), Limit: limit, Offset: offset})
 	if err != nil {
-		s.respondError(w, r, err)
-		return
+		return err
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"facts": facts})
+	return nil
 }
 
 // handleReview handles approving or rejecting a proposed fact, whichever decide does.
-func (s *Server) handleReview(decide func(*service.Service, context.Context, domain.CallerContext, uuid.UUID) (*domain.Fact, error)) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		id, err := uuid.Parse(r.PathValue("id"))
+func (s *Server) handleReview(decide func(*service.Service, context.Context, domain.CallerContext, uuid.UUID) (*domain.Fact, error)) handlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		id, err := pathID(r)
 		if err != nil {
-			s.respondError(w, r, domain.ErrInvalidInput)
-			return
+			return err
 		}
 		fact, err := decide(s.as(r), r.Context(), factCaller(r), id)
 		if err != nil {
-			s.respondError(w, r, err)
-			return
+			return err
 		}
 		writeJSON(w, http.StatusOK, fact)
-	})
+		return nil
+	}
 }

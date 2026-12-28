@@ -1,13 +1,15 @@
+// Package memory is a store.Store that keeps everything in memory, for tests
+// and local development.
 package memory
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
-	"sort"
 	"sync"
 	"time"
 
@@ -172,11 +174,8 @@ func (s *Store) ListProposals(_ context.Context, companyID uuid.UUID, limit, off
 			out = append(out, s.readLocked(f))
 		}
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if !out[i].CreatedAt.Equal(out[j].CreatedAt) {
-			return out[i].CreatedAt.Before(out[j].CreatedAt)
-		}
-		return bytes.Compare(out[i].ID[:], out[j].ID[:]) < 0
+	slices.SortFunc(out, func(a, b domain.Fact) int {
+		return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), bytes.Compare(a.ID[:], b.ID[:]))
 	})
 	return page(out, limit, offset), nil
 }
@@ -269,7 +268,7 @@ func (s *Store) ListFacts(_ context.Context, filter store.ListFilter) ([]domain.
 		}
 		matched = append(matched, s.readLocked(f))
 	}
-	sort.Slice(matched, func(i, j int) bool { return newerFirst(matched[i], matched[j]) })
+	slices.SortFunc(matched, newerFirst)
 
 	return page(matched, filter.Limit, filter.Offset), nil
 }
@@ -310,7 +309,7 @@ func (s *Store) searchLocked(params store.SearchQuery) ([]domain.ScoredFact, err
 	for _, scope := range params.Scopes {
 		combined = append(combined, s.nearestInScopeLocked(params, scope, perScopeLimit)...)
 	}
-	sort.Slice(combined, func(i, j int) bool { return rankedFirst(combined[i], combined[j]) })
+	slices.SortFunc(combined, rankedFirst)
 	if len(combined) > limit {
 		combined = combined[:limit]
 	}
@@ -354,11 +353,8 @@ func (s *Store) nearestInScopeLocked(q store.SearchQuery, scope domain.Scope, li
 			FinalScore:         sim * weight * verification,
 		})
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Similarity != out[j].Similarity {
-			return out[i].Similarity > out[j].Similarity
-		}
-		return newerFirst(out[i].Fact, out[j].Fact)
+	slices.SortFunc(out, func(a, b domain.ScoredFact) int {
+		return cmp.Or(cmp.Compare(b.Similarity, a.Similarity), newerFirst(a.Fact, b.Fact))
 	})
 	if len(out) > limit {
 		out = out[:limit]
@@ -431,19 +427,13 @@ func expired(f domain.Fact, now time.Time) bool {
 }
 
 // newerFirst orders facts newest first, breaking ties by ID like PostgreSQL's ORDER BY created_at DESC, id.
-func newerFirst(a, b domain.Fact) bool {
-	if !a.CreatedAt.Equal(b.CreatedAt) {
-		return a.CreatedAt.After(b.CreatedAt)
-	}
-	return bytes.Compare(a.ID[:], b.ID[:]) < 0
+func newerFirst(a, b domain.Fact) int {
+	return cmp.Or(b.CreatedAt.Compare(a.CreatedAt), bytes.Compare(a.ID[:], b.ID[:]))
 }
 
 // rankedFirst orders cascade results by final score, then newest first.
-func rankedFirst(a, b domain.ScoredFact) bool {
-	if a.FinalScore != b.FinalScore {
-		return a.FinalScore > b.FinalScore
-	}
-	return newerFirst(a.Fact, b.Fact)
+func rankedFirst(a, b domain.ScoredFact) int {
+	return cmp.Or(cmp.Compare(b.FinalScore, a.FinalScore), newerFirst(a.Fact, b.Fact))
 }
 
 func hasAllTags(factTags, required []string) bool {
