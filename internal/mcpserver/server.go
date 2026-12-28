@@ -243,16 +243,79 @@ type searchFactsArgs struct {
 	Function      string   `json:"function,omitempty" jsonschema:"Function slug override"`
 }
 
+// searchFactDTO is what search_facts returns of a fact. Some clients give the
+// model only the structured output, so it carries what an agent needs to pick
+// and judge a fact, and get_fact returns the rest.
+type searchFactDTO struct {
+	ID                  string            `json:"id"`
+	ScopeType           string            `json:"scope_type"`
+	ScopeSlug           string            `json:"scope_slug,omitempty"`
+	Content             string            `json:"content"`
+	ContentTruncated    bool              `json:"content_truncated,omitempty" jsonschema:"True if content is only the start of the fact's text. Call get_fact with the id for all of it"`
+	Tags                []string          `json:"tags,omitempty"`
+	SourceAgent         string            `json:"source_agent,omitempty"`
+	CreatedBy           string            `json:"created_by,omitempty"`
+	CreatedByKey        string            `json:"created_by_key,omitempty"`
+	Confidence          float32           `json:"confidence"`
+	ScopeWide           bool              `json:"scope_wide,omitempty"`
+	ExpiresAt           *time.Time        `json:"expires_at,omitempty"`
+	CreatedAt           time.Time         `json:"created_at"`
+	Sources             []sourceDTO       `json:"sources,omitempty"`
+	LastVerifiedAt      *time.Time        `json:"last_verified_at,omitempty"`
+	LastVerifiedCommits map[string]string `json:"last_verified_commits,omitempty"`
+}
+
+type searchResultDTO struct {
+	Fact               searchFactDTO `json:"fact"`
+	Similarity         float64       `json:"similarity"`
+	ScopeWeight        float64       `json:"scope_weight"`
+	VerificationWeight float64       `json:"verification_weight"`
+	FinalScore         float64       `json:"final_score"`
+}
+
 type searchFactsOut struct {
-	Results []scoredFactDTO `json:"results"`
-	Count   int             `json:"count"`
+	Results []searchResultDTO `json:"results"`
+	Count   int               `json:"count"`
+}
+
+func toSearchResultDTOs(items []domain.ScoredFact) []searchResultDTO {
+	out := make([]searchResultDTO, 0, len(items))
+	for _, it := range items {
+		f := toFactDTO(it.Fact)
+		content, truncated := cutContent(f.Content)
+		out = append(out, searchResultDTO{
+			Fact: searchFactDTO{
+				ID:                  f.ID,
+				ScopeType:           f.ScopeType,
+				ScopeSlug:           f.ScopeSlug,
+				Content:             content,
+				ContentTruncated:    truncated,
+				Tags:                f.Tags,
+				SourceAgent:         f.SourceAgent,
+				CreatedBy:           f.CreatedBy,
+				CreatedByKey:        f.CreatedByKey,
+				Confidence:          f.Confidence,
+				ScopeWide:           f.ScopeWide,
+				ExpiresAt:           f.ExpiresAt,
+				CreatedAt:           f.CreatedAt,
+				Sources:             f.Sources,
+				LastVerifiedAt:      f.LastVerifiedAt,
+				LastVerifiedCommits: f.LastVerifiedCommits,
+			},
+			Similarity:         it.Similarity,
+			ScopeWeight:        it.ScopeWeight,
+			VerificationWeight: it.VerificationWeight,
+			FinalScore:         it.FinalScore,
+		})
+	}
+	return out
 }
 
 func registerSearchFacts(server *mcp.Server, backend Backend, defaults domain.CallerContext) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "search_facts",
 		Title:       "Search Facts",
-		Description: "Search organizational facts using weighted upward cascade (team > unit > function > company by default). A fact nobody has verified scores slightly lower, and when the results fill the limit, every second place goes to facts marked scope_wide while there are any. Use team_only=true to restrict strictly to the caller's team.",
+		Description: "Search organizational facts using weighted upward cascade (team > unit > function > company by default). A fact nobody has verified scores slightly lower, and when the results fill the limit, every second place goes to facts marked scope_wide while there are any. Use team_only=true to restrict strictly to the caller's team. Long content is cut to its first 500 characters; get_fact returns all of it, and the fields left out here, such as summary and metadata.",
 		Annotations: &mcp.ToolAnnotations{
 			Title:          "Search Facts",
 			ReadOnlyHint:   true,
@@ -294,7 +357,7 @@ func registerSearchFacts(server *mcp.Server, backend Backend, defaults domain.Ca
 			}
 		}
 
-		dtos := toScoredFactDTOs(results)
+		dtos := toSearchResultDTOs(results)
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{&mcp.TextContent{Text: sb.String()}},
 		}, searchFactsOut{Results: dtos, Count: len(dtos)}, nil

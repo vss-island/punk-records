@@ -3,7 +3,9 @@ package mcpserver_test
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -137,7 +139,10 @@ func TestSearchAndListText(t *testing.T) {
 
 		var found struct {
 			Results []struct {
-				Fact factOut `json:"fact"`
+				Fact struct {
+					Content   string `json:"content"`
+					Truncated bool   `json:"content_truncated"`
+				} `json:"fact"`
 			} `json:"results"`
 		}
 		var listed struct {
@@ -147,8 +152,11 @@ func TestSearchAndListText(t *testing.T) {
 			"search_facts": callOK(t, s, "search_facts", map[string]any{"query": "checkout pool limit", "min_similarity": 0}, &found),
 			"list_facts":   callOK(t, s, "list_facts", map[string]any{}, &listed),
 		}
-		if len(found.Results) != 1 || found.Results[0].Fact.Content != content || len(listed.Facts) != 1 || listed.Facts[0].Content != content {
-			t.Errorf("structured output must keep the full content: %+v %+v", found, listed)
+		if len(found.Results) != 1 || !found.Results[0].Fact.Truncated || found.Results[0].Fact.Content != string([]rune(content)[:500]) {
+			t.Errorf("structured search output must have the first 500 characters, marked as cut: %+v", found)
+		}
+		if len(listed.Facts) != 1 || listed.Facts[0].Content != content {
+			t.Errorf("structured list output must keep the full content: %+v", listed)
 		}
 		for tool, text := range texts {
 			if strings.Count(text, "\n") != 2 {
@@ -165,6 +173,45 @@ func TestSearchAndListText(t *testing.T) {
 		}
 		if !strings.Contains(texts["search_facts"], "| score=") {
 			t.Errorf("search text lacks the score:\n%s", texts["search_facts"])
+		}
+	})
+}
+
+// Agents pay for every field of every result, so what a search returns of a
+// fact is spelled out here. A long fact must not make it larger.
+func TestSearchReturnsOnlyWhatAgentsNeed(t *testing.T) {
+	const perResult = 2000 // bytes, for ASCII content and the fields below
+	onBothBackends(t, func(t *testing.T, s *mcp.ClientSession) {
+		commit := strings.Repeat("a", 40)
+		var stored struct {
+			Fact factOut `json:"fact"`
+		}
+		callOK(t, s, "store_fact", map[string]any{
+			"content": strings.Repeat("Checkout pool limit ", 2500), "summary": strings.Repeat("y", 50_000),
+			"metadata": map[string]any{"notes": strings.Repeat("z", 50_000)},
+			"tags":     []string{"postgres"}, "confidence": 0.7, "ttl_hours": 24, "scope_wide": true, "session_id": "s-1",
+			"sources": []map[string]any{{"repo": "github.com/acme/app", "path": "db/pool.go", "commit": commit}},
+		}, &stored)
+		callOK(t, s, "verify_fact", map[string]any{"id": stored.Fact.ID, "commits": map[string]any{"github.com/acme/app": commit}}, &struct{}{})
+
+		var found struct {
+			Results []map[string]any `json:"results"`
+		}
+		callOK(t, s, "search_facts", map[string]any{"query": "checkout pool limit", "min_similarity": 0}, &found)
+		if len(found.Results) != 1 {
+			t.Fatalf("got %d results, want 1", len(found.Results))
+		}
+		fact, _ := found.Results[0]["fact"].(map[string]any)
+		got := slices.Sorted(maps.Keys(fact))
+		want := []string{
+			"confidence", "content", "content_truncated", "created_at", "created_by", "expires_at", "id",
+			"last_verified_at", "last_verified_commits", "scope_slug", "scope_type", "scope_wide", "source_agent", "sources", "tags",
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("fields = %v\nwant     %v", got, want)
+		}
+		if raw, err := json.Marshal(found.Results[0]); err != nil || len(raw) > perResult {
+			t.Errorf("a result takes %d bytes (%v), want at most %d", len(raw), err, perResult)
 		}
 	})
 }
