@@ -85,8 +85,8 @@ func (s *Store) addFact(ctx context.Context, nf domain.NewFact, supersedeID *uui
 				stored.Replaces = supersedeID
 			}
 		}
-		if size := storedBytes(stored); size > maxFactBytes {
-			return nil, fmt.Errorf("fact takes %d bytes, and the RESP store holds up to %d: %w", size, maxFactBytes, domain.ErrInvalidInput)
+		if err := checkSize(stored); err != nil {
+			return nil, err
 		}
 		return func(p redis.Pipeliner) {
 			if old != nil {
@@ -103,10 +103,15 @@ func (s *Store) addFact(ctx context.Context, nf domain.NewFact, supersedeID *uui
 	return readBack(stored)
 }
 
-// storedBytes is what r takes in a transaction, which repeats its tags in lists
-// and vector sets. The embedding is small enough to leave out.
-func storedBytes(r record) int {
-	return len(encode(r)) + len(entryNames(r.Fact))*len(encode(entryOf(r.Fact))) + len(vectorSets(r.Fact))*len(attributesOf(r.Fact))
+// checkSize refuses r if it takes more than maxFactBytes in a transaction, which
+// repeats its tags in lists and vector sets. The embedding is small enough to
+// leave out.
+func checkSize(r record) error {
+	size := len(encode(r)) + len(entryNames(r.Fact))*len(encode(entryOf(r.Fact))) + len(vectorSets(r.Fact))*len(attributesOf(r.Fact))
+	if size > maxFactBytes {
+		return fmt.Errorf("fact takes %d bytes, and the RESP store holds up to %d: %w", size, maxFactBytes, domain.ErrInvalidInput)
+	}
+	return nil
 }
 
 // readBack returns r's fact as the next read of it would, sharing nothing with
@@ -322,6 +327,9 @@ func (s *Store) VerifyFact(ctx context.Context, companyID, id uuid.UUID, v store
 		}
 		maps.Copy(f.LastVerifiedCommits, v.Commits)
 		f.LastVerifiedAt, f.LastVerifiedBy, f.LastVerifiedAgent = &now, v.By, v.Agent
+		if err := checkSize(*r); err != nil {
+			return nil, err
+		}
 		stored = r
 		return func(p redis.Pipeliner) {
 			putRecord(ctx, p, *r)

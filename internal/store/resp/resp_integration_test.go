@@ -152,6 +152,17 @@ func TestRefusesWhatDoesNotFit(t *testing.T) {
 	if _, err := st.InsertFact(t.Context(), companyFact(t, co, strings.Repeat("x", maxFactBytes), 1, 1), nil); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Errorf("a fact that is too large: got %v, want ErrInvalidInput", err)
 	}
+	// Nor can a verification make a fact so large that it can't be replaced.
+	small, err := st.InsertFact(t.Context(), companyFact(t, co, "small", 1, 1), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.VerifyFact(t.Context(), co.ID, small.ID, store.Verification{By: strings.Repeat("x", maxFactBytes)}); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Errorf("a verification that is too large: got %v, want ErrInvalidInput", err)
+	}
+	if err := st.ArchiveFact(t.Context(), co.ID, small.ID); err != nil {
+		t.Fatal(err)
+	}
 	// Tags are stored several times, so they fill a transaction sooner.
 	tagged := companyFact(t, co, "short", 1, 1)
 	tagged.ScopeWide, tagged.Tags = true, []string{strings.Repeat("x", maxFactBytes/2)}
