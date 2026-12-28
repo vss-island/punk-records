@@ -21,6 +21,7 @@ import (
 	"github.com/vss96/punk-records/internal/store"
 	"github.com/vss96/punk-records/internal/store/memory"
 	"github.com/vss96/punk-records/internal/store/postgres"
+	"github.com/vss96/punk-records/internal/store/resp"
 	"github.com/vss96/punk-records/internal/version"
 )
 
@@ -81,6 +82,14 @@ func run(logger *slog.Logger) error {
 		}
 		st = pgStore
 		readyCheck = pgStore.Ping
+	case "resp":
+		respStore, err := resp.New(ctx, cfg.RESPURL)
+		if err != nil {
+			logger.Error("failed to initialize resp store", "error", err)
+			return err
+		}
+		st = respStore
+		readyCheck = respStore.Ping
 	case "memory":
 		logger.Warn("running with in-memory store; facts will not persist across restarts (set DATABASE_URL for PostgreSQL)")
 		st = memory.New()

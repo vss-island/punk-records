@@ -25,6 +25,7 @@ go_library(
         "//internal/store:all",
         "//internal/store/memory:all",
         "//internal/store/postgres:all",
+        "//internal/store/resp:all",
         "//internal/store/storetest:all",
     ],
     deps = ["///third_party/go/github.com_google_uuid//:uuid"],

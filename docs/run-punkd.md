@@ -42,7 +42,42 @@ go run ./cmd/punkd
 
 Then [model your org](model-your-org.md) and [connect agents](connect-agents.md).
 
+To keep the facts in Redis or Tortoise instead, see [Use Redis or Tortoise instead of PostgreSQL](#use-redis-or-tortoise-instead-of-postgresql).
+
 On Kubernetes, use [the Helm chart](kubernetes.md) instead.
+
+## Use Redis or Tortoise instead of PostgreSQL
+
+`punkd` can keep its facts in a server that speaks the Redis protocol (RESP) and has Redis's [vector sets](https://redis.io/docs/latest/develop/data-types/vector-sets/). Support for this is experimental: use PostgreSQL for facts you can't lose. It is tested on:
+
+- **Redis** 8.2.0 and 8.12.2. Versions before 8.2 lack options that the search needs.
+- **[Tortoise](https://github.com/vss96/tortoise-datastore)**, which has cheap branches: you can let agents work on a copy of all facts, and merge or drop it afterwards. It has no release yet, and its vector search is still [in review](https://github.com/vss96/tortoise-datastore/pull/30), so you have to build it yourself, and it may still change.
+
+Another server works if it has the same commands, which `punkd` checks when it starts.
+
+Run Redis so that it writes each change to disk, and point `punkd` at it:
+
+```bash
+docker run -d --name punk-redis -p 127.0.0.1:6379:6379 -v punk-redis:/data \
+  redis:8.12.2 redis-server --appendonly yes --appendfsync always
+
+RESP_URL="redis://localhost:6379" \
+EMBEDDING_PROVIDER=ollama \
+go run ./cmd/punkd
+```
+
+The URL can have a user, a password, and a database, as in `redis://user:password@localhost:6379/0`. With TLS, it starts with `rediss://`.
+
+- **Persistence**: without `--appendonly yes`, a crash of Redis loses what was stored since its last snapshot. With it, but without `--appendfsync always`, it can lose about the last second.
+- **Eviction**: leave Redis's `maxmemory-policy` at `noeviction`. Any other one can delete facts.
+- **Redis Cluster** doesn't work, as one change writes keys that a cluster keeps in different places.
+- **Search** is always exact, and takes time in proportion to the size of a scope. In [a test](adr/0029-resp-store.md#measurements) with 10,000 facts in one team, it took about 23 ms with Redis and 10 ms with Tortoise. Redis runs most of `punkd`'s searches one at a time, and nothing else meanwhile, so give `punkd` its own Redis.
+- **Memory**: a vector takes 4 bytes per dimension, so 100,000 facts with 768 dimensions take at least 300 MB, and facts marked as general count twice. Redis keeps these and everything else in memory.
+- **Size**: a fact can take up to 1.9 MB, with everything stored about it.
+- **Moving facts**: `punkd` doesn't copy facts from one store to another. `punk export` and `punk import` do, but only active facts, and as new ones: they get new IDs and dates, and lose their history and verifications.
+- **Backups** are up to you, as with PostgreSQL.
+
+For Tortoise, use its port for Redis clients, 8089 by default. The user in the URL is the branch to work on, and the password is a token that can write: `redis://try-1:tortoise_...@localhost:8089`. Both are optional. Without a user, the branch is `main`.
 
 ## Upgrade
 
@@ -119,8 +154,9 @@ punk review reject <fact-id>    # archive it
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `PUNK_ADDR` | `:8080` if `PUNK_API_KEY` is set, else `127.0.0.1:8080` | Listen address. An explicit value always wins; `punkd` logs a warning at startup if it is not a loopback address and there is no API key. The Docker image sets it to `:8080`. |
-| `DATABASE_URL` | unset | PostgreSQL URL. Unset means the in-memory store. |
-| `PUNK_STORAGE` | `postgres` if `DATABASE_URL` is set, else `memory` | Force a storage backend. |
+| `PUNK_STORAGE` | `postgres` if `DATABASE_URL` is set, `resp` if `RESP_URL` is, else `memory` | Where facts are stored: `postgres`, `resp` ([Redis or Tortoise](#use-redis-or-tortoise-instead-of-postgresql), experimental), or `memory`, which loses them on restart. Needed if both URLs are set. |
+| `DATABASE_URL` | unset | PostgreSQL URL. |
+| `RESP_URL` | unset | URL of a server that speaks the Redis protocol, such as `redis://localhost:6379`. |
 | `PUNK_EXACT_SEARCH_MAX_FACTS` | `2500` | PostgreSQL only. Searches rank a scope with at most this many matching facts by exact distance, and larger scopes through the HNSW index, which can miss a few of the best facts. Raise it to search larger scopes exactly: 10,000 facts took about 34 ms in a test, against 23 through the index. Duplicate checks are always exact. |
 | `PUNK_API_KEY` | unset | When set, every `/api/v1/*` and `/mcp` request needs `Authorization: Bearer <key>`, with this key or [one you created](#give-each-team-a-key). Unset means no authentication, so `punkd` then listens only on loopback by default. Set it anywhere other than your laptop. |
 | `EMBEDDING_PROVIDER` | `localhash` | `localhash` (tests and demos only), `openai`, `gemini`, or `ollama`. |
@@ -130,4 +166,4 @@ punk review reject <fact-id>    # archive it
 | `OLLAMA_TASK_PROMPTS` | `true` | Ollama only. Adds the query and document prompts that models such as `nomic-embed-text` were trained with, and stores facts under `<model>+prompts-v1`. Set `false` to keep facts stored by an earlier release searchable and deduplicated. See [Ollama task prompts](embeddings.md#ollama-task-prompts). |
 | `PUNK_COMPANY`, `PUNK_TEAM`, `PUNK_UNIT`, `PUNK_FUNCTION`, `PUNK_USER`, `PUNK_SESSION_ID`, `PUNK_AGENT` | unset | Default caller context for `/mcp` sessions. `X-Punk-*` headers override it. REST calls ignore it. |
 
-On start, `punkd` runs its migrations and creates the vector index for the configured dimension. It stops cleanly on `SIGINT` or `SIGTERM`.
+On start with PostgreSQL, `punkd` runs its migrations and creates the vector index for the configured dimension. It stops cleanly on `SIGINT` or `SIGTERM`.

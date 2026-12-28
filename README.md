@@ -19,7 +19,7 @@ company (e.g. "acme")                         [weight: 0.78]
 
 ## Components
 
-- **`cmd/punkd`**: Shared HTTP REST API + Streamable HTTP MCP server (`/mcp`). Uses PostgreSQL + `pgvector` (auto-runs [`migrations/`](migrations/) and creates an HNSW index for dimensions `<= 2000`), or falls back to an in-memory store when `DATABASE_URL` is unset.
+- **`cmd/punkd`**: Shared HTTP REST API + Streamable HTTP MCP server (`/mcp`). Uses PostgreSQL + `pgvector` (auto-runs [`migrations/`](migrations/) and creates an HNSW index for dimensions `<= 2000`), or falls back to an in-memory store when neither `DATABASE_URL` nor `RESP_URL` is set. [Redis or Tortoise](docs/run-punkd.md#use-redis-or-tortoise-instead-of-postgresql) can replace PostgreSQL, which is experimental.
 - **`cmd/punk-mcp`**: Lightweight stdio MCP server for local agent clients (Claude Code, Cursor, Antigravity) that forwards tool calls to `punkd` with session org defaults.
 - **`cmd/punk`**: Operator & developer CLI for declarative org sync (`org apply` / `org show`), diagnostics (`doctor`), MCP config generation (`init`), terminal search/store/list/get/archive/verify, and bulk `import`/`export`.
 
@@ -109,6 +109,7 @@ make vet
 make test              # domain, store contract (memory), service, transport; no database
 make up                # PostgreSQL + pgvector in Docker
 make test-integration  # store contract against PostgreSQL
+make test-resp         # store contract and e2e against a running Redis or Tortoise
 make test-e2e          # real punkd + punk-mcp binaries
 make eval              # score search quality with your embedding model
 make docker-build docker-smoke  # build the image and smoke-test it

@@ -9,6 +9,7 @@ go_library(
         "//internal/service:all",
         "//internal/store/memory:all",
         "//internal/store/postgres:all",
+        "//internal/store/resp:all",
         "//internal/store/storetest:all",
     ],
     deps = [

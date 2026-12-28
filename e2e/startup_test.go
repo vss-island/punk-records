@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -52,13 +51,16 @@ func TestPunkdRefusesToStart(t *testing.T) {
 		env  []string
 		want string
 	}{
-		"unknown storage":         {[]string{"PUNK_STORAGE=sqlite"}, "sqlite"},
-		"no database":             {[]string{"PUNK_STORAGE=postgres"}, "DATABASE_URL"},
-		"an unreachable database": {[]string{"PUNK_STORAGE=postgres", "DATABASE_URL=postgres://punk:" + secret + "@127.0.0.1:1/x?connect_timeout=2"}, "failed to initialize postgres store"},
-		"unknown provider":        {[]string{"PUNK_STORAGE=memory", "EMBEDDING_PROVIDER=nope"}, "nope"},
-		"a provider without key":  {[]string{"PUNK_STORAGE=memory", "EMBEDDING_PROVIDER=openai"}, "OPENAI_API_KEY"},
-		"a bad address":           {[]string{"PUNK_STORAGE=memory", "PUNK_ADDR=127.0.0.1:99999"}, "PUNK_ADDR"},
-		"an address in use":       {[]string{"PUNK_STORAGE=memory", "PUNK_ADDR=" + busy}, "address already in use"},
+		"unknown storage":            {[]string{"PUNK_STORAGE=sqlite"}, "sqlite"},
+		"no database":                {[]string{"PUNK_STORAGE=postgres"}, "DATABASE_URL"},
+		"an unreachable database":    {[]string{"PUNK_STORAGE=postgres", "DATABASE_URL=postgres://punk:" + secret + "@127.0.0.1:1/x?connect_timeout=2"}, "failed to initialize postgres store"},
+		"no RESP server":             {[]string{"PUNK_STORAGE=resp"}, "RESP_URL"},
+		"an unreachable RESP server": {[]string{"RESP_URL=redis://:" + secret + "@127.0.0.1:1"}, "failed to initialize resp store"},
+		"a bad RESP address":         {[]string{"RESP_URL=http://:" + secret + "@127.0.0.1:1"}, "invalid RESP_URL"},
+		"unknown provider":           {[]string{"PUNK_STORAGE=memory", "EMBEDDING_PROVIDER=nope"}, "nope"},
+		"a provider without key":     {[]string{"PUNK_STORAGE=memory", "EMBEDDING_PROVIDER=openai"}, "OPENAI_API_KEY"},
+		"a bad address":              {[]string{"PUNK_STORAGE=memory", "PUNK_ADDR=127.0.0.1:99999"}, "PUNK_ADDR"},
+		"an address in use":          {[]string{"PUNK_STORAGE=memory", "PUNK_ADDR=" + busy}, "address already in use"},
 	} {
 		env := append([]string{"PUNK_ADDR=127.0.0.1:0", "PUNK_API_KEY=" + secret, "EMBEDDING_PROVIDER=localhash"}, tc.env...)
 		code, _, logs := runBinary(t, punkdBin, env, "")
@@ -70,13 +72,18 @@ func TestPunkdRefusesToStart(t *testing.T) {
 
 // Facts and keys outlive punkd, and a restart that forgets PUNK_API_KEY doesn't
 // open them up to everyone.
-func TestPostgresSurvivesARestart(t *testing.T) {
-	dbURL := os.Getenv("TEST_DATABASE_URL")
-	if dbURL == "" {
-		t.Skip("TEST_DATABASE_URL not set")
+func TestStoresSurviveARestart(t *testing.T) {
+	stores := persistentStores()
+	if len(stores) == 0 {
+		t.Skip("TEST_DATABASE_URL and TEST_RESP_URL not set")
 	}
+	for name, storage := range stores {
+		t.Run(name, func(t *testing.T) { testRestart(t, storage) })
+	}
+}
+
+func testRestart(t *testing.T, storage []string) {
 	ctx := t.Context()
-	storage := []string{"PUNK_STORAGE=postgres", "DATABASE_URL=" + dbURL}
 	company := "restart-" + uuid.NewString()
 	caller := domain.CallerContext{CompanySlug: company, TeamSlug: "checkout"}
 	var stored *domain.StoreFactResult

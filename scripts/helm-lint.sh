@@ -26,12 +26,17 @@ refuses() {
 }
 bundled=(-f "$chart/ci/bundled-values.yaml")
 external=(-f "$chart/ci/external-values.yaml")
+resp=(-f "$chart/ci/resp-values.yaml")
 gateway=(-f "$chart/ci/gateway-values.yaml")
 refuses 'Set auth.apiKey' "${bundled[@]}" --set auth.apiKey=
 refuses 'Set auth.apiKey' "${bundled[@]}" --set-string 'auth.apiKey=   '
 refuses 'Set database.url' "${bundled[@]}" --set postgresql.enabled=false
 refuses 'Set postgresql.password' "${bundled[@]}" --set postgresql.password=
 refuses 'not both' "${external[@]}" --set postgresql.enabled=true
+refuses 'not both' "${external[@]}" --set resp.url=redis://x
+refuses 'not both' "${resp[@]}" --set postgresql.enabled=true
+refuses 'resp.url' "${resp[@]}" --set resp.url=
+refuses "extraEnv can't set RESP_URL" "${bundled[@]}" --set 'extraEnv[0].name=RESP_URL,extraEnv[0].value=x'
 refuses 'Set embedding.provider' "${bundled[@]}" --set embedding.provider=
 refuses 'Set embedding.apiKey' "${external[@]}" --set embedding.existingSecret.name=
 refuses 'Set embedding.baseURL' "${gateway[@]}" --set embedding.baseURL=
@@ -45,6 +50,16 @@ refuses "podLabels can't set app.kubernetes.io/component" "${bundled[@]}" --set-
 pinned="$(render "${bundled[@]}" --set image.tag=1.2.3@sha256:abc)"
 grep -qF 'image: ghcr.io/vss96/punk-records:1.2.3@sha256:abc' <<<"$pinned"
 grep -qF 'app.kubernetes.io/version: "1.2.3"' <<<"$pinned"
+
+# Only one store is configured.
+on_resp="$(render "${resp[@]}")"
+on_resp_secret="$(render "${resp[@]}" --set resp.existingSecret.name=mine)"
+grep -qF 'value: resp' <<<"$on_resp"
+grep -qF 'name: RESP_URL' <<<"$on_resp"
+if grep -F 'DATABASE_URL' <<<"$on_resp$on_resp_secret"; then
+  echo "a chart with a RESP server still sets DATABASE_URL" >&2
+  exit 1
+fi
 
 # Names that YAML would read as numbers or booleans stay strings.
 numeric="$(render "${external[@]}" --set-string 'fullnameOverride=123,auth.existingSecret.name=456,ingress.className=true,ingress.tlsSecretName=789')"

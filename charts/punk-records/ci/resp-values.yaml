@@ -1,0 +1,7 @@
+# Your own Redis instead of PostgreSQL.
+auth:
+  apiKey: test-key
+resp:
+  url: rediss://:test-token@redis.internal:6379
+embedding:
+  provider: localhash

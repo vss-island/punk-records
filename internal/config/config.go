@@ -23,7 +23,8 @@ const MaxEmbeddingDimensions = 16000
 type ServerConfig struct {
 	ListenAddr          string
 	DatabaseURL         string
-	StorageBackend      string // "postgres" or "memory"
+	RESPURL             string
+	StorageBackend      string // "postgres", "resp", or "memory"
 	APIKey              string
 	EmbeddingProvider   string // "localhash", "openai", "gemini", "ollama"
 	EmbeddingModel      string
@@ -71,11 +72,17 @@ func ParseServerConfig(getenv func(string) string) (ServerConfig, error) {
 	}
 
 	dbURL := strings.TrimSpace(getenv("DATABASE_URL"))
+	respURL := strings.TrimSpace(getenv("RESP_URL"))
 	storage := strings.ToLower(strings.TrimSpace(getenv("PUNK_STORAGE")))
 	if storage == "" {
-		if dbURL != "" {
+		switch {
+		case dbURL != "" && respURL != "":
+			return ServerConfig{}, errors.New("DATABASE_URL and RESP_URL are both set; set PUNK_STORAGE to postgres or resp to choose one")
+		case dbURL != "":
 			storage = "postgres"
-		} else {
+		case respURL != "":
+			storage = "resp"
+		default:
 			storage = "memory"
 		}
 	}
@@ -84,9 +91,13 @@ func ParseServerConfig(getenv func(string) string) (ServerConfig, error) {
 		if dbURL == "" {
 			return ServerConfig{}, fmt.Errorf("DATABASE_URL is required when PUNK_STORAGE=postgres")
 		}
+	case "resp":
+		if respURL == "" {
+			return ServerConfig{}, fmt.Errorf("RESP_URL is required when PUNK_STORAGE=resp")
+		}
 	case "memory":
 	default:
-		return ServerConfig{}, fmt.Errorf("unknown PUNK_STORAGE %q (supported: postgres, memory)", storage)
+		return ServerConfig{}, fmt.Errorf("unknown PUNK_STORAGE %q (supported: postgres, resp, memory)", storage)
 	}
 
 	provider := strings.ToLower(envOrDefaultFrom(getenv, "EMBEDDING_PROVIDER", "localhash"))
@@ -149,6 +160,7 @@ func ParseServerConfig(getenv func(string) string) (ServerConfig, error) {
 	return ServerConfig{
 		ListenAddr:          listenAddr,
 		DatabaseURL:         dbURL,
+		RESPURL:             respURL,
 		StorageBackend:      storage,
 		APIKey:              apiKey,
 		EmbeddingProvider:   provider,
