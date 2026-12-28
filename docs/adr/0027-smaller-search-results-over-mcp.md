@@ -12,7 +12,7 @@ Two things make that output large: the content of long facts, and fields an agen
 ## Decision
 
 1. **The structured output of `search_facts` has the first 500 characters of each fact**, the same limit as the text. `content_truncated: true` marks a fact that has more.
-2. **It has only the fields an agent needs to pick and judge a fact**: ID, scope, content, tags, author, key, agent, confidence, `scope_wide`, creation, expiry, sources, last verification and its commits, and the scores. The summary, metadata, status (always active in a search), session, embedding model and dimension, update time, review, verifier, and organization IDs are left out.
+2. **It has only the fields an agent needs to pick and judge a fact**: ID, scope, content, tags, author, key, agent, confidence, `scope_wide`, creation, expiry, sources, last verification and its commits, and the scores. The summary, metadata, status (always active in a search), session, embedding model and dimension, update time, review, verifier, the ID of the fact it replaced, and organization IDs are left out.
 3. **`get_fact` returns everything**, and so do `list_facts`, `store_fact`, and REST search, which programs use.
 4. **`limit` stays the only size setting.** It bounds the number of results, and the cut bounds the content of each one.
 
