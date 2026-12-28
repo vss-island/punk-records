@@ -103,7 +103,9 @@ func Format(binary string) string {
 	return fmt.Sprintf("%s %s (%s)", binary, info.Version, strings.Join(details, ", "))
 }
 
-var release = regexp.MustCompile(`^v?\d+\.\d+\.\d+(-rc\.\d+)?$`)
+// release matches v0.4.0 and v0.4.0-rc.1, but not what a build of a checkout
+// gets: a Go pseudo-version or the output of git describe.
+var release = regexp.MustCompile(`^v?\d+\.\d+\.\d+(-[a-z]+\.?\d+)?$`)
 
 // Mismatch reports whether a and b are different releases. A build of a
 // checkout has no release to compare, so it matches everything.

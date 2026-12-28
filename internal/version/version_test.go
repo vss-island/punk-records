@@ -71,9 +71,14 @@ func TestMismatch(t *testing.T) {
 		{"v0.4.0", "0.4.0", false},
 		{"v0.3.0", "v0.4.0", true},
 		{"v0.4.0-rc.1", "v0.4.0", true},
+		{"v0.4.0-beta.1", "v0.4.0", true},
+		{"v0.4.0-beta1", "v0.4.0-beta1", false},
 		{"dev", "v0.4.0", false},
 		{"v0.4.0", "v0.4.1-0.20261228045811-6be77a615593", false}, // built from a checkout
+		{"v0.4.0", "v0.4.0-rc.1.0.20261228045811-6be77a615593", false},
 		{"v0.3.0-7-gabcdef1-dirty", "v0.4.0", false},
+		{"v0.3.0-rc.1-7-gabcdef1", "v0.4.0", false},
+		{"v0.3.0-dirty", "v0.4.0", false},
 	} {
 		if got := Mismatch(tc.a, tc.b); got != tc.want {
 			t.Errorf("Mismatch(%q, %q) = %v, want %v", tc.a, tc.b, got, tc.want)

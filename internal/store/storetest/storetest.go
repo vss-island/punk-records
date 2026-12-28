@@ -775,6 +775,13 @@ func testSearchSnapshot(t *testing.T, st store.Store) {
 		Limit: 2, Weights: domain.UniformScopeWeights(), UnverifiedWeight: 1,
 	}
 	for {
+		ranked, wide, err := st.SearchWithScopeWide(ctx, q)
+		if err != nil || len(ranked) != 2 || len(wide) != 1 {
+			t.Fatalf("SearchWithScopeWide = %d and %d facts, %v; want 2 and 1", len(ranked), len(wide), err)
+		}
+		if ranked[0].Fact.ID != wide[0].Fact.ID {
+			t.Fatalf("one search returned both %s and %s, one of which replaced the other", ranked[0].Fact.ID, wide[0].Fact.ID)
+		}
 		select {
 		case err := <-replaced:
 			if err != nil {
@@ -782,13 +789,6 @@ func testSearchSnapshot(t *testing.T, st store.Store) {
 			}
 			return
 		default:
-		}
-		ranked, wide, err := st.SearchWithScopeWide(ctx, q)
-		if err != nil || len(ranked) != 2 || len(wide) != 1 {
-			t.Fatalf("SearchWithScopeWide = %d and %d facts, %v; want 2 and 1", len(ranked), len(wide), err)
-		}
-		if ranked[0].Fact.ID != wide[0].Fact.ID {
-			t.Fatalf("one search returned both %s and %s, one of which replaced the other", ranked[0].Fact.ID, wide[0].Fact.ID)
 		}
 	}
 }

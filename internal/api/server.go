@@ -124,8 +124,8 @@ func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
-// handleVersion needs a key, unlike the probes, so that strangers can't look up
-// which release a server runs.
+// handleVersion needs a key if punkd has any, unlike the probes, so that
+// strangers can't look up which release it runs.
 func (s *Server) handleVersion(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"version": version.Short()})
 }
