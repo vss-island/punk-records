@@ -195,15 +195,14 @@ func TestSearchReturnsOnlyWhatAgentsNeed(t *testing.T) {
 		callOK(t, s, "verify_fact", map[string]any{"id": stored.Fact.ID, "commits": map[string]any{"github.com/acme/app": commit}}, &struct{}{})
 
 		var found struct {
-			Results []struct {
-				Fact map[string]any `json:"fact"`
-			} `json:"results"`
+			Results []map[string]any `json:"results"`
 		}
 		callOK(t, s, "search_facts", map[string]any{"query": "checkout pool limit", "min_similarity": 0}, &found)
 		if len(found.Results) != 1 {
 			t.Fatalf("got %d results, want 1", len(found.Results))
 		}
-		got := slices.Sorted(maps.Keys(found.Results[0].Fact))
+		fact, _ := found.Results[0]["fact"].(map[string]any)
+		got := slices.Sorted(maps.Keys(fact))
 		want := []string{
 			"confidence", "content", "content_truncated", "created_at", "created_by", "expires_at", "id",
 			"last_verified_at", "last_verified_commits", "scope_slug", "scope_type", "scope_wide", "source_agent", "sources", "tags",
@@ -211,7 +210,7 @@ func TestSearchReturnsOnlyWhatAgentsNeed(t *testing.T) {
 		if !slices.Equal(got, want) {
 			t.Errorf("fields = %v\nwant     %v", got, want)
 		}
-		if raw, err := json.Marshal(found); err != nil || len(raw) > perResult {
+		if raw, err := json.Marshal(found.Results[0]); err != nil || len(raw) > perResult {
 			t.Errorf("a result takes %d bytes (%v), want at most %d", len(raw), err, perResult)
 		}
 	})
