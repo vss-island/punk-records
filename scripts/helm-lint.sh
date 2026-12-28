@@ -53,9 +53,10 @@ grep -qF 'app.kubernetes.io/version: "1.2.3"' <<<"$pinned"
 
 # Only one store is configured.
 on_resp="$(render "${resp[@]}")"
+on_resp_secret="$(render "${resp[@]}" --set resp.existingSecret.name=mine)"
 grep -qF 'value: resp' <<<"$on_resp"
 grep -qF 'name: RESP_URL' <<<"$on_resp"
-if grep -F 'DATABASE_URL' <<<"$on_resp$(render "${resp[@]}" --set resp.existingSecret.name=mine)"; then
+if grep -F 'DATABASE_URL' <<<"$on_resp$on_resp_secret"; then
   echo "a chart with a RESP server still sets DATABASE_URL" >&2
   exit 1
 fi

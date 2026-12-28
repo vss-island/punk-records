@@ -27,6 +27,7 @@ const maxTies = 50
 // hit is a vector that a search found, with the score of its fact.
 type hit struct {
 	id                                           uuid.UUID
+	verified                                     bool
 	created                                      int64 // in nanoseconds since 1970
 	similarity, scopeWeight, verification, score float64
 }
@@ -123,8 +124,13 @@ func (s *Store) search(ctx context.Context, queries ...store.SearchQuery) ([][]d
 	for i, hits := range ranked {
 		out[i] = make([]domain.ScoredFact, len(hits))
 		for j, h := range hits {
+			f := facts[j]
+			// Like in factsAs, a fact that was verified since is shown as it was scored.
+			if !h.verified {
+				f.LastVerifiedAt, f.LastVerifiedBy, f.LastVerifiedAgent, f.LastVerifiedCommits = nil, "", "", nil
+			}
 			out[i][j] = domain.ScoredFact{
-				Fact: facts[j], Similarity: h.similarity, ScopeWeight: h.scopeWeight,
+				Fact: f, Similarity: h.similarity, ScopeWeight: h.scopeWeight,
 				VerificationWeight: h.verification, FinalScore: h.score,
 			}
 		}
@@ -169,7 +175,7 @@ func parseHits(reply any, q store.SearchQuery, weight float64) ([]hit, error) {
 			return nil, err
 		}
 		// Scores go from 0 for opposite vectors to 1.
-		h := hit{id: id, created: math.MaxInt64 - age, similarity: 2*number - 1, scopeWeight: weight, verification: 1}
+		h := hit{id: id, verified: a.Verified, created: math.MaxInt64 - age, similarity: 2*number - 1, scopeWeight: weight, verification: 1}
 		if h.similarity < q.MinSimilarity {
 			continue
 		}

@@ -85,7 +85,7 @@ func (s *Store) addFact(ctx context.Context, nf domain.NewFact, supersedeID *uui
 				stored.Replaces = supersedeID
 			}
 		}
-		if size := len(encode(stored)); size > maxFactBytes {
+		if size := storedBytes(stored); size > maxFactBytes {
 			return nil, fmt.Errorf("fact takes %d bytes, and the RESP store holds up to %d: %w", size, maxFactBytes, domain.ErrInvalidInput)
 		}
 		return func(p redis.Pipeliner) {
@@ -101,6 +101,12 @@ func (s *Store) addFact(ctx context.Context, nf domain.NewFact, supersedeID *uui
 		return nil, err
 	}
 	return readBack(stored)
+}
+
+// storedBytes is what r takes in a transaction, which repeats its tags in lists
+// and vector sets. The embedding is small enough to leave out.
+func storedBytes(r record) int {
+	return len(encode(r)) + len(entryNames(r.Fact))*len(encode(entryOf(r.Fact))) + len(vectorSets(r.Fact))*len(attributesOf(r.Fact))
 }
 
 // readBack returns r's fact as the next read of it would, sharing nothing with

@@ -152,6 +152,12 @@ func TestRefusesWhatDoesNotFit(t *testing.T) {
 	if _, err := st.InsertFact(t.Context(), companyFact(t, co, strings.Repeat("x", maxFactBytes), 1, 1), nil); !errors.Is(err, domain.ErrInvalidInput) {
 		t.Errorf("a fact that is too large: got %v, want ErrInvalidInput", err)
 	}
+	// Tags are stored several times, so they fill a transaction sooner.
+	tagged := companyFact(t, co, "short", 1, 1)
+	tagged.ScopeWide, tagged.Tags = true, []string{strings.Repeat("x", maxFactBytes/2)}
+	if _, err := st.InsertFact(t.Context(), tagged, nil); !errors.Is(err, domain.ErrInvalidInput) {
+		t.Errorf("a tag that is too large: got %v, want ErrInvalidInput", err)
+	}
 	for name, slug := range map[string]string{"too long": strings.Repeat("x", maxSlugBytes+1), "not text": "\xff", "with a NUL": "a\x00b"} {
 		if _, err := st.UpsertCompany(t.Context(), slug, "x"); !errors.Is(err, domain.ErrInvalidInput) {
 			t.Errorf("a slug that is %s: got %v, want ErrInvalidInput", name, err)

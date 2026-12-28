@@ -151,6 +151,10 @@ type entry struct {
 	ExpiresAt *time.Time `json:"expires_at,omitempty"`
 }
 
+func entryOf(f domain.Fact) entry {
+	return entry{Tags: f.Tags, Model: f.EmbeddingModel, Dim: f.EmbeddingDim, ExpiresAt: f.ExpiresAt}
+}
+
 // attributes has what searches select and weigh facts by. A filter never
 // matches a vector that lacks a field it names, so none is left out.
 // The tags are in the form of filterTag.
@@ -206,7 +210,7 @@ func (s *Store) putListed(ctx context.Context, p redis.Pipeliner, list, name str
 
 // putEntries lists f where its status belongs, and dropEntries takes it out.
 func (s *Store) putEntries(ctx context.Context, p redis.Pipeliner, f domain.Fact) {
-	value := encode(entry{Tags: f.Tags, Model: f.EmbeddingModel, Dim: f.EmbeddingDim, ExpiresAt: f.ExpiresAt})
+	value := encode(entryOf(f))
 	for list, name := range entryNames(f) {
 		s.lists.put(ctx, p, list, name, value)
 	}

@@ -19,6 +19,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 	"github.com/vss96/punk-records/internal/domain"
+	"github.com/vss96/punk-records/internal/store"
 )
 
 func TestParseURL(t *testing.T) {
@@ -303,5 +304,44 @@ func TestPingWaitsForABusyServer(t *testing.T) {
 	defer func() { _ = s.Close() }()
 	if err := s.Ping(t.Context()); err != nil || asked.Load() != 2 {
 		t.Errorf("Ping = %v after %d requests, want success after 2", err, asked.Load())
+	}
+}
+
+// A fact that is verified between the search and the read of the facts it found
+// comes with the verification that its score is for.
+func TestSearchShowsFactsAsScored(t *testing.T) {
+	now := time.Now().UTC()
+	emb, err := domain.NewEmbedding("m", []float32{1, 0}, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := domain.Fact{ID: uuid.New(), CompanyID: uuid.New(), Scope: domain.CompanyScope(), Status: domain.StatusActive, CreatedAt: now}
+	attributes := string(attributesOf(f))
+	f.LastVerifiedAt, f.LastVerifiedBy = &now, "ada"
+	verified := string(encode(record{Fact: f}))
+	bulk := func(text string) string { return fmt.Sprintf("$%d\r\n%s\r\n", len(text), text) }
+	url := fakeServer(t, func(command []string) string {
+		switch command[0] {
+		case "HELLO":
+			return "*0\r\n"
+		case "VSIM":
+			return "*3\r\n" + bulk(newestFirst(f)) + bulk("1") + bulk(attributes)
+		}
+		return bulk(verified)
+	})
+	opts, err := parseURL(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Store{rdb: redis.NewClient(opts)}
+	defer func() { _ = s.Close() }()
+	q := store.SimilarInScopeQuery(f.CompanyID, f.Scope, emb, 0, 1)
+	q.UnverifiedWeight = 0.5
+	found, err := s.Search(t.Context(), q)
+	if err != nil || len(found) != 1 {
+		t.Fatalf("Search = %v, %v; want one fact", found, err)
+	}
+	if got := found[0]; got.VerificationWeight != 0.5 || got.Fact.LastVerifiedAt != nil || got.Fact.LastVerifiedBy != "" {
+		t.Errorf("weight %v with a fact verified at %v by %q", got.VerificationWeight, got.Fact.LastVerifiedAt, got.Fact.LastVerifiedBy)
 	}
 }
