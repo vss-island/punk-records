@@ -32,14 +32,18 @@ go_test(
     name = "cli_test",
     srcs = [
         "cli_test.go",
+        "import_test.go",
         "keys_test.go",
+        "output_test.go",
         "reembed_test.go",
+        "request_test.go",
         "review_test.go",
         "text_test.go",
         "verify_test.go",
     ],
     deps = [
         ":cli",
+        "///third_party/go/pgregory.net_rapid//:rapid",
         "//internal/api",
         "//internal/domain",
         "//internal/embedder",

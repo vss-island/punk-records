@@ -16,3 +16,13 @@ go_library(
         "//internal/domain",
     ],
 )
+
+go_test(
+    name = "store_test",
+    srcs = ["store_test.go"],
+    deps = [
+        ":store",
+        "///third_party/go/github.com_google_uuid//:uuid",
+        "//internal/domain",
+    ],
+)

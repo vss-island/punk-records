@@ -2,6 +2,7 @@ package domain
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -34,7 +35,7 @@ func TestParseRepoMakesFormsOfOneRemoteEqual(t *testing.T) {
 	}
 	for _, raw := range []string{
 		"", " ", "app", "acme/app", "github.com", "github.com/", "https://github.com", "https:///acme/app", "/srv/git/app", "../app",
-		"file:///srv/git/app", "github.com/acme/../app", "github.com/acme//app", "github.com/acme/app?x=1", "github.com/acme/app#x",
+		"file:///srv/git/app", "github.com/acme/../app", "github.com/acme/./app", "github.com/acme//app", "github.com/acme/app?x=1", "github.com/acme/app#x",
 		"github.com/acme/my app", "-oProxyCommand=x/acme/app", "github.com/" + strings.Repeat("a", 1100),
 	} {
 		if got, err := ParseRepo(raw); !errors.Is(err, ErrInvalidInput) {
@@ -52,6 +53,7 @@ func TestParseSource(t *testing.T) {
 		"cleaned path":    {file("./a/../b.go", strings.ToUpper(testCommit)), file("b.go", testCommit)},
 		"odd but legal":   {file("a b/$(x)@é.go", testCommit), file("a b/$(x)@é.go", testCommit)},
 		"SHA-256":         {file("a", strings.Repeat("ab", 32)), file("a", strings.Repeat("ab", 32))},
+		"longest path":    {file(strings.Repeat("a", 1024), testCommit), file(strings.Repeat("a", 1024), testCommit)},
 		"URL":             {Source{URL: " https://wiki.test/a?b=c#d "}, Source{URL: "https://wiki.test/a?b=c#d"}},
 		"URL with a port": {Source{URL: "http://localhost:3000/x"}, Source{URL: "http://localhost:3000/x"}},
 	} {
@@ -99,6 +101,13 @@ func TestParseSourcesLimitsAndDropsRepeats(t *testing.T) {
 	if got, err := ParseSources(nil); err != nil || got != nil {
 		t.Errorf("no sources: got %v, %v", got, err)
 	}
+	most := make([]Source, MaxSources)
+	for i := range most {
+		most[i].URL = fmt.Sprintf("https://%d.test", i)
+	}
+	if got, err := ParseSources(most); err != nil || !slices.Equal(got, most) {
+		t.Errorf("as many as allowed: got %v, %v", got, err)
+	}
 	if _, err := ParseSources(slices.Repeat([]Source{a}, MaxSources+1)); !errors.Is(err, ErrInvalidInput) {
 		t.Errorf("too many: want ErrInvalidInput, got %v", err)
 	}
@@ -121,7 +130,17 @@ func TestParseCommits(t *testing.T) {
 	if err != nil || !maps.Equal(got, map[string]string{"github.com/acme/app": testCommit, "github.com/acme/lib": other}) {
 		t.Errorf("got %v, %v", got, err)
 	}
+	most := make(map[string]string, MaxSources)
+	for i := range MaxSources {
+		most[fmt.Sprintf("github.com/acme/%d", i)] = testCommit
+	}
+	if got, err := ParseCommits(most); err != nil || !maps.Equal(got, most) {
+		t.Errorf("as many as allowed: got %v, %v", got, err)
+	}
+	tooMany := maps.Clone(most)
+	tooMany["github.com/acme/one-more"] = testCommit
 	for name, in := range map[string]map[string]string{
+		"too many repositories":          tooMany,
 		"two commits for one repository": {"git@github.com:acme/app": other, "github.com/acme/app": testCommit},
 		"branch":                         {"github.com/acme/app": "main"},
 		"no host":                        {"acme/app": testCommit},

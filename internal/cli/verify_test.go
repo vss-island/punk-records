@@ -329,3 +329,103 @@ func TestParseSourceFlagHTTP(t *testing.T) {
 		t.Errorf("a file source = %+v, %v", got, err)
 	}
 }
+
+// The report a person reads: what was compared with what, and why something wasn't.
+func TestVerifyReport(t *testing.T) {
+	repo, first := newTestRepo(t)
+	second := repo.commit(map[string]string{"db/pool.go": "max = 30\n", "db/new.go": "x\n", "other.go": ""})
+	repo.fetch()
+	date := repo.git(repo.clone, "log", "-1", "--format=%cs", second)
+
+	source := func(path, commit string) string {
+		return `{"repo":"` + repoName + `","path":"` + path + `","commit":"` + commit + `"}`
+	}
+	fact := func(status, more string, sources ...string) string {
+		return `{"id":"` + someID + `","scope_type":"company","scope_slug":"acme","status":"` + status + `","content":"Pool size is 20"` + more + `,"sources":[` + strings.Join(sources, ",") + `]}`
+	}
+	compared := func(result, path, commit string) string {
+		return "- " + result + ": " + repoName + ":" + path + "@" + commit[:12] + "\n   " + commit[:12] + " -> " + second[:12] + " (" + date + ")\n"
+	}
+	const (
+		head    = "[company:acme] Pool size is 20\n   id=" + someID + "\n"
+		nothing = "Nothing recorded. If you checked the fact and it still holds, run this again with --confirm.\n"
+	)
+	unknown := strings.Repeat("d", 40)
+
+	for name, tc := range map[string]struct{ fact, want string }{
+		"no sources": {fact("active", ""), head + "The fact cites no sources; check it another way.\n"},
+		"each result": {
+			fact("active", "", source("db/pool.go", first), source("db/pool.go", second), source("other.go", first), `{"url":"https://wiki.test"}`),
+			head + "   source=" + repoName + ":db/pool.go@" + first[:12] + " (+3 more)\n" +
+				compared(sourceChanged, "db/pool.go", first) + compared(sourceUnchanged, "db/pool.go", second) + compared(sourceMissing, "other.go", first) +
+				"- not compared: https://wiki.test\n   open the URL to check it\n",
+		},
+		"no baseline": {
+			fact("active", "", source("db/pool.go", unknown), source("db/new.go", first)),
+			head + "   source=" + repoName + ":db/pool.go@" + unknown[:12] + " (+1 more)\n" +
+				compared(sourceNoBaseline, "db/pool.go", unknown) + "   the checkout doesn't have commit " + unknown[:12] + "\n" +
+				compared(sourceNoBaseline, "db/new.go", first) + "   the file isn't in commit " + first[:12] + "\n",
+		},
+		"a retired fact": {
+			fact("archived", `,"created_by":"bob"`),
+			"[company:acme] Pool size is 20\n   id=" + someID + " status=archived\n   by=bob\nThe fact cites no sources; check it another way.\n",
+		},
+	} {
+		run, _ := stubPunkd(t, nil, always(tc.fact))
+		if code, out, errOut := run("", "verify", someID, "--repo-dir", repo.clone); code != 0 || out != tc.want+nothing {
+			t.Errorf("%s: code %d, %q, printed\n%s\nwant\n%s", name, code, errOut, out, tc.want+nothing)
+		}
+	}
+
+	run, requests := stubPunkd(t, nil, always(fact("active", "", source("db/pool.go", first))))
+	if code, _, errOut := run("", "verify", someID, "--repo-dir", " "); code != 1 || !strings.Contains(errOut, "directory is empty") || len(*requests) > 0 {
+		t.Errorf("a blank --repo-dir: code %d, %q", code, errOut)
+	}
+}
+
+// The right clone is found among several, and the reason names what to do if
+// there is none.
+func TestFindCheckout(t *testing.T) {
+	repo, first := newTestRepo(t)
+	empty := t.TempDir()
+	// The tests may run with their temporary directory inside a checkout, as Please does.
+	t.Setenv("GIT_CEILING_DIRECTORIES", filepath.Dir(empty))
+	other := filepath.Join(t.TempDir(), "other")
+	repo.git(".", "clone", "-q", repo.remote, other)
+	repo.git(other, "remote", "set-url", "origin", "https://github.com/acme/other")
+	fork := filepath.Join(t.TempDir(), "fork")
+	repo.git(".", "clone", "-q", repo.remote, fork)
+	repo.git(fork, "remote", "set-url", "origin", "https://github.com/alice/app")
+	repo.git(fork, "remote", "add", "upstream", "https://"+repoName)
+	repo.git(fork, "update-ref", "refs/remotes/upstream/main", first)
+
+	for name, dirs := range map[string][]string{
+		"after others":       {empty, other, repo.clone},
+		"after a fork's own": {fork, repo.clone},
+	} {
+		if co, err := findCheckout(t.Context(), dirs, repoName, ""); err != nil || co.dir != gitDir(repo.clone) || co.commit != first {
+			t.Errorf("%s: got %+v, %v; want %s", name, co, err, repo.clone)
+		}
+	}
+	if co, err := findCheckout(t.Context(), []string{fork}, repoName, "upstream/main"); err != nil || co.commit != first {
+		t.Errorf("a remote that isn't origin: got %+v, %v", co, err)
+	}
+	repo.git(fork, "remote", "set-head", "upstream", "main")
+	if co, err := findCheckout(t.Context(), []string{fork}, repoName, ""); err != nil || co.commit != first {
+		t.Errorf("the default branch of a remote that isn't origin: got %+v, %v", co, err)
+	}
+	repo.git(repo.clone, "remote", "set-head", "origin", "--delete")
+	for want, tc := range map[string]struct {
+		dirs []string
+		ref  string
+	}{
+		"no Git repository here": {[]string{empty}, ""},
+		"no checkout of " + repoName + " here; pass one with --repo-dir":                                  {[]string{empty, other, empty}, ""},
+		repo.clone + " doesn't record its remote's default branch; pass --ref, such as --ref origin/main": {[]string{repo.clone, other}, ""},
+		repo.clone + " has no commit nope":                                                                {[]string{repo.clone, other}, "nope"},
+	} {
+		if co, err := findCheckout(t.Context(), tc.dirs, repoName, tc.ref); err == nil || err.Error() != want {
+			t.Errorf("in %v at %q: got %+v, %v; want %q", tc.dirs, tc.ref, co, err, want)
+		}
+	}
+}

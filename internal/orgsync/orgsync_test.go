@@ -100,6 +100,15 @@ func TestParseValidationErrors(t *testing.T) {
 		{"dup team across nested and flat", "company:\n  slug: acme\nunits:\n  - slug: a\n    teams:\n      - slug: t1\nteams:\n  - unit_slug: a\n    slug: t1\n", "duplicate team"},
 		{"unknown unit_slug", "company:\n  slug: acme\nunits:\n  - slug: a\nteams:\n  - unit_slug: missing\n    slug: t1\n", "unknown unit_slug"},
 		{"dup function", "company:\n  slug: acme\nfunctions:\n  - slug: eng\n  - slug: eng\n", "duplicate function"},
+		{"blank company", "company:\n  slug: ' '\n", "company.slug is required"},
+		{"unit without slug", "company:\n  slug: acme\nunits:\n  - slug: a\n  - name: B\n", "units[1].slug is required"},
+		{"nested team without slug", "company:\n  slug: acme\nunits:\n  - slug: a\n    teams:\n      - name: T\n", "units[0].teams[0].slug is required"},
+		{"flat team without slug", "company:\n  slug: acme\nunits:\n  - slug: a\nteams:\n  - unit_slug: a\n", "teams[0].slug is required"},
+		{"flat team without unit", "company:\n  slug: acme\nteams:\n  - slug: t1\n", "teams[0].unit_slug is required"},
+		{"function without slug", "company:\n  slug: acme\nfunctions:\n  - name: F\n", "functions[0].slug is required"},
+		{"dup unit once trimmed", "company:\n  slug: acme\nunits:\n  - slug: a\n  - slug: ' a '\n", "duplicate unit"},
+		{"dup nested team", "company:\n  slug: acme\nunits:\n  - slug: a\n    teams:\n      - slug: t1\n  - slug: b\n    teams:\n      - slug: t1\n", "duplicate team"},
+		{"dup flat team", "company:\n  slug: acme\nunits:\n  - slug: a\nteams:\n  - {unit_slug: a, slug: t1}\n  - {unit_slug: a, slug: t1}\n", "duplicate team"},
 		{"multi-doc YAML", "company:\n  slug: acme\n---\ncompany:\n  slug: globex\n", "single YAML/JSON document"},
 	}
 

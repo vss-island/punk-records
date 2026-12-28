@@ -30,6 +30,7 @@ go_test(
         "hardening_test.go",
         "server_test.go",
         "transport_property_test.go",
+        "wire_test.go",
     ],
     deps = [
         ":api",
@@ -39,5 +40,6 @@ go_test(
         "//internal/embedder",
         "//internal/service",
         "//internal/store/memory",
+        "//internal/version",
     ],
 )

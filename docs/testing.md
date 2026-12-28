@@ -1,14 +1,15 @@
 # Testing
 
-Punk Records is tested in five layers. Each layer checks what only it can see and trusts the layers below it. Most tests are property-based, written with [rapid](https://pkg.go.dev/pgregory.net/rapid): rapid generates hundreds of inputs per run and, when one fails, shrinks it to the smallest input that still fails.
+Punk Records is tested in six layers. Each layer checks what only it can see and trusts the layers below it. Most tests are property-based, written with [rapid](https://pkg.go.dev/pgregory.net/rapid): rapid generates hundreds of inputs per run and, when one fails, shrinks it to the smallest input that still fails.
 
 | Layer | Where | What it proves | Needs |
 | --- | --- | --- | --- |
 | Domain | `internal/domain/*_test.go` | Typed values hold their invariants: a `Scope` always has exactly one valid column set, an `Embedding` is always finite and non-zero, `Fact` JSON round-trips byte for byte, and `CallerContext.Merge` is associative and idempotent. | nothing |
-| Store contract | `internal/store/storetest` | Every `store.Store` behaves the same way: examples for the org rules, supersede, archive, tie-breaks, and HNSW crowding, plus a **model-based test** that runs random operation sequences against the store and a brute-force reference model. | nothing for memory; PostgreSQL for the postgres adapter |
-| Service | `internal/service/*_test.go` | Search results are always well formed (within the limit, ranked, above the floor, carrying the requested tags, and never from a sibling team); a fact is always found by its own words; dedup modes behave; every malformed request is rejected and stores nothing. | nothing |
-| Transport | `internal/api`, `internal/mcpserver` | Calling the service over HTTP gives the same answer as calling it directly, for random valid and invalid requests; domain errors survive the wire; the MCP tools work over in-memory transports. | nothing |
-| End-to-end | `e2e/` (build tag `e2e`) | The real `punkd` and `punk-mcp` binaries work together: REST seeding, a stdio agent and a Streamable HTTP agent sharing facts, team isolation, supersede, archive, API-key enforcement, and clean shutdown on `SIGTERM`. | a free local port; PostgreSQL optional |
+| Store contract | `internal/store/storetest` | Every `store.Store` behaves the same way: examples for the org rules, supersede, archive, renames, tie-breaks, and HNSW crowding, plus a **model-based test** that runs random operation sequences against the store and a brute-force reference model. | nothing for memory; PostgreSQL for the postgres adapter |
+| Service | `internal/service/*_test.go` | Search results are always well formed (within the limit, ranked, above the floor, carrying the requested tags, and never from a sibling team); a fact is always found by its own words; dedup modes behave; every malformed request is rejected and stores nothing; when any call to the store or the embedding provider fails, the caller gets that error. | nothing |
+| Transport | `internal/api`, `internal/mcpserver` | Calling the service over HTTP gives the same answer as calling it directly, for random valid and invalid requests; domain errors survive the wire; each client method and MCP tool sends exactly what it was given; the MCP tools work over in-memory transports. | nothing |
+| Command line | `internal/cli` | Every `punk` command sends what its flags say, prints what `punkd` answers, exits non-zero with the reason when it fails, and sends nothing when the call makes no sense; an exported fact imports as it was. | nothing |
+| End-to-end | `e2e/` (build tag `e2e`) | The real `punkd`, `punk-mcp`, and `punk` binaries work together: REST seeding, a stdio agent and a Streamable HTTP agent sharing facts, team isolation, supersede, archive, API-key enforcement, clean shutdown on `SIGTERM`, facts and keys that survive a restart, and a `punkd` that refuses to start with settings that can't work. | a free local port; PostgreSQL optional |
 
 ## Running the tests
 
@@ -32,7 +33,7 @@ make test-integration
 make test-e2e
 ```
 
-This builds both binaries and runs the end-to-end scenario against the in-memory store. With `TEST_DATABASE_URL` set it also runs the scenario against PostgreSQL.
+This builds the three binaries and runs the end-to-end tests against the in-memory store. With `TEST_DATABASE_URL` set it also runs them against PostgreSQL.
 
 ```bash
 make test-all

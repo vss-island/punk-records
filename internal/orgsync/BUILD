@@ -13,10 +13,14 @@ go_library(
 
 go_test(
     name = "orgsync_test",
-    srcs = ["orgsync_test.go"],
+    srcs = [
+        "apply_test.go",
+        "orgsync_test.go",
+    ],
     deps = [
         ":orgsync",
         "///third_party/go/go.yaml.in_yaml_v3//:v3",
+        "//internal/domain",
         "//internal/embedder",
         "//internal/service",
         "//internal/store/memory",

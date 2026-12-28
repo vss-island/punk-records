@@ -33,6 +33,44 @@ func TestFormatAndShort(t *testing.T) {
 	}
 }
 
+// What ldflags set wins over the build info, and neither may leave the version blank.
+func TestResolvedPrefersLdflags(t *testing.T) {
+	origVer, origCommit, origDate, origRead := Version, Commit, Date, readBuildInfo
+	t.Cleanup(func() {
+		Version, Commit, Date, readBuildInfo = origVer, origCommit, origDate, origRead
+	})
+	stamped := func(version, modified string) func() (*debug.BuildInfo, bool) {
+		return func() (*debug.BuildInfo, bool) {
+			return &debug.BuildInfo{
+				Main: debug.Module{Version: version},
+				Settings: []debug.BuildSetting{
+					{Key: "vcs.revision", Value: "fedcba987654"},
+					{Key: "vcs.time", Value: "2026-12-20T12:00:00Z"},
+					{Key: "vcs.modified", Value: modified},
+				},
+			}, true
+		}
+	}
+	for _, tc := range []struct {
+		name                                  string
+		version, commit, date                 string
+		read                                  func() (*debug.BuildInfo, bool)
+		wantVersion, wantCommit, wantDateTime string
+	}{
+		{"ldflags win", " v1.2.3 ", " abc ", " 2026-01-01 ", stamped("v0.4.0", "true"), "v1.2.3", "abc", "2026-01-01"},
+		{"clean checkout", "dev", "", "", stamped("(devel)", "false"), "dev", "fedcba987654", "2026-12-20T12:00:00Z"},
+		{"blank version", " ", "", "", stamped("v0.4.0", "false"), "v0.4.0", "fedcba987654", "2026-12-20T12:00:00Z"},
+		{"build info without a version", "", "", "", stamped("", "false"), "dev", "fedcba987654", "2026-12-20T12:00:00Z"},
+		{"no build info", "", "", "", func() (*debug.BuildInfo, bool) { return nil, false }, "dev", "", ""},
+		{"build info without stamps", "dev", "", "", func() (*debug.BuildInfo, bool) { return &debug.BuildInfo{}, true }, "dev", "", ""},
+	} {
+		Version, Commit, Date, readBuildInfo = tc.version, tc.commit, tc.date, tc.read
+		if v, c, d := Resolved(); v != tc.wantVersion || c != tc.wantCommit || d != tc.wantDateTime {
+			t.Errorf("%s: got %q, %q, %q; want %q, %q, %q", tc.name, v, c, d, tc.wantVersion, tc.wantCommit, tc.wantDateTime)
+		}
+	}
+}
+
 func TestReadBuildInfoFallback(t *testing.T) {
 	origVer, origCommit, origDate, origRead := Version, Commit, Date, readBuildInfo
 	t.Cleanup(func() {

@@ -28,6 +28,8 @@ go_test(
     srcs = [
         "access_test.go",
         "bulk_test.go",
+        "failure_test.go",
+        "request_test.go",
         "review_test.go",
         "service_property_test.go",
         "service_test.go",
@@ -38,6 +40,7 @@ go_test(
         "///third_party/go/pgregory.net_rapid//:rapid",
         "//internal/domain",
         "//internal/embedder",
+        "//internal/store",
         "//internal/store/memory",
     ],
 )
