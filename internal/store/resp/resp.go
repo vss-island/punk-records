@@ -22,6 +22,10 @@ const (
 	// maxPage is the most keys or search results that are read at
 	// once, which is the limit of Tortoise.
 	maxPage = 1000
+	// spare is how many entries of a list are read beyond those needed, because
+	// some may have expired. A second page would take longer, and be from a later
+	// moment.
+	spare = 50
 	// maxBusyRetries is how often a request is sent again that the server was
 	// too busy for. It has no effect until the server takes it.
 	maxBusyRetries = 6
@@ -121,11 +125,12 @@ func (s *Store) prepare(ctx context.Context, onBranch bool) error {
 		return fmt.Errorf("the server at RESP_URL has no vector sets; use Redis 8.2 or later, or Tortoise: %w", err)
 	}
 	s.lists = scannedKeys{}
+	probe := pageOf{list: companyPrefix, tag: "probe", limit: 1}
 	s.onBranch = onBranch
-	if _, err := s.do(ctx, s.lists.page(companyPrefix, "")...); err != nil {
+	if _, err := s.do(ctx, s.lists.page(probe)...); err != nil {
 		s.lists = sortedSets{}
 		s.onBranch = false // Redis has users, not branches
-		if _, otherErr := s.do(ctx, s.lists.page(companyPrefix, "")...); otherErr != nil {
+		if _, otherErr := s.do(ctx, s.lists.page(probe)...); otherErr != nil {
 			return fmt.Errorf("the server at RESP_URL can't list facts in order: %w", errors.Join(err, otherErr))
 		}
 	}
@@ -348,16 +353,16 @@ func watched[T any](ctx context.Context, tx *redis.Tx, key string) (*T, error) {
 	return decode[T](key, raw)
 }
 
-// scan calls each with the items of a list, in the order of their names and from
-// start on if it is set, until each returns false.
-// Items beyond the first maxPage are read later than those before them.
-func (s *Store) scan(ctx context.Context, list, start string, each func(item) (bool, error)) error {
+// scan calls each with the items of a list, in the order of their names, until it
+// returns false or there are no more. r is the first page to read. Items beyond it
+// are read later than those before them.
+func (s *Store) scan(ctx context.Context, r pageOf, each func(item) (bool, error)) error {
 	for {
-		reply, err := s.do(ctx, s.lists.page(list, start)...)
+		reply, err := s.do(ctx, s.lists.page(r)...)
 		if err != nil {
 			return err
 		}
-		items, next, err := s.lists.parse(list, reply)
+		items, next, err := s.lists.parse(r, reply)
 		if err != nil {
 			return err
 		}
@@ -369,7 +374,8 @@ func (s *Store) scan(ctx context.Context, list, start string, each func(item) (b
 		if next == "" {
 			return nil
 		}
-		start = next
+		// The first page was too small, so there may be much to go through.
+		r.start, r.limit = next, maxPage
 	}
 }
 

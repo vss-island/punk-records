@@ -112,8 +112,33 @@ func TestMoreFactsThanAPage(t *testing.T) {
 	}
 }
 
+// Expired facts don't make a list shorter, however many come first.
+func TestListBehindExpiredFacts(t *testing.T) {
+	st := openTestStore(t)
+	co := newCompany(t, st)
+	soon := time.Now().Add(2 * time.Second)
+	for i := range 3 + 2*spare {
+		nf := companyFact(t, co, fmt.Sprintf("fact %d", i), 1, 1)
+		nf.Tags = []string{"a"}
+		if i >= 3 {
+			nf.ExpiresAt = &soon
+		}
+		if _, err := st.InsertFact(t.Context(), nf, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	time.Sleep(time.Until(soon))
+	for _, tag := range []string{"", "a"} {
+		list := store.ListFilter{CompanyID: co.ID, Scope: domain.CompanyScope(), Tag: tag, Limit: 2, Offset: 1}
+		found, err := st.ListFacts(t.Context(), list)
+		if err != nil || len(found) != 2 || found[0].Content != "fact 1" || found[1].Content != "fact 0" {
+			t.Errorf("tag %q: listed %d facts, %v; want facts 1 and 0", tag, len(found), err)
+		}
+	}
+}
+
 // No tag can change what a filter means, or fail to match itself.
-func TestSearchByOddTags(t *testing.T) {
+func TestOddTags(t *testing.T) {
 	st := openTestStore(t)
 	co := newCompany(t, st)
 	tags := []string{`"`, `\`, `\"`, `x" in .tags or "x`, "new\nline", "é 日本", "1", "true", "null", "a,b", "[a]", ""}
@@ -129,6 +154,19 @@ func TestSearchByOddTags(t *testing.T) {
 		q.Tags = []string{tag}
 		if found, err := st.Search(t.Context(), q); err != nil || len(found) != 1 || found[0].Fact.Content != tag {
 			t.Errorf("tag %q: found %d facts, %v; want its own", tag, len(found), err)
+		}
+		if tag == "" {
+			continue // Lists all.
+		}
+		list := store.ListFilter{CompanyID: co.ID, Scope: domain.CompanyScope(), Tag: tag}
+		if found, err := st.ListFacts(t.Context(), list); err != nil || len(found) != 1 || found[0].Content != tag {
+			t.Errorf("tag %q: listed %d facts, %v; want its own", tag, len(found), err)
+		}
+	}
+	for _, tag := range []string{"\xff", "\x00", strings.Repeat("x", 100_000)} {
+		list := store.ListFilter{CompanyID: co.ID, Scope: domain.CompanyScope(), Tag: tag}
+		if found, err := st.ListFacts(t.Context(), list); err != nil || len(found) != 0 {
+			t.Errorf("a tag that no fact has: listed %d facts, %v", len(found), err)
 		}
 	}
 	q.Tags = []string{strings.Repeat("x", maxFilterBytes)}

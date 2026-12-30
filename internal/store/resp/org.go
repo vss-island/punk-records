@@ -169,7 +169,7 @@ func (s *Store) GetOrgHierarchy(ctx context.Context, companySlug string) (*domai
 	kinds := []string{unitKind, teamKind, functionKind}
 	commands := make([][]any, len(kinds))
 	for i, kind := range kinds {
-		commands[i] = s.lists.page(orgPrefix(co.ID, kind), "")
+		commands[i] = s.lists.page(pageOf{list: orgPrefix(co.ID, kind), limit: maxPage})
 	}
 	replies, err := s.readAll(ctx, commands)
 	if err != nil {
@@ -266,7 +266,7 @@ func listOrg[T any](ctx context.Context, s *Store, companySlug, kind string) ([]
 // listAll decodes everything in a list, from start on.
 func listAll[T any](ctx context.Context, s *Store, list, start string) ([]T, error) {
 	out := []T{}
-	err := s.scan(ctx, list, start, func(it item) (bool, error) {
+	err := s.scan(ctx, pageOf{list: list, start: start, limit: maxPage}, func(it item) (bool, error) {
 		v, err := decode[T](list+it.name, it.value)
 		if err != nil {
 			return false, err
@@ -282,7 +282,7 @@ func listAll[T any](ctx context.Context, s *Store, list, start string) ([]T, err
 
 // listRest is listAll for which the first page has been read.
 func listRest[T any](ctx context.Context, s *Store, list string, firstPage any) ([]T, error) {
-	items, next, err := s.lists.parse(list, firstPage)
+	items, next, err := s.lists.parse(pageOf{list: list, limit: maxPage}, firstPage)
 	if err != nil {
 		return nil, err
 	}
