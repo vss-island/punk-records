@@ -143,7 +143,7 @@ The user docs are published at <https://vss-island.github.io/punk-records/>. To 
 
 - [Getting started](docs/getting-started.md)
 - [Concepts](docs/concepts.md)
-- [Run punkd](docs/run-punkd.md), [Run on Kubernetes](docs/kubernetes.md), [Embedding providers](docs/embeddings.md), and [Model your org](docs/model-your-org.md)
+- [Run punkd](docs/run-punkd.md), [Run on Kubernetes](docs/kubernetes.md), [Host it for free](docs/free-hosting.md), [Embedding providers](docs/embeddings.md), and [Model your org](docs/model-your-org.md)
 - [Connect agents](docs/connect-agents.md) and [Using the tools well](docs/guide.md)
 - [CLI](docs/cli.md) and [HTTP & MCP API](docs/api.md) reference
 - [Architecture](docs/architecture.md)

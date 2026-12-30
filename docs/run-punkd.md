@@ -44,7 +44,7 @@ Then [model your org](model-your-org.md) and [connect agents](connect-agents.md)
 
 To keep the facts in Redis or Tortoise instead, see [Use Redis or Tortoise instead of PostgreSQL](#use-redis-or-tortoise-instead-of-postgresql).
 
-On Kubernetes, use [the Helm chart](kubernetes.md) instead.
+On Kubernetes, use [the Helm chart](kubernetes.md) instead. To put `punkd` online without paying, see [Host it for free](free-hosting.md).
 
 ## Use Redis or Tortoise instead of PostgreSQL
 

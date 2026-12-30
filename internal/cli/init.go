@@ -168,7 +168,9 @@ func (c clientConfig) writeCodexTOML(w io.Writer) error {
 	key := formatTOMLKey(c.serverName)
 	var b strings.Builder
 	fmt.Fprintf(&b, "[mcp_servers.%s]\n", key)
-	fmt.Fprintf(&b, "command = %q\n\n", c.command)
+	fmt.Fprintf(&b, "command = %q\n", c.command)
+	// Codex gives up on a call after 60 seconds, before punk-mcp does.
+	b.WriteString("tool_timeout_sec = 120\n\n")
 	fmt.Fprintf(&b, "[mcp_servers.%s.env]\n", key)
 	for _, v := range c.env(apiKeyPlaceholder) {
 		fmt.Fprintf(&b, "%s = %q\n", v.name, v.value)

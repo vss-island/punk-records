@@ -94,6 +94,7 @@ In `~/.codex/config.toml`:
 ```toml
 [mcp_servers.punk-records]
 command = "punk-mcp"
+tool_timeout_sec = 120 # punk-mcp waits up to 90 for a server that has to wake up
 
 [mcp_servers.punk-records.env]
 PUNK_URL = "http://localhost:8080"

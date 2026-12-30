@@ -23,10 +23,14 @@ type Client struct {
 	httpClient *http.Client
 }
 
+// clientTimeout bounds each request. A free host that puts punkd to sleep, such
+// as Render, takes about a minute to wake it, and the first request waits for that.
+const clientTimeout = 90 * time.Second
+
 // NewClient creates a new punkd HTTP API client.
 func NewClient(baseURL, apiKey string, httpClient *http.Client) *Client {
 	if httpClient == nil {
-		httpClient = &http.Client{Timeout: 30 * time.Second}
+		httpClient = &http.Client{Timeout: clientTimeout}
 	}
 	return &Client{
 		baseURL:    strings.TrimRight(baseURL, "/"),
