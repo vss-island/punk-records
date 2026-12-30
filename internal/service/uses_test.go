@@ -25,6 +25,9 @@ func (s *usesStore) RecordUses(ctx context.Context, day time.Time, facts []store
 	if s.err != nil {
 		return s.err
 	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	s.calls = append(s.calls, len(facts))
 	return s.Store.RecordUses(ctx, day, facts)
 }

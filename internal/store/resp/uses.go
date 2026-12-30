@@ -11,8 +11,9 @@ import (
 	"github.com/vss-island/punk-records/internal/store"
 )
 
-// RecordUses reads before it writes, and not in a transaction: the worst that
-// two writers can do is to leave the earlier of two days, a day apart at midnight.
+// RecordUses reads before it writes, and not in a transaction. If two punkd write
+// a fact in the same moment, the earlier day can stay until the next use: a day
+// apart at midnight, or more after an outage. That is close enough here.
 //
 // It records nothing on a Tortoise branch. If a branch and main both used a
 // fact, on different days, merging the branch would be a conflict.
