@@ -13,6 +13,7 @@ The allowances were checked in December 2026, and can change.
 **What it's not for:**
 
 - **Confidential facts.** Google can use what you send on Gemini's free plan to improve its products.
+- **Teams in the EEA, Switzerland, or the UK.** [Google's terms](https://ai.google.dev/gemini-api/terms) allow only the paid plan for an app you make available to people there. Read them before you share your `punkd`, or use [another provider](embeddings.md).
 - **Instant answers.** Render puts `punkd` to sleep after 15 minutes without requests. The next one takes about a minute.
 - **Facts you can't lose.** Neon's free plan keeps 6 hours of history. Save a copy now and then with [`punk export`](cli.md).
 
@@ -44,7 +45,7 @@ Then [model your org](model-your-org.md), and [give each team its own key](run-p
 
 ## Connect agents
 
-Use [`punk-mcp`](connect-agents.md) with the `https://` address as `PUNK_URL` and the team's key. It waits up to 90 seconds, which is long enough for Render to wake `punkd`. Before v0.6.0 it gave up after 30 seconds, so the first call after a pause fails, and works if the agent tries again a minute later.
+Use [`punk-mcp`](connect-agents.md) with the `https://` address as `PUNK_URL` and the team's key. It waits up to 90 seconds, which is long enough for Render to wake `punkd`. Before v0.6.0 it gave up after 30 seconds, so the first call after a pause fails, and works if the agent tries again a minute later. If storing a fact fails that way, search for it before storing it again, as `punkd` may have saved it after the agent stopped waiting.
 
 An agent that connects to `/mcp` directly has to wait that long itself. Claude Code gives a server 30 seconds, so start it with `MCP_TIMEOUT=90000`. A connection also ends when `punkd` falls asleep, and the agent may have to reconnect.
 
