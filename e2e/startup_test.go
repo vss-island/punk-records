@@ -100,6 +100,9 @@ func testRestart(t *testing.T, storage []string) {
 		if stored, err = admin.StoreFact(ctx, domain.StoreFactInput{Context: caller, Content: "Pool size is 20"}); err != nil {
 			t.Fatal(err)
 		}
+		if _, err := admin.SearchFacts(ctx, domain.SearchFactsInput{Context: caller, Query: "Pool size is 20"}); err != nil {
+			t.Fatal(err)
+		}
 	})
 	if t.Failed() {
 		return
@@ -111,6 +114,10 @@ func testRestart(t *testing.T, storage []string) {
 
 	baseURL := startPunkd(t, storage)
 	member := api.NewClient(baseURL, secret, nil)
+	att, err := member.Attention(ctx, domain.AttentionInput{Context: caller, Reason: domain.AttentionUnverified})
+	if err != nil || len(att.Groups) != 1 || att.Groups[0].Total != 1 || att.Groups[0].Facts[0].Fact.ID != stored.Fact.ID {
+		t.Errorf("after a restart: %+v, %v need attention; want the fact that was searched for before", att, err)
+	}
 	found, err := member.SearchFacts(ctx, domain.SearchFactsInput{Context: caller, Query: "Pool size is 20"})
 	if err != nil || len(found) != 1 || found[0].Fact.ID != stored.Fact.ID {
 		t.Errorf("after a restart: found %+v, %v; want the fact stored before", found, err)
@@ -150,6 +157,9 @@ func TestPunkCommandLine(t *testing.T) {
 	}
 	if out := punk(0, "", "search", "Pool size is 20"); !strings.Contains(out, "] Pool size is 20\n") {
 		t.Errorf("search: %s", out)
+	}
+	if out := punk(0, "", "attention"); !strings.Contains(out, "Unused for 90 days: none\n   punkd can't tell before ") {
+		t.Errorf("attention: %s", out)
 	}
 	env[1] = "PUNK_API_KEY=wrong"
 	if out := punk(1, "", "list"); !strings.Contains(out, "unauthorized") {

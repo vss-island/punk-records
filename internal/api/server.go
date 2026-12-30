@@ -104,6 +104,7 @@ func (s *Server) routes() {
 	s.route("POST /api/v1/reembed", s.handleReembed)
 	s.route("POST /api/v1/facts/search", s.handleSearchFacts)
 	s.route("GET /api/v1/facts", s.handleListFacts)
+	s.route("GET /api/v1/facts/attention", s.handleAttention)
 	s.route("GET /api/v1/facts/{id}", s.handleGetFact)
 	s.route("POST /api/v1/facts/{id}/archive", s.handleArchiveFact)
 	s.route("POST /api/v1/facts/{id}/verify", s.handleVerifyFact)
@@ -314,22 +315,26 @@ func pageParams(q url.Values) (limit, offset int, err error) {
 	return limit, offset, nil
 }
 
-func (s *Server) handleListFacts(w http.ResponseWriter, r *http.Request) error {
+// listCaller is who asks for a list of one scope, which the URL can name.
+func listCaller(r *http.Request) domain.CallerContext {
 	q := r.URL.Query()
-	caller := ContextFromHeaders(r).Merge(domain.CallerContext{
+	return ContextFromHeaders(r).Merge(domain.CallerContext{
 		CompanySlug:  q.Get("company"),
 		TeamSlug:     q.Get("team"),
 		UnitSlug:     q.Get("unit"),
 		FunctionSlug: q.Get("function"),
 	})
+}
 
+func (s *Server) handleListFacts(w http.ResponseWriter, r *http.Request) error {
+	q := r.URL.Query()
 	limit, offset, err := pageParams(q)
 	if err != nil {
 		return err
 	}
 
 	facts, err := s.as(r).ListFacts(r.Context(), domain.ListFactsInput{
-		Context:   caller,
+		Context:   listCaller(r),
 		ScopeType: domain.ScopeType(q.Get("scope_type")),
 		Tag:       q.Get("tag"),
 		Limit:     limit,

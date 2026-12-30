@@ -6,7 +6,9 @@ Each release has a section here, headed by its tag. [The release workflow](https
 
 ### Added
 
-- **`punkd` records the last day each fact was used**, meaning that it was among the first three results of a search. Nothing shows this yet. It is there to tell unused facts from used ones later on, and nothing is known about the time before the upgrade. It stores a date per fact, and not who searched or for what. In a test, searches took no longer. See [ADR-0031](https://github.com/vss-island/punk-records/blob/main/docs/adr/0031-last-use-of-facts.md).
+- **`punk attention` lists facts that someone should look at**: those that searches returned in the last 30 days but nobody ever verified, those that nobody stored, used, or verified in the last 90 days, and those that expire within 14 days. It shows one scope at a time, your team by default, and changes nothing. REST has it as `GET /api/v1/facts/attention`. Unused facts can't show up until 90 days after you upgrade `punkd`. See [Keep facts current](https://vss-island.github.io/punk-records/guide#keep-facts-current) and [ADR-0032](https://github.com/vss-island/punk-records/blob/main/docs/adr/0032-facts-that-need-attention.md).
+
+- **`punkd` records the last day each fact was used**, meaning that it was among the first three results of a search. `punk attention` needs it, and nothing is known about the time before the upgrade. It stores a date per fact, and not who searched or for what. In a test, searches took no longer. See [ADR-0031](https://github.com/vss-island/punk-records/blob/main/docs/adr/0031-last-use-of-facts.md).
 
 ### Changed
 

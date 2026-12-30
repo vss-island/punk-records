@@ -18,6 +18,7 @@ Without Go, [download it](getting-started.md).
 | [`punk search`](#search) | Search facts |
 | [`punk store`](#store) | Store a fact |
 | [`punk list`](#list-and-archive) | List the active facts in one scope |
+| [`punk attention`](#attention) | List facts to verify, replace, or archive |
 | [`punk get`](#get) | Show one fact |
 | [`punk archive`](#list-and-archive) | Archive a fact |
 | [`punk verify`](#verify) | Compare a fact's sources with your clone, and record that it still holds |
@@ -154,6 +155,25 @@ punk archive 3e0d5cc6-ffa9-44b1-a109-8de882c59f96
 ```
 
 `list` shows one scope at a time (your team by default), newest first. Page through it with `--limit` (default 50) and `--offset`.
+
+## attention
+
+```bash
+punk attention                                   # your team
+punk attention --scope company --reason unused
+```
+
+This lists the facts of one scope (your team by default) that someone should look at, by reason:
+
+| Reason | Which facts | First |
+| --- | --- | --- |
+| `unverified` | [Used](concepts.md#fact-lifecycle) in the last 30 days, and never verified | Last used most recently |
+| `unused` | Not stored, used, or verified in the last 90 days | Unused for longest |
+| `expiring` | Expire within 14 days, though stored to last 30 days or more | Expire soonest |
+
+`--limit` (default 10, at most 200) is the number of facts shown for each reason, and `--json` prints every field. It changes nothing. What to do about a fact is up to you: [`punk verify`](#verify), [`punk archive`](#list-and-archive), or [`punk store --supersedes`](#store).
+
+`punkd` records uses since v0.6.0, so it lists no fact as unused until 90 days after that upgrade. On a Tortoise branch other than `main` it records none, so there `unused` always stays empty.
 
 ## verify
 

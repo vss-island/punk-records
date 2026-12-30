@@ -97,6 +97,17 @@ Agents without `punk` compare the files themselves and call `verify_fact`, with 
 - `list_facts` shows the active facts in a scope (your team by default), newest first.
 - `get_fact` shows one fact by `id`, even a superseded, archived, or expired one, with its status. If it replaced another fact or was replaced, it also shows every version, oldest first, so you can see what changed. `punk get` shows the same.
 
+## Keep facts current
+
+`punk attention` lists the facts of your team that need someone to look at them: those that searches return but nobody ever verified, those that nobody has used for 90 days, and those about to expire. Go through it now and then, for example once a month, or ask an agent that can run `punk` to check each fact and tell you what it would do.
+
+```bash
+punk attention
+punk attention --scope company
+```
+
+An unused fact isn't always useless: a rule for a rare incident may be worth keeping. Check it, then verify it to take it off the list for another 90 days. [`punk attention`](cli.md#attention) explains each reason.
+
 ## Suggested agent instructions
 
 Punk Records automatically sends MCP server `instructions` on initialize and marks `search_facts`, `list_facts`, `get_fact`, and `get_org_hierarchy` as read-only via MCP tool annotations. If your client does not surface server instructions—or you want stronger repository-level reinforcement—add this snippet to your `CLAUDE.md` or `AGENTS.md`:

@@ -1,6 +1,7 @@
 go_library(
     name = "domain",
     srcs = [
+        "attention.go",
         "bulk.go",
         "embedding.go",
         "errors.go",
@@ -34,6 +35,7 @@ go_library(
 go_test(
     name = "domain_test",
     srcs = [
+        "attention_test.go",
         "embedding_test.go",
         "fact_test.go",
         "generators_test.go",

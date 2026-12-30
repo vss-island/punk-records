@@ -114,6 +114,18 @@ func TestClientRequests(t *testing.T) {
 			},
 			request: "GET /api/v1/facts",
 		},
+		"Attention": {
+			call: func(c *Client) error {
+				_, err := c.Attention(ctx, domain.AttentionInput{Context: wireCaller, ScopeType: "unit", Reason: "unused", Limit: 3})
+				return err
+			},
+			request:   "GET /api/v1/facts/attention?company=acme+co&function=eng&limit=3&reason=unused&scope_type=unit&team=checkout&unit=payments",
+			inHeaders: true,
+		},
+		"Attention without settings": {
+			call:    func(c *Client) error { _, err := c.Attention(ctx, domain.AttentionInput{}); return err },
+			request: "GET /api/v1/facts/attention",
+		},
 		"GetFact": {
 			call:    func(c *Client) error { _, err := c.GetFact(ctx, wireCaller, wireID); return err },
 			request: "GET /api/v1/facts/" + id + "?company=acme+co", inHeaders: true,
@@ -327,6 +339,7 @@ func TestMalformedRequests(t *testing.T) {
 		"POST /api/v1/facts", "POST /api/v1/facts/batch", "POST /api/v1/facts/search", "POST /api/v1/reembed",
 		"POST /api/v1/facts/" + id + "/verify", "POST /api/v1/keys",
 		"GET /api/v1/facts?limit=ten", "GET /api/v1/facts?offset=1.5", "GET /api/v1/proposals?limit=ten",
+		"GET /api/v1/facts/attention?limit=ten", "GET /api/v1/facts/attention?reason=boring", "GET /api/v1/facts/attention?scope_type=planet",
 		"GET /api/v1/facts/nope", "POST /api/v1/facts/nope/archive", "POST /api/v1/facts/nope/verify",
 		"POST /api/v1/proposals/nope/approve", "POST /api/v1/proposals/nope/reject",
 	} {
@@ -355,6 +368,7 @@ func TestUnknownCompanyIs404Everywhere(t *testing.T) {
 		"GET /api/v1/companies/nowhere/org":                        "",
 		"POST /api/v1/companies/nowhere/units":                     `{"slug":"u","name":"U"}`,
 		"GET /api/v1/proposals?company=nowhere":                    "",
+		"GET /api/v1/facts/attention?company=nowhere":              "",
 		"GET /api/v1/facts/" + id + "?company=nowhere":             "",
 		"POST /api/v1/facts/" + id + "/archive?company=nowhere":    "",
 		"POST /api/v1/facts/" + id + "/verify?company=nowhere":     "",

@@ -170,23 +170,21 @@ func (c *Client) SearchFacts(ctx context.Context, input domain.SearchFactsInput)
 	return resp.Results, nil
 }
 
-func (c *Client) ListFacts(ctx context.Context, input domain.ListFactsInput) ([]domain.Fact, error) {
+// scopeQuery names the scope that a list is of. See listCaller.
+func scopeQuery(caller domain.CallerContext, t domain.ScopeType) url.Values {
 	q := url.Values{}
-	if input.Context.CompanySlug != "" {
-		q.Set("company", input.Context.CompanySlug)
+	for name, value := range map[string]string{
+		"company": caller.CompanySlug, "team": caller.TeamSlug, "unit": caller.UnitSlug, "function": caller.FunctionSlug, "scope_type": string(t),
+	} {
+		if value != "" {
+			q.Set(name, value)
+		}
 	}
-	if input.Context.TeamSlug != "" {
-		q.Set("team", input.Context.TeamSlug)
-	}
-	if input.Context.UnitSlug != "" {
-		q.Set("unit", input.Context.UnitSlug)
-	}
-	if input.Context.FunctionSlug != "" {
-		q.Set("function", input.Context.FunctionSlug)
-	}
-	if input.ScopeType != "" {
-		q.Set("scope_type", string(input.ScopeType))
-	}
+	return q
+}
+
+func (c *Client) ListFacts(ctx context.Context, input domain.ListFactsInput) ([]domain.Fact, error) {
+	q := scopeQuery(input.Context, input.ScopeType)
 	if input.Tag != "" {
 		q.Set("tag", input.Tag)
 	}
@@ -207,6 +205,22 @@ func (c *Client) ListFacts(ctx context.Context, input domain.ListFactsInput) ([]
 		return nil, err
 	}
 	return resp.Facts, nil
+}
+
+// Attention lists the facts of one scope that someone should verify, replace, or archive.
+func (c *Client) Attention(ctx context.Context, input domain.AttentionInput) (*domain.AttentionResult, error) {
+	q := scopeQuery(input.Context, input.ScopeType)
+	if input.Reason != "" {
+		q.Set("reason", string(input.Reason))
+	}
+	if input.Limit > 0 {
+		q.Set("limit", strconv.Itoa(input.Limit))
+	}
+	path := "/api/v1/facts/attention"
+	if encoded := q.Encode(); encoded != "" {
+		path += "?" + encoded
+	}
+	return call[domain.AttentionResult](ctx, c, http.MethodGet, path, nil, &input.Context)
 }
 
 // GetFact fetches a fact of the caller's company by UUID.

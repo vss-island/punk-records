@@ -1,6 +1,7 @@
 go_library(
     name = "cli",
     srcs = [
+        "attention.go",
         "cli.go",
         "doctor.go",
         "export.go",

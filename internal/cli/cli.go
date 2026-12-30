@@ -83,6 +83,8 @@ func (a *App) Run(ctx context.Context, args []string) int {
 		err = a.runList(ctx, args[1:])
 	case "get":
 		err = a.runGet(ctx, args[1:])
+	case "attention":
+		err = a.runAttention(ctx, args[1:])
 	case "archive":
 		err = a.runArchive(ctx, args[1:])
 	case "review":
@@ -126,6 +128,7 @@ Commands:
   store       Store a new fact
   list        List active facts in a scope
   get         Show one fact by UUID, with its status and sources
+  attention   List facts to verify, replace, or archive
   archive     Archive a fact by UUID
   review      List, approve, and reject facts that wait for review
   verify      Compare a fact's sources with a local checkout, and record that it still holds
