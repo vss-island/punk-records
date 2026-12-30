@@ -47,4 +47,4 @@ Bytes of structured JSON for ten results, each with a tag, an author, an agent, 
 
 ## References
 
-- [`internal/mcpserver/server.go`](../../internal/mcpserver/server.go) (`searchFactDTO`), [`internal/mcpserver/format.go`](../../internal/mcpserver/format.go) (`cutContent`)
+- [`internal/mcpserver/server.go`](../../internal/mcpserver/server.go) (`briefFactDTO`), [`internal/mcpserver/format.go`](../../internal/mcpserver/format.go) (`cutContent`)
