@@ -12,8 +12,8 @@ The allowances were checked in December 2026, and can change.
 
 **What it's not for:**
 
-- **Confidential facts.** Google can use what you send on Gemini's free plan to improve its products.
-- **Teams in the EEA, Switzerland, or the UK.** [Google's terms](https://ai.google.dev/gemini-api/terms) allow only the paid plan for an app you make available to people there. Read them before you share your `punkd`, or use [another provider](embeddings.md).
+- **Confidential facts.** Google can use what you send on Gemini's free plan to improve its products. [Its terms](https://ai.google.dev/gemini-api/terms) say it doesn't if you're in the EEA, Switzerland, or the UK.
+- **Teams in the EEA, Switzerland, or the UK.** The same terms allow only the paid plan for an app you make available to people there. Read them before you share your `punkd`, or use [another provider](embeddings.md).
 - **Instant answers.** Render puts `punkd` to sleep after 15 minutes without requests. The next one takes about a minute.
 - **Facts you can't lose.** Neon's free plan keeps 6 hours of history. Save a copy now and then with [`punk export`](cli.md).
 
