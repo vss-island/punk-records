@@ -140,9 +140,10 @@ func (s *Store) search(ctx context.Context, queries ...store.SearchQuery) ([][]d
 }
 
 // vectorSearch is the command that finds the vectors of set most similar to
-// target, which is a vector if kind is FP32 and the name of one if it is ELE. TRUTH makes Redis compare all of them, as Tortoise always does, because
-// a duplicate that a search misses is stored again (ADR-0011). There is no limit
-// to the distance, as EPSILON means another one in Redis 8.2.
+// target, which is a vector if kind is FP32 and the name of one if it is ELE.
+// TRUTH makes Redis compare all of them, as Tortoise always does, because a
+// duplicate that a search misses is stored again (ADR-0011). There is no limit to
+// the distance, as EPSILON means another one in Redis 8.2.
 func vectorSearch(set, kind string, target any, count int, match string) []any {
 	return []any{"VSIM", set, kind, target, "WITHSCORES", "WITHATTRIBS", "COUNT", count, "FILTER", match, "TRUTH"}
 }

@@ -111,8 +111,9 @@ func KeptApart(a, b Fact) bool {
 }
 
 // NeedAttention picks the facts that need attention for reason, the most
-// pressing first. Near-duplicates aren't a question of dates, so it has none. facts are active and unexpired, lastUses has the last day of
-// those that were used, and since is when uses began to be recorded.
+// pressing first. facts are active and unexpired, lastUses has the last day of
+// those that were used, and since is when uses began to be recorded. It returns
+// none for AttentionDuplicate, which isn't a question of dates.
 func NeedAttention(reason AttentionReason, facts []Fact, lastUses map[uuid.UUID]time.Time, since, now time.Time) []Fact {
 	const day = 24 * time.Hour
 	// touched is the last time that anyone showed an interest in f.

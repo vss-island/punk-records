@@ -251,3 +251,33 @@ func TestBranchInURL(t *testing.T) {
 		t.Error("Ping succeeds though the branch is gone")
 	}
 }
+
+// A fact can be archived after SimilarOlder read it, and its vector is gone then.
+func TestSimilarOlderWithoutTheVector(t *testing.T) {
+	st := openTestStore(t)
+	co := newCompany(t, st)
+	var ids []uuid.UUID
+	for range 2 {
+		f, err := st.InsertFact(t.Context(), companyFact(t, co, "same", 1, 0), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, f.ID)
+	}
+	q := store.SimilarOlderQuery{CompanyID: co.ID, Scope: domain.CompanyScope(), Facts: ids, MinSimilarity: 0.9, PerFact: 5}
+	if got, err := st.SimilarOlder(t.Context(), q); err != nil || len(got[ids[1]]) != 1 {
+		t.Fatalf("with both vectors: %v, %v", got, err)
+	}
+	for _, id := range []uuid.UUID{ids[1], ids[0]} { // the last one takes the set with it
+		f, err := st.GetFact(t.Context(), co.ID, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := st.rdb.Do(t.Context(), "VREM", vectorSets(*f)[0], newestFirst(*f)).Err(); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := st.SimilarOlder(t.Context(), q); err != nil || len(got) != 0 {
+			t.Errorf("without the vector: got %v, %v; want none", got, err)
+		}
+	}
+}
