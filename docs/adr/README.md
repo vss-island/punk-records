@@ -33,6 +33,7 @@ This directory documents the key architectural decisions made when designing **P
 | [0027](0027-smaller-search-results-over-mcp.md) | Smaller Search Results over MCP | Accepted (amends 0016) | 2026-12-28 | The structured output of `search_facts` has at most 500 characters of each fact and only the fields an agent needs to judge it, because some clients give the model that output instead of the text; `get_fact` and REST stay complete. |
 | [0028](0028-fact-history.md) | History with a Fact Read by ID | Accepted (amends 0016) | 2026-12-28 | Reading a fact by ID also returns the chain of replacements it is part of, shortened so that it stays small; searches and listings are unchanged. |
 | [0029](0029-resp-store.md) | A Store on the Redis Protocol | Accepted | 2026-12-28 | An experimental third store keeps facts in Redis or Tortoise, with one vector set per scope and model, lists kept in step by transactions, and exact searches read at one moment. |
+| [0030](0030-smaller-fact-lists-over-mcp.md) | Smaller Fact Lists over MCP | Accepted (amends 0027) | 2026-12-30 | The structured output of `list_facts` shows each fact as `search_facts` does, with at most 500 characters of content and only the fields an agent needs; `get_fact` and REST stay complete. |
 
 ## Convention
 
