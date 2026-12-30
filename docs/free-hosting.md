@@ -27,7 +27,7 @@ Don't add a payment card to any of the three. Without one, a used-up allowance s
 
 ## Set it up
 
-1. **Neon**: create a project in **AWS Europe (Frankfurt)**, close to the Render region below. Select **Connect**, turn **Connection pooling** off, and copy the connection string. `punkd` needs the direct connection, whose host has no `-pooler` in it. To make the hours last, set the compute's maximum size to 0.25 CU.
+1. **Neon**: create a project in **AWS Europe (Frankfurt)**, close to the Render region below. Select **Connect**, turn **Connection pooling** off, and copy the connection string. `punkd` needs the direct connection, whose host has no `-pooler` in it. In the copied string, change `sslmode=require` to `sslmode=verify-full`, so that `punkd` checks that it talks to Neon, and leave the rest as it is. To make the hours last, set the compute's maximum size to 0.25 CU.
 2. **Gemini**: create an API key in [AI Studio](https://aistudio.google.com/api-keys).
 3. **Render**: open [this Blueprint](https://render.com/deploy?repo=https://github.com/vss-island/punk-records), paste the connection string as `DATABASE_URL` and the key as `GEMINI_API_KEY`, and deploy.
 
@@ -42,6 +42,8 @@ punk doctor
 ```
 
 Then [model your org](model-your-org.md), and [give each team its own key](run-punkd.md#give-each-team-a-key) rather than this one.
+
+The address is public. Without a key, nobody can read or store facts, but requests from strangers still wake `punkd` and Neon. Many of them could use up the month's hours, which stops the server and costs nothing.
 
 ## Connect agents
 
