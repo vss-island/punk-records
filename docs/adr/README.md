@@ -36,6 +36,7 @@ This directory documents the key architectural decisions made when designing **P
 | [0030](0030-smaller-fact-lists-over-mcp.md) | Smaller Fact Lists over MCP | Accepted (amends 0027) | 2026-12-30 | The structured output of `list_facts` shows each fact as `search_facts` does, with at most 500 characters of content and only the fields an agent needs; `get_fact` and REST stay complete. |
 | [0031](0031-last-use-of-facts.md) | The Last Day a Fact Was Used | Accepted | 2026-12-30 | `punkd` notes in memory which facts are among a search's first three results, and stores the day once a minute in a table of its own, so searches don't wait for it. |
 | [0032](0032-facts-that-need-attention.md) | Facts That Need Attention | Accepted | 2026-12-30 | `punk attention` and `GET /api/v1/facts/attention` list the facts of a scope that are used but never verified, unused for 90 days, or about to expire. Nothing is archived automatically. |
+| [0033](0033-near-duplicate-facts.md) | Near-Duplicate Facts | Accepted (amends 0032) | 2026-12-30 | `punk attention` also lists facts that are at least 0.90 similar to an older one in their scope. They are looked for on request, in parts, and nothing is stored. |
 
 ## Convention
 

@@ -86,6 +86,15 @@ type searchRequest struct {
 	unverifiedWeight float64
 }
 
+// checkMinSimilarity checks that m is in [0, 1]. Weighting assumes that no
+// similarity is negative (ADR-0002).
+func checkMinSimilarity(m float64) error {
+	if math.IsNaN(m) || m < 0 || m > 1 {
+		return fmt.Errorf("min_similarity must be in [0, 1], got %v: %w", m, domain.ErrInvalidInput)
+	}
+	return nil
+}
+
 // parseSearch checks and defaults every field of in that does not need the store.
 func parseSearch(in domain.SearchFactsInput) (searchRequest, error) {
 	req := searchRequest{
@@ -111,12 +120,10 @@ func parseSearch(in domain.SearchFactsInput) (searchRequest, error) {
 		}
 	}
 	if in.MinSimilarity != nil {
-		m := *in.MinSimilarity
-		// Weighting assumes non-negative similarity (ADR-0002), so the floor lives in [0, 1].
-		if math.IsNaN(m) || m < 0 || m > 1 {
-			return searchRequest{}, fmt.Errorf("min_similarity must be in [0, 1], got %v: %w", m, domain.ErrInvalidInput)
+		if err := checkMinSimilarity(*in.MinSimilarity); err != nil {
+			return searchRequest{}, err
 		}
-		req.minSimilarity = m
+		req.minSimilarity = *in.MinSimilarity
 	}
 	if in.Weights != nil {
 		if err := in.Weights.Validate(); err != nil {

@@ -45,6 +45,9 @@ func TestCommandOutput(t *testing.T) {
 				"\nUnused for 90 days: 1\nArchive what nobody needs. To keep a fact, check it and run punk verify <fact-id> --confirm.\n" +
 				"1. [company:acme] Pool size is 10\n   id=" + otherID + " tags=db\n   by=bob\n" +
 				"\nExpiring within 14 days: none\n"},
+		"attention for near-duplicates": {"attention --reason duplicate", `{"groups":[{"reason":"duplicate","total":1,"facts":[{"fact":` + plainFact + `,"similar_to":` + oldFact + `,"similarity":0.95}]}]}`,
+			"Near-duplicates of older facts: 1\nArchive one of the two, or store a merged fact with --supersedes <fact-id> and archive the other. To keep both, verify both.\n" +
+				"1. [company:acme] Pool size is 20\n   id=" + someID + "\n   0.950 similar to: Pool size is 10\n   id=" + otherID + " tags=db\n   by=bob\n"},
 		"attention too early to tell": {"attention --reason unused", `{"uses_recorded_since":"2999-01-01T09:00:00Z","groups":[{"reason":"unused","total":0,"facts":[]}]}`,
 			"Unused for 90 days: none\n   punkd can't tell before 2999-04-01: it has recorded uses since 2999-01-01.\n"},
 		"store": {"store x", `{"fact":` + plainFact + `}`, "Stored " + someID + " [company:acme]: Pool size is 20\n"},
@@ -398,5 +401,36 @@ func TestTTLHoursLeft(t *testing.T) {
 		if (got == nil) != (want == 0) || (got != nil && *got != want) {
 			t.Errorf("%v left: got %v, want %d", left, got, want)
 		}
+	}
+}
+
+// The parts of the near-duplicates are put together, and limited as one.
+func TestAttentionInParts(t *testing.T) {
+	item := func(id, similarity string) string {
+		return `{"fact":{"id":"` + id + `","scope_type":"company"},"similar_to":` + oldFact + `,"similarity":` + similarity + `}`
+	}
+	run, requests := stubPunkd(t, nil, func(r request) (int, string) {
+		if !strings.Contains(r.uri, "after=") {
+			return http.StatusOK, `{"groups":[{"reason":"unused","total":0,"facts":[]},{"reason":"duplicate","total":3,"facts":[` + item(someID, "0.97") + `,` + item(someID, "0.91") + `],"next":"p&2"}]}`
+		}
+		return http.StatusOK, `{"groups":[{"reason":"duplicate","total":1,"facts":[` + item(otherID, "0.95") + `]}]}`
+	})
+	code, out, errOut := run("", "attention", "--limit", "2", "--json")
+	var res domain.AttentionResult
+	if err := json.Unmarshal([]byte(out), &res); code != 0 || err != nil || len(res.Groups) != 2 {
+		t.Fatalf("code %d, %v: %s%s", code, err, out, errOut)
+	}
+	g := res.Groups[1]
+	if g.Total != 4 || g.Next != "" || len(g.Facts) != 2 || g.Facts[0].Similarity != 0.97 || g.Facts[1].Similarity != 0.95 {
+		t.Errorf("got %+v, want 0.97 and 0.95 of 4", g)
+	}
+	if uri := (*requests)[1].uri; len(*requests) != 2 || !strings.Contains(uri, "after=p%262") || !strings.Contains(uri, "reason=duplicate") || !strings.Contains(uri, "limit=2") {
+		t.Errorf("requests: %+v", *requests)
+	}
+
+	// An answer that leads nowhere must not repeat forever.
+	run, _ = stubPunkd(t, nil, always(`{"groups":[{"reason":"duplicate","total":0,"facts":[],"next":"x"}]}`))
+	if code, _, errOut := run("", "attention"); code != 1 || !strings.Contains(errOut, "unexpected answer from punkd") {
+		t.Errorf("the same part again: code %d, %s", code, errOut)
 	}
 }

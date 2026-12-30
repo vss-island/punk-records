@@ -150,7 +150,7 @@ func (s *Store) prepare(ctx context.Context, onBranch bool) error {
 	if _, err := s.do(ctx, vectorAdd(probeSet, vector, "probe", []byte("{}"))...); err != nil {
 		return fmt.Errorf("store a vector at RESP_URL: %w", err)
 	}
-	if _, err := s.do(ctx, vectorSearch(probeSet, vector, 1, "1 == 1")...); err != nil {
+	if _, err := s.do(ctx, vectorSearch(probeSet, "FP32", vector, 1, "1 == 1")...); err != nil {
 		return fmt.Errorf("the server at RESP_URL can't search as the store needs; use Redis 8.2 or later, or Tortoise: %w", err)
 	}
 	return nil

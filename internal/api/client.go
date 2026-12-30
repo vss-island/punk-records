@@ -216,6 +216,12 @@ func (c *Client) Attention(ctx context.Context, input domain.AttentionInput) (*d
 	if input.Limit > 0 {
 		q.Set("limit", strconv.Itoa(input.Limit))
 	}
+	if input.MinSimilarity != nil {
+		q.Set("min_similarity", strconv.FormatFloat(*input.MinSimilarity, 'g', -1, 64))
+	}
+	if input.After != "" {
+		q.Set("after", input.After)
+	}
 	path := "/api/v1/facts/attention"
 	if encoded := q.Encode(); encoded != "" {
 		path += "?" + encoded

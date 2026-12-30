@@ -3,6 +3,8 @@
 package store
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"math"
 	"time"
@@ -73,6 +75,29 @@ type Verification struct {
 // FactRef names a fact of a company.
 type FactRef struct {
 	CompanyID, ID uuid.UUID
+}
+
+// SimilarOlderQuery asks for near-duplicates among the active, unexpired facts
+// in exactly Scope.
+type SimilarOlderQuery struct {
+	CompanyID uuid.UUID
+	Scope     domain.Scope
+	// Facts are the ones to compare with all those stored before them.
+	Facts         []uuid.UUID
+	MinSimilarity float64
+	// PerFact is the most similar facts returned for each of Facts.
+	PerFact int
+}
+
+// SimilarFact is a fact that says nearly the same as another one.
+type SimilarFact struct {
+	ID         uuid.UUID
+	Similarity float64
+}
+
+// OldestFirst orders facts by the time they were stored, then by ID.
+func OldestFirst(a, b domain.Fact) int {
+	return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), bytes.Compare(a.ID[:], b.ID[:]))
 }
 
 // DayOf returns the start of t's day in UTC, which is how uses are dated.
@@ -203,6 +228,14 @@ type Store interface {
 	// of at least 2, what it does with ScopeWideOnly. Both see one state of the
 	// store, so they never hold a fact and its replacement.
 	SearchWithScopeWide(ctx context.Context, query SearchQuery) (ranked, scopeWide []domain.ScoredFact, err error)
+
+	// SimilarOlder returns, for each of the query's facts, the facts older than
+	// it (see OldestFirst) that are similar enough, the most similar first, and
+	// equally similar ones newest first. Facts without any are left out, and so
+	// are those that aren't active, unexpired, and in the scope. Only facts
+	// embedded with the same model and dimension are compared. A store may miss
+	// some of a fact that has 1,000 similar ones or more.
+	SimilarOlder(ctx context.Context, query SimilarOlderQuery) (map[uuid.UUID][]SimilarFact, error)
 
 	// ListOtherEmbeddings returns up to limit facts of companyID that a search
 	// with this model and dimension misses, oldest first, and how many there are.

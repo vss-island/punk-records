@@ -92,7 +92,7 @@ func (s *Store) search(ctx context.Context, queries ...store.SearchQuery) ([][]d
 				return nil, fmt.Errorf("query needs a scope: %w", domain.ErrInvalidInput)
 			}
 			set := vectorSet(q.CompanyID, scope, q.Query.Model(), q.Query.Dim(), q.ScopeWideOnly)
-			commands = append(commands, vectorSearch(set, vector, min(perScope+maxTies, maxPage), match))
+			commands = append(commands, vectorSearch(set, "FP32", vector, min(perScope+maxTies, maxPage), match))
 		}
 	}
 	replies, err := s.readAll(ctx, commands)
@@ -140,11 +140,11 @@ func (s *Store) search(ctx context.Context, queries ...store.SearchQuery) ([][]d
 }
 
 // vectorSearch is the command that finds the vectors of set most similar to
-// vector. TRUTH makes Redis compare all of them, as Tortoise always does, because
+// target, which is a vector if kind is FP32 and the name of one if it is ELE. TRUTH makes Redis compare all of them, as Tortoise always does, because
 // a duplicate that a search misses is stored again (ADR-0011). There is no limit
 // to the distance, as EPSILON means another one in Redis 8.2.
-func vectorSearch(set string, vector []byte, count int, match string) []any {
-	return []any{"VSIM", set, "FP32", vector, "WITHSCORES", "WITHATTRIBS", "COUNT", count, "FILTER", match, "TRUTH"}
+func vectorSearch(set, kind string, target any, count int, match string) []any {
+	return []any{"VSIM", set, kind, target, "WITHSCORES", "WITHATTRIBS", "COUNT", count, "FILTER", match, "TRUTH"}
 }
 
 // parseHits reads the answer to VSIM: the name, score, and attributes of each

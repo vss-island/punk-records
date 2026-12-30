@@ -264,6 +264,7 @@ func TestFlagsReachPunkd(t *testing.T) {
 		{"list", "GET /api/v1/facts?company=acme&function=eng&limit=50&team=checkout", ""},
 		{"list --scope unit --tag db --limit 3 --offset 6", "GET /api/v1/facts?company=acme&function=eng&limit=3&offset=6&scope_type=unit&tag=db&team=checkout", ""},
 		{"attention", "GET /api/v1/facts/attention?company=acme&function=eng&limit=10&team=checkout", ""},
+		{"attention --min-similarity 0", "GET /api/v1/facts/attention?company=acme&function=eng&limit=10&min_similarity=0&team=checkout", ""},
 		{"attention --scope company --reason unused --limit 3", "GET /api/v1/facts/attention?company=acme&function=eng&limit=3&reason=unused&scope_type=company&team=checkout", ""},
 		{"get " + someID, "GET /api/v1/facts/" + someID + "?company=acme", ""},
 		{"archive " + someID, "POST /api/v1/facts/" + someID + "/archive?company=acme", ""},
