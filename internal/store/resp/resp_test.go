@@ -81,6 +81,7 @@ func TestStoredFormStaysTheSame(t *testing.T) {
 			`"confidence":1,"scope_wide":true,"status":"active","expires_at":"2026-12-28T02:02:03.000004005Z","embedding_model":"m","embedding_dim":2,` +
 			`"created_at":"2026-12-28T01:02:03.000004005Z","updated_at":"2026-12-28T01:02:03.000004005Z"},"replaces":"00000000-0000-0000-0000-000000000004"}`},
 		"key":        {factKey(f.CompanyID, f.ID), "punk/fact/" + company + "/00000000-0000-0000-0000-000000000001"},
+		"used":       {usedKey(f.CompanyID, f.ID) + " " + string(encode(at.Truncate(24*time.Hour))), "punk/used/" + company + "/00000000-0000-0000-0000-000000000001 \"2026-12-28T00:00:00Z\""},
 		"entries":    {strings.Join(names, " "), "punk/list/" + scope + "/proposed/" + newest + " punk/live/" + company + "/" + oldest + " punk/proposed/" + company + "/" + oldest},
 		"sets":       {strings.Join(vectorSets(f), " "), "punk/all/" + scope + "/2/m punk/wide/" + scope + "/2/m"},
 		"attributes": {string(attributesOf(f)), `{"status":"active","tags":["a","x+%22y%22"],"expires":1798423323000004,"verified":false}`},

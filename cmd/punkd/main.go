@@ -113,6 +113,19 @@ func run(logger *slog.Logger) error {
 
 	cancel()
 
+	// Searches only note which facts they used. This stops before the store is
+	// closed, also if the server stops with an error.
+	usesCtx, stopUses := context.WithCancel(context.Background())
+	usesSaved := make(chan struct{})
+	go func() {
+		defer close(usesSaved)
+		svc.KeepSavingUses(usesCtx, time.Minute, 5*time.Second)
+	}()
+	defer func() {
+		stopUses()
+		<-usesSaved
+	}()
+
 	// WriteTimeout is intentionally omitted because /mcp serves long-lived Streamable HTTP SSE streams.
 	httpSrv := &http.Server{
 		Addr:              cfg.ListenAddr,

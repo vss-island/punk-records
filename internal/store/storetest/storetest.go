@@ -55,6 +55,7 @@ func Run(t *testing.T, st store.Store) {
 	t.Run("ConcurrentReviewsHaveOneWinner", func(t *testing.T) { testConcurrentReviews(t, st) })
 	t.Run("APIKeys", func(t *testing.T) { testAPIKeys(t, st) })
 	t.Run("ReplaceEmbeddings", func(t *testing.T) { testReplaceEmbeddings(t, st) })
+	t.Run("Uses", func(t *testing.T) { testUses(t, st) })
 	t.Run("EqualScoresRankNewestFirst", func(t *testing.T) { testTieBreak(t, st) })
 	t.Run("InvalidAndExtremeQueries", func(t *testing.T) { testQueryEdgeCases(t, st) })
 	t.Run("BroadScopesDoNotCrowdOutNarrowOnes", func(t *testing.T) { testNoCrowding(t, st) })

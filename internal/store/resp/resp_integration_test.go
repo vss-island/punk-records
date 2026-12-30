@@ -190,6 +190,10 @@ func TestBranchInURL(t *testing.T) {
 		t.Skip("only Tortoise has branches")
 	}
 	co := newCompany(t, st)
+	old, err := st.InsertFact(t.Context(), companyFact(t, co, "on both", 1, 0), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	branch := "test-" + uuid.NewString()
 	if err := st.rdb.Do(t.Context(), "BRANCH.CREATE", branch).Err(); err != nil {
 		t.Fatal(err)
@@ -225,6 +229,20 @@ func TestBranchInURL(t *testing.T) {
 	wg.Wait()
 	if _, err := st.GetFact(t.Context(), co.ID, f.ID); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("on main: got %v, want ErrNotFound", err)
+	}
+
+	// Both use a fact, on different days, and the branch still merges.
+	shared := []store.FactRef{{CompanyID: co.ID, ID: old.ID}}
+	day := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
+	if err := errors.Join(onBranch.RecordUses(t.Context(), day, shared), st.RecordUses(t.Context(), day.AddDate(0, 0, 1), shared)); err != nil {
+		t.Fatal(err)
+	}
+	if since, err := onBranch.UsesRecordedSince(t.Context()); err != nil || time.Since(since) > time.Minute {
+		t.Errorf("uses recorded since %v on the branch, %v; want now, as it records none", since, err)
+	}
+	merged, err := st.rdb.Do(t.Context(), "BRANCH.MERGE", branch).Slice()
+	if err != nil || len(merged) == 0 || merged[0] != "MERGED" {
+		t.Errorf("BRANCH.MERGE = %v, %v; want MERGED", merged, err)
 	}
 	if err := st.rdb.Do(t.Context(), "BRANCH.DROP", branch).Err(); err != nil {
 		t.Fatal(err)

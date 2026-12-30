@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math/rand/v2"
+	"net/url"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -33,6 +34,8 @@ const (
 type Store struct {
 	rdb   *redis.Client
 	lists lists
+	// onBranch is whether this is a Tortoise branch other than main. See RecordUses.
+	onBranch bool
 }
 
 var _ store.Store = (*Store)(nil)
@@ -57,11 +60,21 @@ func New(ctx context.Context, rawURL string) (*Store, error) {
 		return nil, err
 	}
 	s := &Store{rdb: redis.NewClient(opts)}
-	if err := s.prepare(ctx); err != nil {
+	if err := s.prepare(ctx, userOf(rawURL)); err != nil {
 		_ = s.Close()
 		return nil, err
 	}
 	return s, nil
+}
+
+// userOf returns the user in a URL that parseURL took. parseURL clears it from
+// its options if there is no password.
+func userOf(rawURL string) string {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return ""
+	}
+	return u.User.Username()
 }
 
 // parseURL's errors leave the URL out, because it can hold a token.
@@ -95,7 +108,7 @@ func parseURL(rawURL string) (*redis.Options, error) {
 }
 
 // prepare checks the server and the format of what is stored there.
-func (s *Store) prepare(ctx context.Context) error {
+func (s *Store) prepare(ctx context.Context, user string) error {
 	if err := s.Ping(ctx); err != nil {
 		return fmt.Errorf("connect to the server at RESP_URL: %w", err)
 	}
@@ -103,8 +116,10 @@ func (s *Store) prepare(ctx context.Context) error {
 		return fmt.Errorf("the server at RESP_URL has no vector sets; use Redis 8.2 or later, or Tortoise: %w", err)
 	}
 	s.lists = scannedKeys{}
+	s.onBranch = user != "" && user != "main"
 	if _, err := s.do(ctx, s.lists.page(companyPrefix, "")...); err != nil {
 		s.lists = sortedSets{}
+		s.onBranch = false
 		if _, otherErr := s.do(ctx, s.lists.page(companyPrefix, "")...); otherErr != nil {
 			return fmt.Errorf("the server at RESP_URL can't list facts in order: %w", errors.Join(err, otherErr))
 		}
@@ -118,6 +133,11 @@ func (s *Store) prepare(ctx context.Context) error {
 	}
 	if stored != format {
 		return fmt.Errorf("the facts at RESP_URL are stored in format %q, and this punkd only reads %q; run the version of punkd that wrote them", stored, format)
+	}
+	if !s.onBranch {
+		if _, err := s.do(ctx, "SET", usedSinceKey, encode(time.Now().UTC()), "NX"); err != nil && !errors.Is(err, redis.Nil) {
+			return fmt.Errorf("write to the server at RESP_URL: %w", err)
+		}
 	}
 	// Redis reads the options of a search only if the set exists, and its first
 	// versions with vector sets lack some.

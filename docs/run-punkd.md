@@ -77,7 +77,7 @@ The URL can have a user, a password, and a database, as in `redis://user:passwor
 - **Moving facts**: `punkd` doesn't copy facts from one store to another. `punk export` and `punk import` do, but only active facts, and as new ones: they get new IDs and dates, and lose their history and verifications.
 - **Backups** are up to you, as with PostgreSQL.
 
-For Tortoise, use its port for Redis clients, 8089 by default. The user in the URL is the branch to work on, and the password is a token that can write: `redis://try-1:tortoise_...@localhost:8089`. Both are optional. Without a user, the branch is `main`.
+For Tortoise, use its port for Redis clients, 8089 by default. The user in the URL is the branch to work on, and the password is a token that can write: `redis://try-1:tortoise_...@localhost:8089`. Both are optional. Without a user, the branch is `main`. If a token is limited to another branch, name that branch in the URL too: `punkd` records the last day each fact was used on `main` only, as those dates would get in the way of a merge.
 
 ## Upgrade
 

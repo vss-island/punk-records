@@ -8,6 +8,7 @@ go_library(
         "org.go",
         "resp.go",
         "search.go",
+        "uses.go",
     ],
     visibility = ["//cmd/punkd:all"],
     deps = [

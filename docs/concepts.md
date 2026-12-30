@@ -53,6 +53,8 @@ A unit, function, or company fact stored with a [member key](run-punkd.md#who-ca
 
 Facts are `active` until they are **superseded** by a newer fact, **archived**, or pass their **expiry** (`ttl_hours`). Only active, unexpired facts show up in searches and listings; the others stay in the store, and reading a fact by its ID shows every version of it.
 
+`punkd` also records the last day each fact was **used**, which means that it was among the first three results of a search. It doesn't record who searched, or for what.
+
 ## Embeddings
 
 Each fact is stored with the embedding model that indexed it. Searches only compare facts embedded by the model `punkd` is running now, so switching models hides older facts until they are re-stored.
