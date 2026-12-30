@@ -138,26 +138,28 @@ func TestSearchAndListText(t *testing.T) {
 		}
 		callOK(t, s, "store_fact", map[string]any{"content": content, "tags": []string{"postgres"}, "confidence": 0.7, "ttl_hours": 24}, &stored)
 
+		type cutFact struct {
+			Content   string `json:"content"`
+			Truncated bool   `json:"content_truncated"`
+		}
 		var found struct {
 			Results []struct {
-				Fact struct {
-					Content   string `json:"content"`
-					Truncated bool   `json:"content_truncated"`
-				} `json:"fact"`
+				Fact cutFact `json:"fact"`
 			} `json:"results"`
 		}
 		var listed struct {
-			Facts []factOut `json:"facts"`
+			Facts []cutFact `json:"facts"`
 		}
 		texts := map[string]string{
 			"search_facts": callOK(t, s, "search_facts", map[string]any{"query": "checkout pool limit", "min_similarity": 0}, &found),
 			"list_facts":   callOK(t, s, "list_facts", map[string]any{}, &listed),
 		}
-		if len(found.Results) != 1 || !found.Results[0].Fact.Truncated || found.Results[0].Fact.Content != string([]rune(content)[:500]) {
+		want := cutFact{Content: string([]rune(content)[:500]), Truncated: true}
+		if len(found.Results) != 1 || found.Results[0].Fact != want {
 			t.Errorf("structured search output must have the first 500 characters, marked as cut: %+v", found)
 		}
-		if len(listed.Facts) != 1 || listed.Facts[0].Content != content {
-			t.Errorf("structured list output must keep the full content: %+v", listed)
+		if len(listed.Facts) != 1 || listed.Facts[0] != want {
+			t.Errorf("structured list output must have the first 500 characters, marked as cut: %+v", listed)
 		}
 		for tool, text := range texts {
 			if strings.Count(text, "\n") != 2 {
@@ -178,9 +180,10 @@ func TestSearchAndListText(t *testing.T) {
 	})
 }
 
-// Agents pay for every field of every result, so what a search returns of a
-// fact is spelled out here. A long fact must not make it larger.
-func TestSearchReturnsOnlyWhatAgentsNeed(t *testing.T) {
+// Agents pay for every field of every result, so what a search or a
+// listing returns of a fact is spelled out here. A long fact must not make it
+// larger.
+func TestSearchAndListReturnOnlyWhatAgentsNeed(t *testing.T) {
 	const perResult = 2000 // bytes, for ASCII content and the fields below
 	onBothBackends(t, func(t *testing.T, s *mcp.ClientSession) {
 		commit := strings.Repeat("a", 40)
@@ -198,21 +201,28 @@ func TestSearchReturnsOnlyWhatAgentsNeed(t *testing.T) {
 		var found struct {
 			Results []map[string]any `json:"results"`
 		}
+		var listed struct {
+			Facts []map[string]any `json:"facts"`
+		}
 		callOK(t, s, "search_facts", map[string]any{"query": "checkout pool limit", "min_similarity": 0}, &found)
-		if len(found.Results) != 1 {
-			t.Fatalf("got %d results, want 1", len(found.Results))
+		callOK(t, s, "list_facts", map[string]any{}, &listed)
+		if len(found.Results) != 1 || len(listed.Facts) != 1 {
+			t.Fatalf("got %d results and %d listed facts, want 1 of each", len(found.Results), len(listed.Facts))
 		}
 		fact, _ := found.Results[0]["fact"].(map[string]any)
-		got := slices.Sorted(maps.Keys(fact))
 		want := []string{
 			"confidence", "content", "content_truncated", "created_at", "created_by", "expires_at", "id",
 			"last_verified_at", "last_verified_commits", "scope_slug", "scope_type", "scope_wide", "source_agent", "sources", "tags",
 		}
-		if !slices.Equal(got, want) {
-			t.Errorf("fields = %v\nwant     %v", got, want)
+		for tool, fact := range map[string]map[string]any{"search_facts": fact, "list_facts": listed.Facts[0]} {
+			if got := slices.Sorted(maps.Keys(fact)); !slices.Equal(got, want) {
+				t.Errorf("%s: fields = %v\nwant     %v", tool, got, want)
+			}
 		}
-		if raw, err := json.Marshal(found.Results[0]); err != nil || len(raw) > perResult {
-			t.Errorf("a result takes %d bytes (%v), want at most %d", len(raw), err, perResult)
+		for tool, entry := range map[string]map[string]any{"search_facts": found.Results[0], "list_facts": listed.Facts[0]} {
+			if raw, err := json.Marshal(entry); err != nil || len(raw) > perResult {
+				t.Errorf("%s: an entry takes %d bytes (%v), want at most %d", tool, len(raw), err, perResult)
+			}
 		}
 	})
 }

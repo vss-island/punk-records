@@ -2,6 +2,12 @@
 
 Each release has a section here, headed by its tag. [The release workflow](https://github.com/vss-island/punk-records/blob/main/.github/workflows/release-binaries.yml) copies that section into the GitHub Release, so links must be absolute.
 
+## v0.6.0
+
+### Changed
+
+- **Listing facts over MCP costs agents fewer tokens.** The structured output of `list_facts` now shows each fact the way `search_facts` has since v0.5.0: the first 500 characters, marked `content_truncated` when there is more, without the summary, metadata, status, session, embedding, update time, review, verifier, the ID of the fact it replaced, and internal organization IDs. `get_fact` still returns all of it. A list of 50 typical short facts takes 38% less space, and one of 50 facts of 4,000 characters takes 81% less. REST, `punk list`, and `punk export` are unchanged. A program that reads those fields from `list_facts` should call `get_fact` or use REST. See [ADR-0030](https://github.com/vss-island/punk-records/blob/main/docs/adr/0030-smaller-fact-lists-over-mcp.md).
+
 ## v0.5.0
 
 ### Added

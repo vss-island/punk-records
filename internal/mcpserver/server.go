@@ -273,10 +273,10 @@ type searchFactsArgs struct {
 	Function      string   `json:"function,omitempty" jsonschema:"Function slug override"`
 }
 
-// searchFactDTO is what search_facts returns of a fact. Some clients give the
-// model only the structured output, so it carries what an agent needs to pick
-// and judge a fact, and get_fact returns the rest.
-type searchFactDTO struct {
+// briefFactDTO is what search_facts and list_facts return of a fact. Some
+// clients give the model only the structured output, so it carries what an agent
+// needs to pick and judge a fact, and get_fact returns the rest.
+type briefFactDTO struct {
 	ID                  string            `json:"id"`
 	ScopeType           string            `json:"scope_type"`
 	ScopeSlug           string            `json:"scope_slug,omitempty"`
@@ -296,11 +296,11 @@ type searchFactDTO struct {
 }
 
 type searchResultDTO struct {
-	Fact               searchFactDTO `json:"fact"`
-	Similarity         float64       `json:"similarity"`
-	ScopeWeight        float64       `json:"scope_weight"`
-	VerificationWeight float64       `json:"verification_weight"`
-	FinalScore         float64       `json:"final_score"`
+	Fact               briefFactDTO `json:"fact"`
+	Similarity         float64      `json:"similarity"`
+	ScopeWeight        float64      `json:"scope_weight"`
+	VerificationWeight float64      `json:"verification_weight"`
+	FinalScore         float64      `json:"final_score"`
 }
 
 type searchFactsOut struct {
@@ -308,30 +308,34 @@ type searchFactsOut struct {
 	Count   int               `json:"count"`
 }
 
+func toBriefFactDTO(fact domain.Fact) briefFactDTO {
+	f := toFactDTO(fact)
+	content, truncated := cutContent(f.Content)
+	return briefFactDTO{
+		ID:                  f.ID,
+		ScopeType:           f.ScopeType,
+		ScopeSlug:           f.ScopeSlug,
+		Content:             content,
+		ContentTruncated:    truncated,
+		Tags:                f.Tags,
+		SourceAgent:         f.SourceAgent,
+		CreatedBy:           f.CreatedBy,
+		CreatedByKey:        f.CreatedByKey,
+		Confidence:          f.Confidence,
+		ScopeWide:           f.ScopeWide,
+		ExpiresAt:           f.ExpiresAt,
+		CreatedAt:           f.CreatedAt,
+		Sources:             f.Sources,
+		LastVerifiedAt:      f.LastVerifiedAt,
+		LastVerifiedCommits: f.LastVerifiedCommits,
+	}
+}
+
 func toSearchResultDTOs(items []domain.ScoredFact) []searchResultDTO {
 	out := make([]searchResultDTO, 0, len(items))
 	for _, it := range items {
-		f := toFactDTO(it.Fact)
-		content, truncated := cutContent(f.Content)
 		out = append(out, searchResultDTO{
-			Fact: searchFactDTO{
-				ID:                  f.ID,
-				ScopeType:           f.ScopeType,
-				ScopeSlug:           f.ScopeSlug,
-				Content:             content,
-				ContentTruncated:    truncated,
-				Tags:                f.Tags,
-				SourceAgent:         f.SourceAgent,
-				CreatedBy:           f.CreatedBy,
-				CreatedByKey:        f.CreatedByKey,
-				Confidence:          f.Confidence,
-				ScopeWide:           f.ScopeWide,
-				ExpiresAt:           f.ExpiresAt,
-				CreatedAt:           f.CreatedAt,
-				Sources:             f.Sources,
-				LastVerifiedAt:      f.LastVerifiedAt,
-				LastVerifiedCommits: f.LastVerifiedCommits,
-			},
+			Fact:               toBriefFactDTO(it.Fact),
 			Similarity:         it.Similarity,
 			ScopeWeight:        it.ScopeWeight,
 			VerificationWeight: it.VerificationWeight,
@@ -493,15 +497,15 @@ type listFactsArgs struct {
 }
 
 type listFactsOut struct {
-	Facts []factDTO `json:"facts"`
-	Count int       `json:"count"`
+	Facts []briefFactDTO `json:"facts"`
+	Count int            `json:"count"`
 }
 
 func registerListFacts(server *mcp.Server, backend Backend, defaults domain.CallerContext) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "list_facts",
 		Title:       "List Facts",
-		Description: "List active facts in an organizational scope (defaults to team).",
+		Description: "List active facts in an organizational scope (defaults to team), newest first. Long content is cut to its first 500 characters; get_fact returns all of it, and the fields left out here, such as summary and metadata.",
 		Annotations: &mcp.ToolAnnotations{
 			Title:          "List Facts",
 			ReadOnlyHint:   true,
@@ -527,14 +531,14 @@ func registerListFacts(server *mcp.Server, backend Backend, defaults domain.Call
 		}
 
 		var sb strings.Builder
-		dtos := make([]factDTO, 0, len(facts))
+		dtos := make([]briefFactDTO, 0, len(facts))
 		if len(facts) == 0 {
 			sb.WriteString("No active facts found.")
 		} else {
 			fmt.Fprintf(&sb, "Listed %d fact(s). %s\n", len(facts), factsNotice)
 			for i, f := range facts {
 				sb.WriteString(factLine(i+1, f, ""))
-				dtos = append(dtos, toFactDTO(f))
+				dtos = append(dtos, toBriefFactDTO(f))
 			}
 		}
 
