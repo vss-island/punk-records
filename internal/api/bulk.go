@@ -11,7 +11,7 @@ import (
 )
 
 // batchTimeout bounds one batch request from Client. Embedding a batch of long
-// facts with a large model on a CPU takes more than its usual 30 seconds.
+// facts with a large model on a CPU can take longer than clientTimeout.
 const batchTimeout = 5 * time.Minute
 
 type storeFactsReq struct {

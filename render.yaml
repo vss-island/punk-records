@@ -1,0 +1,27 @@
+# Render Blueprint: punkd on Render's free plan. See docs/free-hosting.md.
+services:
+  - type: web
+    name: punk-records
+    runtime: image
+    image:
+      url: ghcr.io/vss-island/punk-records:latest
+    plan: free
+    region: frankfurt
+    # Not /readyz: it asks the database every few seconds, so a free Neon
+    # database would never sleep and would use up its monthly hours.
+    healthCheckPath: /healthz
+    envVars:
+      - key: PUNK_ADDR
+        value: ":10000"
+      - key: PUNK_STORAGE
+        value: postgres
+      - key: EMBEDDING_PROVIDER
+        value: gemini
+      # punkd's own key, which opens everything.
+      - key: PUNK_API_KEY
+        generateValue: true
+      # Render asks for these two when you create the Blueprint.
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
