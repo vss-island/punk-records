@@ -11,8 +11,8 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/vss96/punk-records/internal/domain"
-	"github.com/vss96/punk-records/internal/orgsync"
+	"github.com/vss-island/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/orgsync"
 )
 
 //go:embed data/org.yaml data/*.jsonl

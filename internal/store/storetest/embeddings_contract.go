@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/vss96/punk-records/internal/domain"
-	"github.com/vss96/punk-records/internal/store"
+	"github.com/vss-island/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/store"
 )
 
 // Facts embedded with another model are listed, and found once their embedding

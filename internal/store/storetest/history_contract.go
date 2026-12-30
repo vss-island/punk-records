@@ -9,8 +9,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
-	"github.com/vss96/punk-records/internal/domain"
-	"github.com/vss96/punk-records/internal/store"
+	"github.com/vss-island/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/store"
 )
 
 // Every fact of a chain of replacements has the same history, however the

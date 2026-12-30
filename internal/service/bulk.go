@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/vss96/punk-records/internal/domain"
-	"github.com/vss96/punk-records/internal/embedder"
+	"github.com/vss-island/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/embedder"
 )
 
 // StoreFacts stores inputs in order, each as StoreFact would, but embeds as

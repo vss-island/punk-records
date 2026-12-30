@@ -1,35 +1,42 @@
 # Changelog
 
-Each release has a section here, headed by its tag. [The release workflow](https://github.com/vss96/punk-records/blob/main/.github/workflows/release-binaries.yml) copies that section into the GitHub Release, so links must be absolute.
+Each release has a section here, headed by its tag. [The release workflow](https://github.com/vss-island/punk-records/blob/main/.github/workflows/release-binaries.yml) copies that section into the GitHub Release, so links must be absolute.
 
 ## v0.5.0
 
 ### Added
 
-- **See how a fact changed.** `get_fact`, `punk get`, and `GET /api/v1/facts/{id}` now show a fact's history: every version from the oldest to the current one, with what each said, when, and by whom. Before, a replaced fact only named its replacement, and nothing led back to what a fact had replaced. Facts replaced before this release have a history too. Upgrade `punkd` to get it; an older `punk` or `punk-mcp` just doesn't show it. [ADR-0028](https://github.com/vss96/punk-records/blob/main/docs/adr/0028-fact-history.md) has the details.
+- **See how a fact changed.** `get_fact`, `punk get`, and `GET /api/v1/facts/{id}` now show a fact's history: every version from the oldest to the current one, with what each said, when, and by whom. Before, a replaced fact only named its replacement, and nothing led back to what a fact had replaced. Facts replaced before this release have a history too. Upgrade `punkd` to get it; an older `punk` or `punk-mcp` just doesn't show it. [ADR-0028](https://github.com/vss-island/punk-records/blob/main/docs/adr/0028-fact-history.md) has the details.
 
-- **Choose Redis or Tortoise as the store (experimental).** `punkd` can now keep facts in a server that speaks the Redis protocol and has vector sets, instead of PostgreSQL: set `RESP_URL`, or `resp` in the Helm chart. It is tested on Redis 8.2.0 and 8.12.2, and on [Tortoise](https://github.com/vss96/tortoise-datastore), which has no release yet. Use PostgreSQL for facts you can't lose. Nothing changes if you don't set it. See [Use Redis or Tortoise instead of PostgreSQL](https://vss96.github.io/punk-records/run-punkd#use-redis-or-tortoise-instead-of-postgresql).
+- **Choose Redis or Tortoise as the store (experimental).** `punkd` can now keep facts in a server that speaks the Redis protocol and has vector sets, instead of PostgreSQL: set `RESP_URL`, or `resp` in the Helm chart. It is tested on Redis 8.2.0 and 8.12.2, and on [Tortoise](https://github.com/vss-island/tortoise-datastore), which has no release yet. Use PostgreSQL for facts you can't lose. Nothing changes if you don't set it. See [Use Redis or Tortoise instead of PostgreSQL](https://vss-island.github.io/punk-records/run-punkd#use-redis-or-tortoise-instead-of-postgresql).
 
 ### Changed
 
-- **Searches over MCP cost agents fewer tokens.** Some clients, such as Codex and VS Code, give the model a search's structured output, which held every fact in full. It now has the first 500 characters of a fact, marked `content_truncated` when there is more, and leaves out the summary, metadata, status, session, embedding, update time, review, verifier, the ID of the fact it replaced, and internal organization IDs. `get_fact` still returns all of it. Ten typical short facts take a third less space, and ten facts of 4,000 characters take 79% less. REST and `punk search` are unchanged. A program that reads those fields from `search_facts` should call `get_fact` or use REST. See [ADR-0027](https://github.com/vss96/punk-records/blob/main/docs/adr/0027-smaller-search-results-over-mcp.md).
+- **Searches over MCP cost agents fewer tokens.** Some clients, such as Codex and VS Code, give the model a search's structured output, which held every fact in full. It now has the first 500 characters of a fact, marked `content_truncated` when there is more, and leaves out the summary, metadata, status, session, embedding, update time, review, verifier, the ID of the fact it replaced, and internal organization IDs. `get_fact` still returns all of it. Ten typical short facts take a third less space, and ten facts of 4,000 characters take 79% less. REST and `punk search` are unchanged. A program that reads those fields from `search_facts` should call `get_fact` or use REST. See [ADR-0027](https://github.com/vss-island/punk-records/blob/main/docs/adr/0027-smaller-search-results-over-mcp.md).
+- **The project moved from `vss96` to `vss-island`.** Binaries still come from the [releases page](https://github.com/vss-island/punk-records/releases), but the Go module, the container image, and the Helm chart have new addresses. The old ones stop at v0.4.0, so `latest` there won't bring you this release. See the upgrade steps below.
+
+### Upgrading from v0.4.0
+
+- **Go**: run `go install github.com/vss-island/punk-records/cmd/punk@latest`, and the same for `punk-mcp` and `punkd`. The new path has no working version before v0.5.0.
+- **Image**: use `ghcr.io/vss-island/punk-records`. With Docker Compose, update your checkout before you run `docker compose pull`, and change `PUNK_IMAGE` if you set it.
+- **Helm**: run `helm upgrade` with `oci://ghcr.io/vss-island/charts/punk-records`. If your values set `image.repository` to the old address, change it too.
 
 ## v0.4.0
 
 ### Added
 
-- **`punk reembed`** makes facts searchable again after you change the embedding model. They keep their IDs, history, and verifications. [ADR-0023](https://github.com/vss96/punk-records/blob/main/docs/adr/0023-batches-and-reembedding.md) has the details.
-- **A Helm chart** to run `punkd` on Kubernetes, with your own PostgreSQL or one it starts for you: `oci://ghcr.io/vss96/charts/punk-records`. See [Run punkd on Kubernetes](https://vss96.github.io/punk-records/kubernetes).
+- **`punk reembed`** makes facts searchable again after you change the embedding model. They keep their IDs, history, and verifications. [ADR-0023](https://github.com/vss-island/punk-records/blob/main/docs/adr/0023-batches-and-reembedding.md) has the details.
+- **A Helm chart** to run `punkd` on Kubernetes, with your own PostgreSQL or one it starts for you: `oci://ghcr.io/vss96/charts/punk-records`. See [Run punkd on Kubernetes](https://vss-island.github.io/punk-records/kubernetes).
 - **`punk get <fact-id>`** shows one fact, with its status, sources, and replacement.
-- **General rules are easier to find in large teams.** In a team with thousands of facts, those about single services used to hide the general ones. Agents can now mark a fact as `scope_wide` when it answers general questions about its team, unit, function, or company, and when a search's results fill its limit, every second result is a marked fact while there are any. In a test with 2,500 facts in one team, one search had the right fact in its top five for 52 of 53 questions instead of 41. Existing facts are not marked, so their searches stay as they are. Upgrade `punkd` before `punk` and `punk-mcp`: an older `punkd` rejects marked facts, an older `punk import` rejects files that contain them, and an older `punk export` leaves the marks out without a warning. See [Mark general facts](https://vss96.github.io/punk-records/guide#mark-general-facts) and [ADR-0025](https://github.com/vss96/punk-records/blob/main/docs/adr/0025-places-for-scope-wide-facts.md).
+- **General rules are easier to find in large teams.** In a team with thousands of facts, those about single services used to hide the general ones. Agents can now mark a fact as `scope_wide` when it answers general questions about its team, unit, function, or company, and when a search's results fill its limit, every second result is a marked fact while there are any. In a test with 2,500 facts in one team, one search had the right fact in its top five for 52 of 53 questions instead of 41. Existing facts are not marked, so their searches stay as they are. Upgrade `punkd` before `punk` and `punk-mcp`: an older `punkd` rejects marked facts, an older `punk import` rejects files that contain them, and an older `punk export` leaves the marks out without a warning. See [Mark general facts](https://vss-island.github.io/punk-records/guide#mark-general-facts) and [ADR-0025](https://github.com/vss-island/punk-records/blob/main/docs/adr/0025-places-for-scope-wide-facts.md).
 - **`punk doctor` checks search**, so it now fails when the embedding provider is down. Before, every line said `[OK]` while nothing could be stored or found. It also warns when `punkd` and `punk` are different releases, using the new `GET /api/v1/version`.
 
 ### Changed
 
 - **Faster imports with hosted embedding providers.** In a test with a simulated provider that takes 150 ms per request, importing 320 facts took 9 seconds instead of 64. With Ollama on a CPU, expect little change. The new `punk import` needs a `punkd` of this release, so upgrade `punkd` first.
-- **Faster searches of large scopes.** In a test with 10,000 facts in one team, a search took 7 ms in PostgreSQL instead of 61 ms. Teams with up to 2,500 facts get exact results. `punkd` now sets PostgreSQL's `random_page_cost` to 1.1 on its own connections, unless you set it yourself. [ADR-0022](https://github.com/vss96/punk-records/blob/main/docs/adr/0022-planner-cost-for-the-hnsw-index.md) has the measurements.
-- **Searches of large teams miss fewer facts.** Teams with more than 2,500 facts are searched through an approximate index. In a test with 40,000 facts in one team, it now returns 95% of what an exact search would, instead of 77%, and a search takes 22 ms instead of 14. A busy server answers fewer such searches: 40% fewer in that test, and up to 75% fewer in another. `punkd` sets pgvector's `hnsw.ef_search` to 400 on its own connections, unless you set it yourself, so set a lower value if throughput matters more. [ADR-0026](https://github.com/vss96/punk-records/blob/main/docs/adr/0026-wider-hnsw-search.md) has the measurements.
-- **Faster duplicate checks.** Storing a fact looks for near-duplicates in its scope first. That now takes about half the time, as do searches of teams with up to 2,500 facts, and a server with several callers at once can do four to five times as many in teams of 1,000 to 10,000. It applies to facts stored from now on. To convert older ones, see [Speed up older facts](https://vss96.github.io/punk-records/run-punkd#speed-up-older-facts). [ADR-0024](https://github.com/vss96/punk-records/blob/main/docs/adr/0024-embeddings-in-the-row.md) has the measurements.
+- **Faster searches of large scopes.** In a test with 10,000 facts in one team, a search took 7 ms in PostgreSQL instead of 61 ms. Teams with up to 2,500 facts get exact results. `punkd` now sets PostgreSQL's `random_page_cost` to 1.1 on its own connections, unless you set it yourself. [ADR-0022](https://github.com/vss-island/punk-records/blob/main/docs/adr/0022-planner-cost-for-the-hnsw-index.md) has the measurements.
+- **Searches of large teams miss fewer facts.** Teams with more than 2,500 facts are searched through an approximate index. In a test with 40,000 facts in one team, it now returns 95% of what an exact search would, instead of 77%, and a search takes 22 ms instead of 14. A busy server answers fewer such searches: 40% fewer in that test, and up to 75% fewer in another. `punkd` sets pgvector's `hnsw.ef_search` to 400 on its own connections, unless you set it yourself, so set a lower value if throughput matters more. [ADR-0026](https://github.com/vss-island/punk-records/blob/main/docs/adr/0026-wider-hnsw-search.md) has the measurements.
+- **Faster duplicate checks.** Storing a fact looks for near-duplicates in its scope first. That now takes about half the time, as do searches of teams with up to 2,500 facts, and a server with several callers at once can do four to five times as many in teams of 1,000 to 10,000. It applies to facts stored from now on. To convert older ones, see [Speed up older facts](https://vss-island.github.io/punk-records/run-punkd#speed-up-older-facts). [ADR-0024](https://github.com/vss-island/punk-records/blob/main/docs/adr/0024-embeddings-in-the-row.md) has the measurements.
 - **Docker Compose runs the released image** instead of compiling `punkd`. To run your checkout, add `--build`. To upgrade, run `docker compose pull` first.
 - **A failing embedding provider is `503`**, with a message that says so, instead of `500 internal server error`. The details stay in `punkd`'s log, for MCP over HTTP too. Those tool errors used to show the provider's address.
 - **Imports wait out a provider's rate limit**, trying each embedding request up to three more times.
@@ -42,8 +49,8 @@ Each release has a section here, headed by its tag. [The release workflow](https
 
 ### Added
 
-- **Keys for each team.** `punk keys create checkout-agents --team checkout` makes a key that can read all of the company's facts and change only that team's. A maintainer key can also change unit, function, and company facts, which reach every team they apply to, and an admin key can do everything. Facts record the name of the key they were written with. See [Give each team a key](https://vss96.github.io/punk-records/run-punkd#give-each-team-a-key) and [ADR-0021](https://github.com/vss96/punk-records/blob/v0.3.0/docs/adr/0021-team-keys-and-fact-review.md).
-- **Review for wider facts.** A unit, function, or company fact stored with a member key is only proposed: searches leave it out until someone with a maintainer key approves it with `punk review`. See [Review wider facts](https://vss96.github.io/punk-records/run-punkd#review-wider-facts).
+- **Keys for each team.** `punk keys create checkout-agents --team checkout` makes a key that can read all of the company's facts and change only that team's. A maintainer key can also change unit, function, and company facts, which reach every team they apply to, and an admin key can do everything. Facts record the name of the key they were written with. See [Give each team a key](https://vss-island.github.io/punk-records/run-punkd#give-each-team-a-key) and [ADR-0021](https://github.com/vss-island/punk-records/blob/v0.3.0/docs/adr/0021-team-keys-and-fact-review.md).
+- **Review for wider facts.** A unit, function, or company fact stored with a member key is only proposed: searches leave it out until someone with a maintainer key approves it with `punk review`. See [Review wider facts](https://vss-island.github.io/punk-records/run-punkd#review-wider-facts).
 - Facts that contain a Punk Records key are rejected, like those with other credentials.
 
 ### Changed
@@ -58,20 +65,20 @@ Nothing changes until you create a key: `PUNK_API_KEY` still opens everything, a
 
 ### Changed
 
-- **Agents are asked to search before any change, even of a single value**, and to search again in other words if nothing fits. The instructions `punkd` and `punk-mcp` send used to ask only before a "non-trivial task". In a small test, agents then missed a recorded rule in 3 of 12 small requests that broke one, and in none with the new wording. If you copied the [suggested instructions](https://vss96.github.io/punk-records/guide#suggested-agent-instructions) into your `CLAUDE.md` or `AGENTS.md`, copy them again. [ADR-0020](https://github.com/vss96/punk-records/blob/v0.2.1/docs/adr/0020-search-before-every-change.md) has the details.
+- **Agents are asked to search before any change, even of a single value**, and to search again in other words if nothing fits. The instructions `punkd` and `punk-mcp` send used to ask only before a "non-trivial task". In a small test, agents then missed a recorded rule in 3 of 12 small requests that broke one, and in none with the new wording. If you copied the [suggested instructions](https://vss-island.github.io/punk-records/guide#suggested-agent-instructions) into your `CLAUDE.md` or `AGENTS.md`, copy them again. [ADR-0020](https://github.com/vss-island/punk-records/blob/v0.2.1/docs/adr/0020-search-before-every-change.md) has the details.
 
 ## v0.2.0
 
 ### Changed
 
-- **Ollama's default model is now `embeddinggemma`** instead of `nomic-embed-text`. On the project's own test set, the right fact comes first for 86% of queries instead of 68%, at the same speed on CPU and with the same vector size. If you use Ollama without naming a model, read the upgrade step below. [ADR-0019](https://github.com/vss96/punk-records/blob/v0.2.0/docs/adr/0019-embeddinggemma-as-default-ollama-model.md) has the comparison.
+- **Ollama's default model is now `embeddinggemma`** instead of `nomic-embed-text`. On the project's own test set, the right fact comes first for 86% of queries instead of 68%, at the same speed on CPU and with the same vector size. If you use Ollama without naming a model, read the upgrade step below. [ADR-0019](https://github.com/vss-island/punk-records/blob/v0.2.0/docs/adr/0019-embeddinggemma-as-default-ollama-model.md) has the comparison.
   - It is a 621 MB download instead of 274 MB, and needs Ollama 0.11.10 or newer.
   - It is under the [Gemma Terms of Use](https://ai.google.dev/gemma/terms), not an open source license.
   - It recognizes fewer reworded duplicates at the current threshold: 21% of test pairs, against 57%.
 
 ### Added
 
-- **`make eval`**, for contributors, scores search quality with any supported embedding model on a fixed set of facts and queries. See [Scoring search quality](https://github.com/vss96/punk-records/blob/v0.2.0/docs/testing.md#scoring-search-quality).
+- **`make eval`**, for contributors, scores search quality with any supported embedding model on a fixed set of facts and queries. See [Scoring search quality](https://github.com/vss-island/punk-records/blob/v0.2.0/docs/testing.md#scoring-search-quality).
 
 ### Upgrading from v0.1.0
 
@@ -91,17 +98,17 @@ The first tagged release of Punk Records, a shared, searchable memory for agent 
 
 ### Install
 
-- **Binaries** for Linux, macOS, and Windows are attached to the [GitHub Release](https://github.com/vss96/punk-records/releases/tag/v0.1.0), with `checksums.txt`.
+- **Binaries** for Linux, macOS, and Windows are attached to the [GitHub Release](https://github.com/vss-island/punk-records/releases/tag/v0.1.0), with `checksums.txt`.
 - **Image**: `ghcr.io/vss96/punk-records:0.1.0`, for `linux/amd64` and `linux/arm64`. The image tag has no `v`.
 - **Go**: `go install github.com/vss96/punk-records/cmd/punk@v0.1.0`, and the same for `punk-mcp` and `punkd`.
 
-The [documentation](https://vss96.github.io/punk-records/) covers setup.
+The [documentation](https://vss-island.github.io/punk-records/) covers setup.
 
 ### Upgrading from an earlier build
 
 This applies if you already run Punk Records from a source checkout.
 
 1. **Back up the database.** `punkd` applies pending migrations when it starts, and there are no down migrations. Migration `002` adds an index, and `003` adds five columns to `facts` for sources and verification. Existing facts are kept, and start with no sources and unverified. Migrations and the vector index have 20 seconds in total, after which `punkd` exits with an error.
-2. **If you use Ollama, decide on `OLLAMA_TASK_PROMPTS` before you start the new `punkd`.** Models such as `nomic-embed-text` (the default) now get the prompts they were trained with, and their facts are stored under a new model name, such as `nomic-embed-text+prompts-v1`. Facts stored without prompts no longer appear in searches or duplicate checks, though they are still listed. Set `OLLAMA_TASK_PROMPTS=false` to keep using them. `all-minilm`, `bge-m3`, and other models without prompts are not affected. See [ADR-0013](https://github.com/vss96/punk-records/blob/v0.1.0/docs/adr/0013-ollama-task-prompts-and-prompted-model-labels.md).
+2. **If you use Ollama, decide on `OLLAMA_TASK_PROMPTS` before you start the new `punkd`.** Models such as `nomic-embed-text` (the default) now get the prompts they were trained with, and their facts are stored under a new model name, such as `nomic-embed-text+prompts-v1`. Facts stored without prompts no longer appear in searches or duplicate checks, though they are still listed. Set `OLLAMA_TASK_PROMPTS=false` to keep using them. `all-minilm`, `bge-m3`, and other models without prompts are not affected. See [ADR-0013](https://github.com/vss-island/punk-records/blob/v0.1.0/docs/adr/0013-ollama-task-prompts-and-prompted-model-labels.md).
 3. **Upgrade `punkd` before `punk-mcp` and `punk`.** An older `punkd` rejects a fact with `sources` (`400`) and doesn't have the verify endpoint (`404`).
 4. **Check that clients can still reach `punkd`.** Without `PUNK_API_KEY`, it now listens on `127.0.0.1` unless `PUNK_ADDR` says otherwise. Docker Compose publishes its ports on `127.0.0.1` too; to open `punkd` to other machines, set `PUNK_API_KEY` and `PUNK_BIND=0.0.0.0`.

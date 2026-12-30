@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vss96/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/domain"
 )
 
 // remote is a provider reached over HTTP, for the tests that hold for all of them.

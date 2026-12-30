@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/vss96/punk-records/internal/domain"
-	"github.com/vss96/punk-records/internal/store"
+	"github.com/vss-island/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/store"
 )
 
 // Two proposals to replace one fact are each approved several times at once.

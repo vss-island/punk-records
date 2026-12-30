@@ -11,7 +11,7 @@ test-resp-url = ""
 
 [Plugin "go"]
 Target = //plugins:go
-ImportPath = github.com/vss96/punk-records
+ImportPath = github.com/vss-island/punk-records
 GoTool = //third_party/go:toolchain|go
 ModFile = //:gomod
 

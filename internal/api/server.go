@@ -16,9 +16,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/vss96/punk-records/internal/domain"
-	"github.com/vss96/punk-records/internal/service"
-	"github.com/vss96/punk-records/internal/version"
+	"github.com/vss-island/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/service"
+	"github.com/vss-island/punk-records/internal/version"
 )
 
 const maxRequestBodyBytes = 2 << 20

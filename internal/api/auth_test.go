@@ -6,10 +6,10 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/vss96/punk-records/internal/domain"
-	"github.com/vss96/punk-records/internal/embedder"
-	"github.com/vss96/punk-records/internal/service"
-	"github.com/vss96/punk-records/internal/store/memory"
+	"github.com/vss-island/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/embedder"
+	"github.com/vss-island/punk-records/internal/service"
+	"github.com/vss-island/punk-records/internal/store/memory"
 )
 
 const rootKey = "root key" // PUNK_API_KEY may hold a space

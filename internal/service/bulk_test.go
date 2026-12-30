@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vss96/punk-records/internal/domain"
-	"github.com/vss96/punk-records/internal/embedder"
+	"github.com/vss-island/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/embedder"
 )
 
 // pickyEmbedder fails for texts that contain "refused", and finishes earlier

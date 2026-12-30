@@ -8,7 +8,7 @@
 People who run Punk Records should be able to choose a store other than PostgreSQL. Several servers speak the Redis protocol, RESP. Two of them have the same commands for sets of vectors with attributes, and the same transactions (`WATCH`, `MULTI`, `EXEC`):
 
 - **Redis**, since version 8.
-- **[Tortoise](https://github.com/vss96/tortoise-datastore)**, a data store for AI agents with cheap branches. It has no release yet, and its vector search is in a pull request that may still change.
+- **[Tortoise](https://github.com/vss-island/tortoise-datastore)**, a data store for AI agents with cheap branches. It has no release yet, and its vector search is in a pull request that may still change.
 
 ## Decision
 

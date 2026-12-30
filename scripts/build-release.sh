@@ -18,12 +18,12 @@ case "${OUT_DIR}" in
     ;;
 esac
 
-LDFLAGS="-s -w -X github.com/vss96/punk-records/internal/version.Version=${VERSION}"
+LDFLAGS="-s -w -X github.com/vss-island/punk-records/internal/version.Version=${VERSION}"
 if [[ -n "${COMMIT}" ]]; then
-  LDFLAGS="${LDFLAGS} -X github.com/vss96/punk-records/internal/version.Commit=${COMMIT}"
+  LDFLAGS="${LDFLAGS} -X github.com/vss-island/punk-records/internal/version.Commit=${COMMIT}"
 fi
 if [[ -n "${DATE}" ]]; then
-  LDFLAGS="${LDFLAGS} -X github.com/vss96/punk-records/internal/version.Date=${DATE}"
+  LDFLAGS="${LDFLAGS} -X github.com/vss-island/punk-records/internal/version.Date=${DATE}"
 fi
 
 rm -rf "${OUT_DIR}"

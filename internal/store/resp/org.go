@@ -10,8 +10,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
-	"github.com/vss96/punk-records/internal/domain"
-	"github.com/vss96/punk-records/internal/store"
+	"github.com/vss-island/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/store"
 )
 
 // maxSlugBytes keeps every key with a slug well below the 16 KiB that Tortoise allows.

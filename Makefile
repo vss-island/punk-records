@@ -4,7 +4,7 @@
 DB_URL ?= postgres://punkrecords:punkrecords@localhost:5432/punkrecords?sslmode=disable
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
-LDFLAGS ?= -X github.com/vss96/punk-records/internal/version.Version=$(VERSION)
+LDFLAGS ?= -X github.com/vss-island/punk-records/internal/version.Version=$(VERSION)
 
 build:
 	go build -ldflags "$(LDFLAGS)" -o bin/punkd ./cmd/punkd

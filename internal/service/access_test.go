@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/vss96/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/domain"
 )
 
 // asKey creates a key and returns the service as its holder, the way a request

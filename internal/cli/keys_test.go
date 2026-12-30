@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vss96/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/domain"
 )
 
 func TestKeysWorkflow(t *testing.T) {

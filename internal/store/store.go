@@ -7,7 +7,7 @@ import (
 	"math"
 
 	"github.com/google/uuid"
-	"github.com/vss96/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/domain"
 )
 
 // ListFilter selects facts in one company for ListFacts.

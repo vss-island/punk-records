@@ -5,7 +5,7 @@ import { defineConfig } from 'vitepress'
 // The site renders website/index.md and the user docs in docs/ in place; nothing is copied.
 // Contributor docs (docs/adr/, docs/testing.md, CONTEXT.md, README.md) stay on GitHub.
 const repoRoot = resolve(import.meta.dirname, '../..')
-const repoURL = 'https://github.com/vss96/punk-records'
+const repoURL = 'https://github.com/vss-island/punk-records'
 
 // docs/guide.md -> guide.md, website/index.md -> index.md
 const sitePath = (file: string) => file.replace(/^(docs|website)\//, '')

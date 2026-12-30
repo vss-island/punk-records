@@ -2,7 +2,7 @@
 
 The Helm chart runs `punkd` with your own PostgreSQL, or with one it starts for you. It needs Kubernetes 1.25 or newer and Helm 3.8 or newer.
 
-Releases from v0.4.0 on publish the chart as `oci://ghcr.io/vss96/charts/punk-records`, with the same version number as `punkd`. For an unreleased version, clone the repository and use `./charts/punk-records` in its place.
+Releases from v0.5.0 on publish the chart as `oci://ghcr.io/vss-island/charts/punk-records`, with the same version number as `punkd`. The chart for v0.4.0 is at the old address, `oci://ghcr.io/vss96/charts/punk-records`. For an unreleased version, clone the repository and use `./charts/punk-records` in its place.
 
 ## Try it
 
@@ -10,7 +10,7 @@ This runs `punkd` and PostgreSQL with a persistent volume. `localhash` only matc
 
 ```bash
 export PUNK_API_KEY="$(openssl rand -hex 32)"
-helm install punk-records oci://ghcr.io/vss96/charts/punk-records \
+helm install punk-records oci://ghcr.io/vss-island/charts/punk-records \
   --set auth.apiKey="$PUNK_API_KEY" \
   --set postgresql.enabled=true \
   --set postgresql.password="$(openssl rand -hex 16)" \
@@ -56,7 +56,7 @@ ingress:
 ```
 
 ```bash
-helm install punk-records oci://ghcr.io/vss96/charts/punk-records -f values.yaml --wait
+helm install punk-records oci://ghcr.io/vss-island/charts/punk-records -f values.yaml --wait
 ```
 
 - **API key**: this is `punkd`'s own key, which opens everything. [Give each team its own](run-punkd.md#give-each-team-a-key).
@@ -93,7 +93,7 @@ kubectl exec punk-records-postgresql-0 -- pg_dump -U punkrecords punkrecords > p
 Upgrade `punkd` before `punk` and `punk-mcp`, and read [the changelog](../CHANGELOG.md) first. Migrations run when the new pod starts, and the old one serves until the new one is ready.
 
 ```bash
-helm upgrade punk-records oci://ghcr.io/vss96/charts/punk-records -f values.yaml --wait
+helm upgrade punk-records oci://ghcr.io/vss-island/charts/punk-records -f values.yaml --wait
 ```
 
 `helm rollback` also restores the secrets that were in your values. If you replaced a leaked `auth.apiKey` there, a rollback brings the leaked one back. A Secret you created yourself is left as it is.

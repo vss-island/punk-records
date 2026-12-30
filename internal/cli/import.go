@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/vss96/punk-records/internal/api"
-	"github.com/vss96/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/api"
+	"github.com/vss-island/punk-records/internal/domain"
 )
 
 func (a *App) runImport(ctx context.Context, args []string) error {

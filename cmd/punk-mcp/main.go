@@ -11,10 +11,10 @@ import (
 	"syscall"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/vss96/punk-records/internal/api"
-	"github.com/vss96/punk-records/internal/config"
-	"github.com/vss96/punk-records/internal/mcpserver"
-	"github.com/vss96/punk-records/internal/version"
+	"github.com/vss-island/punk-records/internal/api"
+	"github.com/vss-island/punk-records/internal/config"
+	"github.com/vss-island/punk-records/internal/mcpserver"
+	"github.com/vss-island/punk-records/internal/version"
 )
 
 func main() {

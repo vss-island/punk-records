@@ -10,9 +10,9 @@ COPY . .
 # .git is not in the build context, so the version has to be passed in.
 ARG VERSION=dev
 ARG COMMIT=
-RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w -X github.com/vss96/punk-records/internal/version.Version=$VERSION -X github.com/vss96/punk-records/internal/version.Commit=$COMMIT" -o /out/punkd ./cmd/punkd && \
-    CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w -X github.com/vss96/punk-records/internal/version.Version=$VERSION -X github.com/vss96/punk-records/internal/version.Commit=$COMMIT" -o /out/punk-mcp ./cmd/punk-mcp && \
-    CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w -X github.com/vss96/punk-records/internal/version.Version=$VERSION -X github.com/vss96/punk-records/internal/version.Commit=$COMMIT" -o /out/punk ./cmd/punk
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w -X github.com/vss-island/punk-records/internal/version.Version=$VERSION -X github.com/vss-island/punk-records/internal/version.Commit=$COMMIT" -o /out/punkd ./cmd/punkd && \
+    CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w -X github.com/vss-island/punk-records/internal/version.Version=$VERSION -X github.com/vss-island/punk-records/internal/version.Commit=$COMMIT" -o /out/punk-mcp ./cmd/punk-mcp && \
+    CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w -X github.com/vss-island/punk-records/internal/version.Version=$VERSION -X github.com/vss-island/punk-records/internal/version.Commit=$COMMIT" -o /out/punk ./cmd/punk
 
 FROM alpine:3.25
 RUN apk add --no-cache ca-certificates && \

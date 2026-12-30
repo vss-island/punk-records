@@ -8,8 +8,8 @@ To reach punkd from your machine:
 
 Then set up your org and connect agents:
 
-  https://vss96.github.io/punk-records/model-your-org
-  https://vss96.github.io/punk-records/connect-agents
+  https://vss-island.github.io/punk-records/model-your-org
+  https://vss-island.github.io/punk-records/connect-agents
 {{- if eq .Values.embedding.provider "localhash" }}
 
 WARNING: localhash only matches shared words. Choose a real embedding provider

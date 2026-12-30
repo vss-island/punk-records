@@ -3,7 +3,7 @@ package memory
 import (
 	"testing"
 
-	"github.com/vss96/punk-records/internal/store/storetest"
+	"github.com/vss-island/punk-records/internal/store/storetest"
 )
 
 func TestStoreContract(t *testing.T) {

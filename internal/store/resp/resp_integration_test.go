@@ -13,9 +13,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/vss96/punk-records/internal/domain"
-	"github.com/vss96/punk-records/internal/store"
-	"github.com/vss96/punk-records/internal/store/storetest"
+	"github.com/vss-island/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/store"
+	"github.com/vss-island/punk-records/internal/store/storetest"
 )
 
 // openTestStore opens a store on TEST_RESP_URL (see `make test-resp`), skipping the test when it is not set.

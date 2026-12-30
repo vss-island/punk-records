@@ -105,7 +105,7 @@ jobs:
     timeout-minutes: 20
     env:
       # Tortoise has no releases yet, so this is a commit of it. The first one with
-      # vector search is in https://github.com/vss96/tortoise-datastore/pull/30.
+      # vector search is in https://github.com/vss-island/tortoise-datastore/pull/30.
       TORTOISE_COMMIT: 7858107977d36d203be15cd4fb7c941350331c51
       TORTOISE_ADMIN_TOKEN: a-token-only-for-these-tests
 
@@ -129,7 +129,7 @@ jobs:
         run: |
           src="$RUNNER_TEMP/tortoise-src"
           git init -q "$src"
-          git -C "$src" fetch -q --depth 1 https://github.com/vss96/tortoise-datastore "$TORTOISE_COMMIT"
+          git -C "$src" fetch -q --depth 1 https://github.com/vss-island/tortoise-datastore "$TORTOISE_COMMIT"
           git -C "$src" checkout -q FETCH_HEAD
           (cd "$src" && cargo build --release --locked --bin server)
           mkdir -p ~/tortoise

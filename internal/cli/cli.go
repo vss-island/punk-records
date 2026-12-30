@@ -13,10 +13,10 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"github.com/vss96/punk-records/internal/api"
-	"github.com/vss96/punk-records/internal/config"
-	"github.com/vss96/punk-records/internal/domain"
-	"github.com/vss96/punk-records/internal/version"
+	"github.com/vss-island/punk-records/internal/api"
+	"github.com/vss-island/punk-records/internal/config"
+	"github.com/vss-island/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/version"
 )
 
 // App holds I/O streams, environment lookup, and an optional HTTP client for testing.

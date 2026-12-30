@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/vss96/punk-records/migrations"
+	"github.com/vss-island/punk-records/migrations"
 )
 
 const (

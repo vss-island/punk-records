@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/vss96/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/domain"
 )
 
 // batchTimeout bounds one batch request from Client. Embedding a batch of long

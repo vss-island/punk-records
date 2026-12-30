@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vss96/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/domain"
 )
 
 // TaskType distinguishes storage indexing vs retrieval query embeddings for asymmetric models.

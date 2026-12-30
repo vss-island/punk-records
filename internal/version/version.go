@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// Build-time variables overridden via -ldflags "-X github.com/vss96/punk-records/internal/version.Version=...".
+// Build-time variables overridden via -ldflags "-X github.com/vss-island/punk-records/internal/version.Version=...".
 var (
 	Version = "dev"
 	Commit  = ""

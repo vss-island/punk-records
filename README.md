@@ -76,10 +76,10 @@ See [Embedding providers](docs/embeddings.md) for Ollama task prompts (read it b
 
 ## MCP Client Configuration
 
-Install onto your `PATH` via Go, or build locally into `./bin/`. Tagged versions also attach prebuilt archives to [GitHub Releases](https://github.com/vss96/punk-records/releases).
+Install onto your `PATH` via Go, or build locally into `./bin/`. Tagged versions also attach prebuilt archives to [GitHub Releases](https://github.com/vss-island/punk-records/releases).
 ```bash
-go install github.com/vss96/punk-records/cmd/punk-mcp@latest
-go install github.com/vss96/punk-records/cmd/punk@latest
+go install github.com/vss-island/punk-records/cmd/punk-mcp@latest
+go install github.com/vss-island/punk-records/cmd/punk@latest
 # or from a local checkout (writes ./bin/punk-mcp; use its full path or add bin/ to PATH):
 make build
 ```
@@ -133,11 +133,11 @@ See [Testing](docs/testing.md) for the test layers and how to work with the prop
 
 ### Releases
 
-Before tagging, add a `## v1.2.3` section to [the changelog](CHANGELOG.md); it becomes the top of the GitHub Release notes. Pushing a tag such as `v1.2.3` runs [the release workflow](.github/workflows/release.yml), which smoke-tests the image and publishes `ghcr.io/vss96/punk-records:1.2.3`, `:1.2` and `:latest` for `linux/amd64` and `linux/arm64`, then the Helm chart as `ghcr.io/vss96/charts/punk-records:1.2.3`. The same tag runs [a separate workflow](.github/workflows/release-binaries.yml) that attaches the prebuilt archives to a GitHub Release; the two do not wait for each other, so check that both passed. GitHub makes a new container package private, so after the first release of the image or the chart, set its visibility to public in the package settings (this can't be undone). Dependabot opens weekly PRs for GitHub Actions and the Dockerfile's base images. Go modules are updated by hand, followed by `./pleasew puku sync -w`.
+Before tagging, add a `## v1.2.3` section to [the changelog](CHANGELOG.md); it becomes the top of the GitHub Release notes. Pushing a tag such as `v1.2.3` runs [the release workflow](.github/workflows/release.yml), which smoke-tests the image and publishes `ghcr.io/vss-island/punk-records:1.2.3`, `:1.2` and `:latest` for `linux/amd64` and `linux/arm64`, then the Helm chart as `ghcr.io/vss-island/charts/punk-records:1.2.3`. The same tag runs [a separate workflow](.github/workflows/release-binaries.yml) that attaches the prebuilt archives to a GitHub Release; the two do not wait for each other, so check that both passed. GitHub makes a new container package private, so after the first release of the image or the chart, set its visibility to public in the package settings (this can't be undone). Dependabot opens weekly PRs for GitHub Actions and the Dockerfile's base images. Go modules are updated by hand, followed by `./pleasew puku sync -w`.
 
 ## Documentation & ADRs
 
-The user docs are published at <https://vss96.github.io/punk-records/>. To preview the site, with Node.js 22 or newer: `cd website && npm ci && npm run build && npm run preview`.
+The user docs are published at <https://vss-island.github.io/punk-records/>. To preview the site, with Node.js 22 or newer: `cd website && npm ci && npm run build && npm run preview`.
 
 **Using Punk Records**
 
