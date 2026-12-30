@@ -20,7 +20,7 @@ services:
     profiles: ["full"]
     # The released image, or your checkout with `docker compose up --build`.
     # A build takes over the image name, so set PUNK_IMAGE=punk-records:dev for it.
-    image: "${PUNK_IMAGE:-ghcr.io/vss96/punk-records:latest}"
+    image: "${PUNK_IMAGE:-ghcr.io/vss-island/punk-records:latest}"
     build:
       context: .
       dockerfile: Dockerfile
@@ -77,7 +77,7 @@ services:
     profiles: ["ollama"]
     # The released image, or your checkout with `docker compose up --build`.
     # A build takes over the image name, so set PUNK_IMAGE=punk-records:dev for it.
-    image: "${PUNK_IMAGE:-ghcr.io/vss96/punk-records:latest}"
+    image: "${PUNK_IMAGE:-ghcr.io/vss-island/punk-records:latest}"
     build:
       context: .
       dockerfile: Dockerfile

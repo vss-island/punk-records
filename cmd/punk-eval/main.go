@@ -12,9 +12,9 @@ import (
 	"os/signal"
 	"strings"
 
-	"github.com/vss96/punk-records/internal/config"
-	"github.com/vss96/punk-records/internal/embedder"
-	"github.com/vss96/punk-records/internal/eval"
+	"github.com/vss-island/punk-records/internal/config"
+	"github.com/vss-island/punk-records/internal/embedder"
+	"github.com/vss-island/punk-records/internal/eval"
 )
 
 func main() {

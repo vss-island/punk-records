@@ -14,7 +14,7 @@ import (
 
 	"github.com/redis/go-redis/v9"
 	"github.com/redis/go-redis/v9/maintnotifications"
-	"github.com/vss96/punk-records/internal/store"
+	"github.com/vss-island/punk-records/internal/store"
 )
 
 const (

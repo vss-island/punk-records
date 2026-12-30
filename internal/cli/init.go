@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/vss96/punk-records/internal/config"
+	"github.com/vss-island/punk-records/internal/config"
 )
 
 // clientConfig is what `punk init` writes into an MCP client's configuration.

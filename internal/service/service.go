@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/vss96/punk-records/internal/domain"
-	"github.com/vss96/punk-records/internal/embedder"
-	"github.com/vss96/punk-records/internal/store"
+	"github.com/vss-island/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/embedder"
+	"github.com/vss-island/punk-records/internal/store"
 )
 
 const (

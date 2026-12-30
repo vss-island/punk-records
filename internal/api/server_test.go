@@ -8,10 +8,10 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/vss96/punk-records/internal/domain"
-	"github.com/vss96/punk-records/internal/embedder"
-	"github.com/vss96/punk-records/internal/service"
-	"github.com/vss96/punk-records/internal/store/memory"
+	"github.com/vss-island/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/embedder"
+	"github.com/vss-island/punk-records/internal/service"
+	"github.com/vss-island/punk-records/internal/store/memory"
 )
 
 // Both the in-process service and the HTTP client must expose the same 14 org and fact operations.

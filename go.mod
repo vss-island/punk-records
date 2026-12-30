@@ -1,4 +1,4 @@
-module github.com/vss96/punk-records
+module github.com/vss-island/punk-records
 
 go 1.27.2
 

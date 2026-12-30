@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"github.com/vss96/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/domain"
 )
 
 // Field names a string argument for RequireTrimmed.

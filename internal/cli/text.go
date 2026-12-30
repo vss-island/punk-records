@@ -10,7 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/vss96/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/domain"
 )
 
 // printText writes text meant for a person. Stored facts, org names, server

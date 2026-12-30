@@ -3,7 +3,7 @@
 # created, which wins if both are set.
 
 image:
-  repository: ghcr.io/vss96/punk-records
+  repository: ghcr.io/vss-island/punk-records
   # Defaults to the chart's appVersion.
   tag: ""
   pullPolicy: IfNotPresent

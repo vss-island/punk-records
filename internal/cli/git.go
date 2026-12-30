@@ -10,7 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/vss96/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/domain"
 )
 
 // gitDir runs read-only git commands in one directory. It starts git directly,

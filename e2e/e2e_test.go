@@ -29,8 +29,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/vss96/punk-records/internal/api"
-	"github.com/vss96/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/api"
+	"github.com/vss-island/punk-records/internal/domain"
 )
 
 const apiKey = "e2e-secret"

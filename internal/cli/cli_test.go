@@ -15,11 +15,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vss96/punk-records/internal/api"
-	"github.com/vss96/punk-records/internal/embedder"
-	"github.com/vss96/punk-records/internal/service"
-	"github.com/vss96/punk-records/internal/store/memory"
-	"github.com/vss96/punk-records/internal/version"
+	"github.com/vss-island/punk-records/internal/api"
+	"github.com/vss-island/punk-records/internal/embedder"
+	"github.com/vss-island/punk-records/internal/service"
+	"github.com/vss-island/punk-records/internal/store/memory"
+	"github.com/vss-island/punk-records/internal/version"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)

@@ -51,7 +51,7 @@ On Kubernetes, use [the Helm chart](kubernetes.md) instead.
 `punkd` can keep its facts in a server that speaks the Redis protocol (RESP) and has Redis's [vector sets](https://redis.io/docs/latest/develop/data-types/vector-sets/). Support for this is experimental: use PostgreSQL for facts you can't lose. It is tested on:
 
 - **Redis** 8.2.0 and 8.12.2. Versions before 8.2 lack options that the search needs.
-- **[Tortoise](https://github.com/vss96/tortoise-datastore)**, which has cheap branches: you can let agents work on a copy of all facts, and merge or drop it afterwards. It has no release yet, and its vector search is still [in review](https://github.com/vss96/tortoise-datastore/pull/30), so you have to build it yourself, and it may still change.
+- **[Tortoise](https://github.com/vss-island/tortoise-datastore)**, which has cheap branches: you can let agents work on a copy of all facts, and merge or drop it afterwards. It has no release yet, and its vector search is still [in review](https://github.com/vss-island/tortoise-datastore/pull/30), so you have to build it yourself, and it may still change.
 
 Another server works if it has the same commands, which `punkd` checks when it starts.
 
@@ -83,7 +83,7 @@ For Tortoise, use its port for Redis clients, 8089 by default. The user in the U
 
 Upgrade `punkd` before `punk` and `punk-mcp`. It rejects request fields it doesn't know, so a newer client can fail against an older `punkd`. `punk doctor` warns when `punkd` and `punk` are different releases. Migrations run when it starts.
 
-With Docker Compose, get the latest release with `docker compose pull`, then run your `docker compose up` command again. Set `PUNK_IMAGE` to stay on one version, such as `ghcr.io/vss96/punk-records:0.4.0`.
+With Docker Compose, get the latest release with `docker compose pull`, then run your `docker compose up` command again. Set `PUNK_IMAGE` to stay on one version, such as `ghcr.io/vss-island/punk-records:0.5.0`.
 
 ### Speed up older facts
 

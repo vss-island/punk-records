@@ -6,11 +6,11 @@ import (
 	"slices"
 
 	"github.com/google/uuid"
-	"github.com/vss96/punk-records/internal/domain"
-	"github.com/vss96/punk-records/internal/embedder"
-	"github.com/vss96/punk-records/internal/orgsync"
-	"github.com/vss96/punk-records/internal/service"
-	"github.com/vss96/punk-records/internal/store/memory"
+	"github.com/vss-island/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/embedder"
+	"github.com/vss-island/punk-records/internal/orgsync"
+	"github.com/vss-island/punk-records/internal/service"
+	"github.com/vss-island/punk-records/internal/store/memory"
 )
 
 // searchLimit is how many results each query asks for: the default of search_facts.

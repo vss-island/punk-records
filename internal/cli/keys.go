@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vss96/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/domain"
 )
 
 func (a *App) runKeys(ctx context.Context, args []string) error {

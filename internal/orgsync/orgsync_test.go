@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vss96/punk-records/internal/embedder"
-	"github.com/vss96/punk-records/internal/service"
-	"github.com/vss96/punk-records/internal/store/memory"
+	"github.com/vss-island/punk-records/internal/embedder"
+	"github.com/vss-island/punk-records/internal/service"
+	"github.com/vss-island/punk-records/internal/store/memory"
 	"go.yaml.in/yaml/v3"
 )
 

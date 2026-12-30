@@ -8,9 +8,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/vss96/punk-records/internal/api"
-	"github.com/vss96/punk-records/internal/domain"
-	"github.com/vss96/punk-records/internal/version"
+	"github.com/vss-island/punk-records/internal/api"
+	"github.com/vss-island/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/version"
 )
 
 // doctorReport prints the outcome of each check and remembers if any failed.

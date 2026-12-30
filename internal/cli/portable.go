@@ -10,7 +10,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/vss96/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/domain"
 	"go.yaml.in/yaml/v3"
 )
 

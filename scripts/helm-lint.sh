@@ -48,7 +48,7 @@ refuses "podLabels can't set app.kubernetes.io/component" "${bundled[@]}" --set-
 
 # A label can't hold a digest, but the image has to.
 pinned="$(render "${bundled[@]}" --set image.tag=1.2.3@sha256:abc)"
-grep -qF 'image: ghcr.io/vss96/punk-records:1.2.3@sha256:abc' <<<"$pinned"
+grep -qF 'image: ghcr.io/vss-island/punk-records:1.2.3@sha256:abc' <<<"$pinned"
 grep -qF 'app.kubernetes.io/version: "1.2.3"' <<<"$pinned"
 
 # Only one store is configured.

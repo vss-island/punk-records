@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/vss96/punk-records/internal/orgsync"
+	"github.com/vss-island/punk-records/internal/orgsync"
 	"go.yaml.in/yaml/v3"
 )
 

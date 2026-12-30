@@ -9,9 +9,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/vss96/punk-records/internal/api"
-	"github.com/vss96/punk-records/internal/domain"
-	"github.com/vss96/punk-records/internal/service"
+	"github.com/vss-island/punk-records/internal/api"
+	"github.com/vss-island/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/service"
 )
 
 // NewHTTPHandler serves MCP over Streamable HTTP. It goes behind api.Server's

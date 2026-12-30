@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vss96/punk-records/internal/domain"
-	"github.com/vss96/punk-records/internal/embedder"
+	"github.com/vss-island/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/embedder"
 )
 
 func load(t *testing.T) *Set {

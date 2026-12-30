@@ -14,7 +14,7 @@ hero:
       link: /concepts
     - theme: alt
       text: GitHub
-      link: https://github.com/vss96/punk-records
+      link: https://github.com/vss-island/punk-records
 features:
   - title: Finds facts by meaning
     details: Agents ask in plain language. Use OpenAI or Gemini embeddings, or run Ollama and keep everything on your own machines.

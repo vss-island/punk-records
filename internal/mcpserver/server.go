@@ -9,8 +9,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/vss96/punk-records/internal/domain"
-	"github.com/vss96/punk-records/internal/version"
+	"github.com/vss-island/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/version"
 )
 
 // ServerInstructions guides connected MCP clients on when and how to use Punk Records tools.

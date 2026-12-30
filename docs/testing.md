@@ -34,7 +34,7 @@ docker run --rm -d -p 6379:6379 redis:8.12.2
 make test-resp
 ```
 
-This runs the store contract and the end-to-end tests against the server at `TEST_RESP_URL`, `redis://localhost:6379` by default. CI runs it on the oldest supported Redis, on a recent one, and on the commit of [Tortoise](https://github.com/vss96/tortoise-datastore#run-it) named in [`test.yml`](../.github/workflows/test.yml). The tests never delete their companies, so use a server you can throw away.
+This runs the store contract and the end-to-end tests against the server at `TEST_RESP_URL`, `redis://localhost:6379` by default. CI runs it on the oldest supported Redis, on a recent one, and on the commit of [Tortoise](https://github.com/vss-island/tortoise-datastore#run-it) named in [`test.yml`](../.github/workflows/test.yml). The tests never delete their companies, so use a server you can throw away.
 
 ```bash
 make test-e2e

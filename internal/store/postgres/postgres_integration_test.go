@@ -14,9 +14,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/vss96/punk-records/internal/domain"
-	"github.com/vss96/punk-records/internal/store"
-	"github.com/vss96/punk-records/internal/store/storetest"
+	"github.com/vss-island/punk-records/internal/domain"
+	"github.com/vss-island/punk-records/internal/store"
+	"github.com/vss-island/punk-records/internal/store/storetest"
 )
 
 // openTestStore opens a store on TEST_DATABASE_URL (see `make

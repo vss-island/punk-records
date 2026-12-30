@@ -7,7 +7,7 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/vss96/punk-records/internal/cli"
+	"github.com/vss-island/punk-records/internal/cli"
 )
 
 func main() {
