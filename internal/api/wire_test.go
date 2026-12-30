@@ -271,7 +271,6 @@ func TestClientReportsUnusableAnswers(t *testing.T) {
 		"punkd's own error":          {company, http.StatusInternalServerError, `{"error":"internal server error"}`, "punkd HTTP 500: internal server error"},
 		"a page that isn't JSON":     {company, http.StatusOK, "<h1>Welcome</h1>", "decode response"},
 		"an answer over the limit":   {company, http.StatusOK, `{"companies":[]}` + strings.Repeat(" ", maxAnswer), "over 4 MiB"},
-		"an error over the limit":    {company, http.StatusUnauthorized, strings.Repeat("x", maxAnswer+1), domain.ErrUnauthorized.Error()},
 		"an unhealthy probe":         {func(c *Client) error { return c.Health(ctx) }, http.StatusOK, `{"status":"starting"}`, `/healthz status "starting"`},
 		"a probe without a status":   {func(c *Client) error { return c.Ready(ctx) }, http.StatusOK, "", `/readyz status ""`},
 		"a failing probe":            {func(c *Client) error { return c.Ready(ctx) }, http.StatusServiceUnavailable, `{"status":"unavailable"}`, "punkd HTTP 503"},
@@ -295,6 +294,9 @@ func TestClientReportsUnusableAnswers(t *testing.T) {
 		"an answer cut short": {func(*http.Request) (*http.Response, error) {
 			return &http.Response{StatusCode: http.StatusOK, Body: brokenBody{}}, nil
 		}, io.ErrUnexpectedEOF},
+		"an error over the limit": {func(*http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusUnauthorized, Body: io.NopCloser(strings.NewReader(strings.Repeat("x", maxAnswer+1)))}, nil
+		}, domain.ErrUnauthorized},
 	} {
 		c := NewClient("http://punkd.test", "", &http.Client{Transport: roundTripFunc(tc.answer)})
 		if err := company(c); !errors.Is(err, tc.want) {

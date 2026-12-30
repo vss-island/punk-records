@@ -263,7 +263,7 @@ List the active facts of one scope that someone should verify, replace, or archi
   ```
   `total` counts every fact with that reason. `last_used` is a day in UTC, and missing if no use was recorded. `unused` stays empty until 90 days after `uses_recorded_since`.
 - `similar_to` is the older fact in the scope that a near-duplicate resembles most, without those that were verified together with it since the newer one was stored.
-- `next` is there if `punkd` hasn't compared all facts of a large scope yet. `total` and `facts` then cover only a part. Ask again for the same scope and `min_similarity` with `reason=duplicate` and `after` set to `next`, until there is no `next`. Then add up the totals and sort the facts of all parts by `similarity`. `punk attention` does that by itself.
+- `next` is there if `punkd` hasn't compared all facts of a large scope yet. `total` and `facts` then cover only a part. Ask again for the same scope, `limit`, and `min_similarity` with `reason=duplicate` and `after` set to `next`, until there is no `next`. Then add up the totals and sort the facts of all parts by `similarity`: the first `limit` of them are the most similar. `punk attention` does that by itself.
 
 #### `GET /api/v1/facts/{id}`
 Fetch a single fact of the caller's company by UUID (`200 OK`).
