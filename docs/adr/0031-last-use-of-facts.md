@@ -13,7 +13,7 @@ Recording that means a write for something that so far only reads, and searches 
 
 1. **`punkd` records the last day each fact was used**, as a date in UTC. It records no count, and not who searched or for what. There is no setting for it.
 2. **A fact is used when it is among the first three results of a search.** Three leave room for the best match, the best fact marked as scope-wide ([ADR-0025](0025-places-for-scope-wide-facts.md)), and one more. Reading a fact by ID doesn't count, since checking an unused fact would then mark it used. Neither do listings and duplicate checks, nor a search for a single result, because `punk doctor` makes one.
-3. **Searches only note uses in memory.** `punkd` stores the notes once a minute in one batch, each fact at most once a day, and once more when it stops. If that fails, it keeps them for the next time.
+3. **Searches only note uses in memory.** `punkd` stores the notes once a minute in one batch, each fact at most once a day. It also stores them as soon as it is told to stop, since open MCP streams can delay the shutdown until something kills it, and once more at the end. If that fails, it keeps them for the next time.
 4. **PostgreSQL keeps the dates in a table of their own**, `fact_uses` (migration 008). A later date replaces an earlier one, so several `punkd` can share it.
 5. **The RESP store keeps one key per fact**, `punk/used/<company>/<fact>`. The format of the layout stays the same, since an older `punkd` ignores these keys.
 6. **On a Tortoise branch other than `main`, nothing is recorded.** Tortoise merges key by key, and two different dates for one fact would make every such merge a conflict.

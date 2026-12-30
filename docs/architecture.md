@@ -37,7 +37,6 @@ Organizations use a **tree + cross-cutting axis** model in [`migrations/001_init
 - **Structural tree**: `companies` → `units` → `teams`
 - **Cross-cutting axis**: `companies` → `functions`
 - **Facts**: `facts` stores an unconstrained `embedding vector` column alongside `embedding_model` and `embedding_dim`, plus nullable `team_id`, `unit_id`, and `function_id` columns. An embedding of up to about 1,900 dimensions is stored in the row, not out of line, so exact searches read it directly ([ADR-0024](adr/0024-embeddings-in-the-row.md)).
-
 - **Uses**: `fact_uses` has the last day each fact was among the first three results of a search. It is a separate table because an update of `facts` adds to every index, HNSW included ([ADR-0031](adr/0031-last-use-of-facts.md)).
 
 Integrity is enforced in PostgreSQL via:

@@ -60,21 +60,26 @@ func New(ctx context.Context, rawURL string) (*Store, error) {
 		return nil, err
 	}
 	s := &Store{rdb: redis.NewClient(opts)}
-	if err := s.prepare(ctx, userOf(rawURL)); err != nil {
+	if err := s.prepare(ctx, namesBranch(rawURL)); err != nil {
 		_ = s.Close()
 		return nil, err
 	}
 	return s, nil
 }
 
-// userOf returns the user in a URL that parseURL took. parseURL clears it from
-// its options if there is no password.
-func userOf(rawURL string) string {
+// namesBranch reports whether a URL that parseURL took names a Tortoise branch
+// other than main. With a password, Tortoise takes the user "default" for main,
+// as Redis clients send it when they were given only a password.
+func namesBranch(rawURL string) bool {
 	u, err := url.Parse(rawURL)
 	if err != nil {
-		return ""
+		return false
 	}
-	return u.User.Username()
+	user := u.User.Username()
+	if password, _ := u.User.Password(); password != "" && user == "default" {
+		return false
+	}
+	return user != "" && user != "main"
 }
 
 // parseURL's errors leave the URL out, because it can hold a token.
@@ -108,7 +113,7 @@ func parseURL(rawURL string) (*redis.Options, error) {
 }
 
 // prepare checks the server and the format of what is stored there.
-func (s *Store) prepare(ctx context.Context, user string) error {
+func (s *Store) prepare(ctx context.Context, onBranch bool) error {
 	if err := s.Ping(ctx); err != nil {
 		return fmt.Errorf("connect to the server at RESP_URL: %w", err)
 	}
@@ -116,10 +121,10 @@ func (s *Store) prepare(ctx context.Context, user string) error {
 		return fmt.Errorf("the server at RESP_URL has no vector sets; use Redis 8.2 or later, or Tortoise: %w", err)
 	}
 	s.lists = scannedKeys{}
-	s.onBranch = user != "" && user != "main"
+	s.onBranch = onBranch
 	if _, err := s.do(ctx, s.lists.page(companyPrefix, "")...); err != nil {
 		s.lists = sortedSets{}
-		s.onBranch = false
+		s.onBranch = false // Redis has users, not branches
 		if _, otherErr := s.do(ctx, s.lists.page(companyPrefix, "")...); otherErr != nil {
 			return fmt.Errorf("the server at RESP_URL can't list facts in order: %w", errors.Join(err, otherErr))
 		}

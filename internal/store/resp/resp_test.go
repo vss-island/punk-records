@@ -346,3 +346,20 @@ func TestSearchShowsFactsAsScored(t *testing.T) {
 		t.Errorf("weight %v with a fact verified at %v by %q", got.VerificationWeight, got.Fact.LastVerifiedAt, got.Fact.LastVerifiedBy)
 	}
 }
+
+func TestNamesBranch(t *testing.T) {
+	for url, want := range map[string]bool{
+		"redis://localhost:6379":               false,
+		"redis://:token@localhost:6379":        false,
+		"redis://main@localhost:6379":          false,
+		"redis://main:token@localhost:6379":    false,
+		"redis://default:token@localhost:6379": false, // what Tortoise takes for main
+		"redis://default@localhost:6379":       true,  // sent as BRANCH.USE default
+		"redis://try-1@localhost:6379":         true,
+		"redis://try-1:token@localhost:6379":   true,
+	} {
+		if got := namesBranch(url); got != want {
+			t.Errorf("namesBranch(%q) = %v, want %v", url, got, want)
+		}
+	}
+}

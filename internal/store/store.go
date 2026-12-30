@@ -213,7 +213,8 @@ type Store interface {
 	SetEmbedding(ctx context.Context, companyID, id uuid.UUID, emb domain.Embedding) error
 
 	// RecordUses notes that facts were used on day, which is cut to a date in
-	// UTC (see DayOf). A fact keeps the latest of its days. Unknown facts are ignored.
+	// UTC (see DayOf). A fact keeps the latest of its days. Facts that don't exist
+	// are no error, but LastUses may then return them.
 	RecordUses(ctx context.Context, day time.Time, facts []FactRef) error
 	// LastUses returns the last day that each of these facts of companyID was
 	// used, without those that never were.

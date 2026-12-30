@@ -113,17 +113,23 @@ func run(logger *slog.Logger) error {
 
 	cancel()
 
-	// Searches only note which facts they used. This stops before the store is
-	// closed, also if the server stops with an error.
-	usesCtx, stopUses := context.WithCancel(context.Background())
+	sigCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	// Searches only note which facts they used. The notes are saved as soon as
+	// punkd is told to stop: open MCP streams can hold up the shutdown for 10
+	// seconds, which is when Docker kills it. The last searches are saved after
+	// that, before the store is closed, also if the server stops with an error.
+	keepSavingUses := func() { svc.KeepSavingUses(sigCtx, time.Minute, 5*time.Second) }
 	usesSaved := make(chan struct{})
 	go func() {
 		defer close(usesSaved)
-		svc.KeepSavingUses(usesCtx, time.Minute, 5*time.Second)
+		keepSavingUses()
 	}()
 	defer func() {
-		stopUses()
+		stop()
 		<-usesSaved
+		keepSavingUses() // only once, as sigCtx is done
 	}()
 
 	// WriteTimeout is intentionally omitted because /mcp serves long-lived Streamable HTTP SSE streams.
@@ -134,9 +140,6 @@ func run(logger *slog.Logger) error {
 		IdleTimeout:       120 * time.Second,
 		MaxHeaderBytes:    1 << 20,
 	}
-
-	sigCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 
 	serveErr := make(chan error, 1)
 	go func() {
