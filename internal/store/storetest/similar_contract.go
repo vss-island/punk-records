@@ -94,4 +94,7 @@ func testSimilarOlder(t *testing.T, st store.Store) {
 	}
 	query.Facts = ids[1:2]
 	check(map[uuid.UUID][]uuid.UUID{ids[1]: {ids[0]}})
+	// The newest of many that are just as similar.
+	query.Facts = ids[59:]
+	check(map[uuid.UUID][]uuid.UUID{ids[59]: {ids[58], ids[57]}})
 }

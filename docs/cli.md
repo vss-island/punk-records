@@ -174,7 +174,7 @@ This lists the facts of one scope (your team by default) that someone should loo
 
 `--limit` (default 10, at most 200) is the number of facts shown for each reason, and `--json` prints every field. It changes nothing. What to do about a fact is up to you: [`punk verify`](#verify), [`punk archive`](#list-and-archive), or [`punk store --supersedes`](#store).
 
-Each near-duplicate is shown with the older fact it resembles most. If you want to keep both, verify both, and the pair leaves the list. `--min-similarity` changes the 0.90: a lower value finds more reworded duplicates, and also more facts that are merely about similar things. The right value depends on your embedding model.
+Each near-duplicate is shown with the older fact it resembles most. If you want to keep both, verify both, and the pair leaves the list: the fact is then shown with the next older one it resembles, if any. `--min-similarity` changes the 0.90: a lower value finds more reworded duplicates, and also more facts that are merely about similar things. The right value depends on your embedding model.
 
 Near-duplicates are looked for each time you ask, by comparing every fact of the scope with all others. That took 3 to 9 seconds for 2,500 facts, depending on the store, and takes 16 times as long for 10,000. Name another `--reason` to skip it.
 

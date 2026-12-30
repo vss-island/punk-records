@@ -72,7 +72,10 @@ func (s *Store) similarOlder(ctx context.Context, f domain.Fact, q store.Similar
 				out = append(out, store.SimilarFact{ID: h.id, Similarity: h.similarity})
 			}
 		}
-		if !full || len(out) == q.PerFact || count == maxPage {
+		// Redis returns any of several equally similar vectors, so newer ones
+		// may be missing if the page ends among those.
+		tied := len(out) > 0 && out[len(out)-1].Similarity == hits[len(hits)-1].similarity
+		if !full || count == maxPage || len(out) == q.PerFact && !tied {
 			return out, nil
 		}
 	}

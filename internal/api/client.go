@@ -343,6 +343,9 @@ func call[T any](ctx context.Context, c *Client, method, path string, body any, 
 	return &out, nil
 }
 
+// maxAnswer is the most bytes of an answer that the client reads.
+const maxAnswer = 4 << 20
+
 // doJSON sends a request and decodes the JSON response into out. caller, when
 // set, goes in X-Punk-* headers; requests whose JSON body already carries the
 // caller context pass nil, since the server prefers the body's fields anyway
@@ -377,9 +380,12 @@ func (c *Client) doJSON(ctx context.Context, method, path string, body any, call
 	}
 	defer func() { _ = resp.Body.Close() }()
 
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer+1))
 	if err != nil {
 		return err
+	}
+	if len(raw) > maxAnswer {
+		return fmt.Errorf("the answer from punkd is over %d MiB; ask for fewer facts at once with a lower limit", maxAnswer>>20)
 	}
 
 	if resp.StatusCode >= 400 {
