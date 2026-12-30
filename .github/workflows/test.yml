@@ -104,9 +104,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      # Tortoise has no releases yet, so this is a commit of it. The first one with
-      # vector search is in https://github.com/vss-island/tortoise-datastore/pull/30.
-      TORTOISE_COMMIT: 7858107977d36d203be15cd4fb7c941350331c51
+      # Tortoise has no releases yet, so this is a commit of it. The oldest one that
+      # works has https://github.com/vss-island/tortoise-datastore/pull/61.
+      TORTOISE_COMMIT: 9322ccba09d1c6fbe28a57441f592fad81868ba3
       TORTOISE_ADMIN_TOKEN: a-token-only-for-these-tests
 
     steps:

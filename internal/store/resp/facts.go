@@ -402,7 +402,8 @@ func (s *Store) page(ctx context.Context, list, tag string, limit, offset int) (
 	offset = max(offset, 0)
 	now := time.Now()
 	var ids []uuid.UUID
-	err := s.scan(ctx, list, "", func(it item) (bool, error) {
+	enough := min(min(limit, maxPage)+min(offset, maxPage)+spare, maxPage)
+	err := s.scan(ctx, pageOf{list: list, tag: tag, limit: enough}, func(it item) (bool, error) {
 		e, err := decodeEntry(it)
 		if err != nil {
 			return false, err
@@ -426,7 +427,7 @@ func (s *Store) ListOtherEmbeddings(ctx context.Context, companyID uuid.UUID, mo
 	now := time.Now()
 	var ids []uuid.UUID
 	total := 0
-	err := s.scan(ctx, livePrefix(companyID), "", func(it item) (bool, error) {
+	err := s.scan(ctx, pageOf{list: livePrefix(companyID), limit: maxPage}, func(it item) (bool, error) {
 		e, err := decodeEntry(it)
 		if err != nil {
 			return false, err

@@ -51,7 +51,7 @@ On Kubernetes, use [the Helm chart](kubernetes.md) instead.
 `punkd` can keep its facts in a server that speaks the Redis protocol (RESP) and has Redis's [vector sets](https://redis.io/docs/latest/develop/data-types/vector-sets/). Support for this is experimental: use PostgreSQL for facts you can't lose. It is tested on:
 
 - **Redis** 8.2.0 and 8.12.2. Versions before 8.2 lack options that the search needs.
-- **[Tortoise](https://github.com/vss-island/tortoise-datastore)**, which has cheap branches: you can let agents work on a copy of all facts, and merge or drop it afterwards. It has no release yet, and its vector search is still [in review](https://github.com/vss-island/tortoise-datastore/pull/30), so you have to build it yourself, and it may still change.
+- **[Tortoise](https://github.com/vss-island/tortoise-datastore)**, which has cheap branches: you can let agents work on a copy of all facts, and merge or drop it afterwards. It has no release yet, so you have to build it yourself, and it may still change. `punkd` needs a version that has [searches for tags in lists](https://github.com/vss-island/tortoise-datastore/pull/61), and doesn't start with an older one.
 
 Another server works if it has the same commands, which `punkd` checks when it starts.
 

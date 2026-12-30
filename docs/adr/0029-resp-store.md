@@ -14,7 +14,7 @@ People who run Punk Records should be able to choose a store other than PostgreS
 
 1. **`PUNK_STORAGE=resp` with `RESP_URL`** selects the store, named after the protocol and not after a server. `RESP_URL` alone is enough. If `DATABASE_URL` is set too, `punkd` asks for `PUNK_STORAGE` instead of guessing. PostgreSQL stays the recommended store.
 2. **`punkd` tries out the server when it starts**, instead of asking for its name or version. It refuses one that lacks a command or option that the store needs.
-3. **Lists are the only thing that is done in two ways.** Facts are listed by age, and organizations by slug. Tortoise reads keys in order with `KV.SCAN`, and has no sorted sets. Redis has sorted sets, and can't read keys in order. [`lists.go`](../../internal/store/resp/lists.go) has both, and `punkd` uses sorted sets if there is no `KV.SCAN`. A list changes in the same transaction as the fact.
+3. **Lists are the only thing that is done in two ways.** Facts are listed by age, and organizations by slug. Tortoise reads keys in order with `KV.SCAN`, and has no sorted sets. Redis has sorted sets, and can't read keys in order. [`lists.go`](../../internal/store/resp/lists.go) has both, and `punkd` uses sorted sets if there is no `KV.SCAN`. A list changes in the same transaction as the fact. A list is read only as far as needed. Tortoise looks up a tag by itself (`WHERE`), while with Redis `punkd` goes through up to 1,000 entries at a time.
 4. **Each scope and embedding model has its own vector set**, so a search only compares vectors it could return. Only active and proposed facts are in it. Facts marked as scope-wide are also in a second, smaller set, because most searches ask for those as well ([ADR-0025](0025-places-for-scope-wide-facts.md)).
 5. **All searches are exact** ([ADR-0011](0011-exact-dedup-and-guarded-hnsw-cascade-search.md)). By default, Redis rounds vectors to 8 bits per number and searches an approximate index, so the store passes `NOQUANT` and `TRUTH`. Tortoise always searches this way, and accepts both.
 6. **A search reads all its scopes in one read-only `MULTI`**, which the server answers from one moment. It then reads the facts it found. One that was retired in between is returned as the search saw it, so a result never holds a fact with its replacement.
@@ -48,7 +48,7 @@ In another test, six writers replaced facts while Tortoise was killed five times
   - Search time grows with the size of a scope. Redis does nothing else during a search in a transaction, which is every one except those of a single vector set, such as duplicate checks.
   - Redis builds its approximate index even though no search uses it, so storing a fact takes longer as the scope grows.
   - Redis Cluster doesn't work, as a transaction changes keys in several of its slots.
-  - Lists of more than 1,000 entries are read in pages, each from its own moment. A fact replaced between two pages can be missing along with its replacement.
+  - Lists of more than 1,000 entries, and shorter ones in which more than 50 facts have expired, are read in pages, each from its own moment. A fact replaced between two pages can be missing along with its replacement.
   - Retired facts lose their vectors. No search returns them, and `punk reembed` skips them.
   - A search returns at most 1,000 facts of a scope. The API allows 100.
   - Merging a Tortoise branch works key by key. If both sides changed the same fact, Tortoise reports a conflict. If each side added the same fact, both stay, as nothing checks for duplicates in a merge.
