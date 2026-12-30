@@ -16,7 +16,7 @@ type AttentionReason string
 const (
 	// AttentionUnverified is a fact that searches return and nobody ever verified.
 	AttentionUnverified AttentionReason = "unverified"
-	// AttentionUnused is a fact that nobody stored, used, or verified for a long time.
+	// AttentionUnused is a fact that nobody stored, approved, used, or verified for a long time.
 	AttentionUnused AttentionReason = "unused"
 	// AttentionExpiring is a fact that was meant to last, and expires soon.
 	AttentionExpiring AttentionReason = "expiring"
@@ -92,8 +92,10 @@ func NeedAttention(reason AttentionReason, facts []Fact, lastUses map[uuid.UUID]
 		if used := lastUses[f.ID]; used.After(last) {
 			last = used
 		}
-		if f.LastVerifiedAt != nil && f.LastVerifiedAt.After(last) {
-			last = *f.LastVerifiedAt
+		for _, at := range []*time.Time{f.LastVerifiedAt, f.ReviewedAt} {
+			if at != nil && at.After(last) {
+				last = *at
+			}
 		}
 		return last
 	}
@@ -117,7 +119,11 @@ func NeedAttention(reason AttentionReason, facts []Fact, lastUses map[uuid.UUID]
 	case AttentionExpiring:
 		until := now.Add(AttentionExpiringDays * day)
 		wanted = func(f Fact) bool {
-			return f.ExpiresAt != nil && !f.ExpiresAt.After(until) && f.ExpiresAt.Sub(f.CreatedAt) >= AttentionLastingDays*day
+			if f.ExpiresAt == nil || f.ExpiresAt.After(until) {
+				return false
+			}
+			// The expiry is set in hours, from a moment before CreatedAt.
+			return f.ExpiresAt.Sub(f.CreatedAt).Round(time.Hour) >= AttentionLastingDays*day
 		}
 		order = func(a, b Fact) int { return a.ExpiresAt.Compare(*b.ExpiresAt) }
 	default:

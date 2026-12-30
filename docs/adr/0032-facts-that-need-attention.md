@@ -15,7 +15,7 @@ Facts go stale quietly. Nobody sees which ones agents rely on without anyone hav
    | Reason | Which facts | Order |
    | --- | --- | --- |
    | `unverified` | Used in the last 30 days, and never verified | Last used most recently |
-   | `unused` | Not stored, used, or verified in the last 90 days | Unused for longest |
+   | `unused` | Not stored, approved, used, or verified in the last 90 days | Unused for longest |
    | `expiring` | Expire within 14 days, and were stored to last at least 30 days | Expire soonest |
 
 3. **No fact counts as unused until uses have been recorded for 90 days.** The answer says since when they are recorded.

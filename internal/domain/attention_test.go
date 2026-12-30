@@ -40,6 +40,10 @@ func TestNeedAttention(t *testing.T) {
 	add("expires tomorrow", 60, 40, nil, at(-1))
 	add("expires in 20 days", 50, 40, nil, at(-20))
 	add("was only for 20 days", 15, never, nil, at(-5))
+	add("was for 30 days, less the time to embed", 25, never, nil, at(-5))
+	facts[len(facts)-1].CreatedAt = ago(25).Add(2 * time.Second)
+	add("approved lately", 200, never, nil, nil)
+	facts[len(facts)-1].ReviewedAt = at(10)
 
 	for _, tc := range []struct {
 		name   string
@@ -50,7 +54,7 @@ func TestNeedAttention(t *testing.T) {
 		{"unverified", AttentionUnverified, ago(400), []string{"used today", "used last week, older", "used last week"}},
 		{"unused", AttentionUnused, ago(400), []string{"never used", "used long ago", "never used, verified long ago"}},
 		{"unused, recorded for less than 90 days", AttentionUnused, ago(89), nil},
-		{"expiring", AttentionExpiring, ago(1), []string{"expires tomorrow", "expires in 10 days"}},
+		{"expiring", AttentionExpiring, ago(1), []string{"expires tomorrow", "was for 30 days, less the time to embed", "expires in 10 days"}},
 		{"unknown reason", "boring", ago(400), nil},
 	} {
 		var got []string

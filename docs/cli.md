@@ -168,7 +168,7 @@ This lists the facts of one scope (your team by default) that someone should loo
 | Reason | Which facts | First |
 | --- | --- | --- |
 | `unverified` | [Used](concepts.md#fact-lifecycle) in the last 30 days, and never verified | Last used most recently |
-| `unused` | Not stored, used, or verified in the last 90 days | Unused for longest |
+| `unused` | Not stored, [approved](#review), used, or verified in the last 90 days | Unused for longest |
 | `expiring` | Expire within 14 days, though stored to last 30 days or more | Expire soonest |
 
 `--limit` (default 10, at most 200) is the number of facts shown for each reason, and `--json` prints every field. It changes nothing. What to do about a fact is up to you: [`punk verify`](#verify), [`punk archive`](#list-and-archive), or [`punk store --supersedes`](#store).
