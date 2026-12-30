@@ -216,6 +216,12 @@ func (c *Client) Attention(ctx context.Context, input domain.AttentionInput) (*d
 	if input.Limit > 0 {
 		q.Set("limit", strconv.Itoa(input.Limit))
 	}
+	if input.MinSimilarity != nil {
+		q.Set("min_similarity", strconv.FormatFloat(*input.MinSimilarity, 'g', -1, 64))
+	}
+	if input.After != "" {
+		q.Set("after", input.After)
+	}
 	path := "/api/v1/facts/attention"
 	if encoded := q.Encode(); encoded != "" {
 		path += "?" + encoded
@@ -337,6 +343,9 @@ func call[T any](ctx context.Context, c *Client, method, path string, body any, 
 	return &out, nil
 }
 
+// maxAnswer is the most bytes of an answer that the client reads.
+const maxAnswer = 4 << 20
+
 // doJSON sends a request and decodes the JSON response into out. caller, when
 // set, goes in X-Punk-* headers; requests whose JSON body already carries the
 // caller context pass nil, since the server prefers the body's fields anyway
@@ -371,7 +380,7 @@ func (c *Client) doJSON(ctx context.Context, method, path string, body any, call
 	}
 	defer func() { _ = resp.Body.Close() }()
 
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer+1))
 	if err != nil {
 		return err
 	}
@@ -386,6 +395,9 @@ func (c *Client) doJSON(ctx context.Context, method, path string, body any, call
 			msg = strings.TrimSpace(string(raw))
 		}
 		return statusError(resp.StatusCode, msg)
+	}
+	if len(raw) > maxAnswer {
+		return fmt.Errorf("the answer from punkd is over %d MiB; if you can set a limit, try a lower one", maxAnswer>>20)
 	}
 
 	if out != nil && len(raw) > 0 {

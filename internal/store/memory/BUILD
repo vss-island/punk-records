@@ -5,6 +5,7 @@ go_library(
         "keys.go",
         "memory.go",
         "org.go",
+        "similar.go",
         "uses.go",
     ],
     visibility = [

@@ -248,19 +248,22 @@ List active facts in one scope (`200 OK`).
 
 #### `GET /api/v1/facts/attention`
 List the active facts of one scope that someone should verify, replace, or archive (`200 OK`). Any key may.
-- Query params: `company`, `team`, `unit`, `function`, and `scope_type`, as for `GET /api/v1/facts`; `reason` (`unverified`, `unused`, or `expiring`; default: all); `limit`, the most facts for each reason (default `10`, max `200`). [`punk attention`](cli.md#attention) explains the reasons.
+- Query params: `company`, `team`, `unit`, `function`, and `scope_type`, as for `GET /api/v1/facts`; `reason` (`unverified`, `unused`, `expiring`, or `duplicate`; default: all); `limit`, the most facts for each reason (default `10`, max `200`); and `min_similarity`, from which two facts count as near-duplicates (`0` to `1`, default `0.90`). [`punk attention`](cli.md#attention) explains the reasons.
 - Response:
   ```json
   {
     "groups": [
       {"reason": "unverified", "total": 12, "facts": [{"fact": {"id": "..."}, "last_used": "2027-04-02"}]},
       {"reason": "unused", "total": 0, "facts": []},
-      {"reason": "expiring", "total": 0, "facts": []}
+      {"reason": "expiring", "total": 0, "facts": []},
+      {"reason": "duplicate", "total": 1, "facts": [{"fact": {"id": "..."}, "similar_to": {"id": "..."}, "similarity": 0.953}], "next": "2027-03-01T09:00:00.123456Z_3e0d5cc6-ffa9-44b1-a109-8de882c59f96"}
     ],
     "uses_recorded_since": "2026-12-30T09:00:00Z"
   }
   ```
   `total` counts every fact with that reason. `last_used` is a day in UTC, and missing if no use was recorded. `unused` stays empty until 90 days after `uses_recorded_since`.
+- `similar_to` is the older fact in the scope that a near-duplicate resembles most, without those that were verified together with it since the newer one was stored.
+- `next` is there if `punkd` hasn't compared all facts of a large scope yet. `total` and `facts` then cover only a part. Ask again for the same scope, `limit`, and `min_similarity` with `reason=duplicate` and `after` set to `next`, until there is no `next`. Then add up the totals and sort the facts of all parts by `similarity`: the first `limit` of them are the most similar. `punk attention` does that by itself.
 
 #### `GET /api/v1/facts/{id}`
 Fetch a single fact of the caller's company by UUID (`200 OK`).

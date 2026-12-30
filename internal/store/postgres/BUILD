@@ -6,6 +6,7 @@ go_library(
         "migrate.go",
         "org.go",
         "postgres.go",
+        "similar.go",
         "uses.go",
     ],
     visibility = ["//cmd/punkd:all"],

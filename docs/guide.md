@@ -99,7 +99,7 @@ Agents without `punk` compare the files themselves and call `verify_fact`, with 
 
 ## Keep facts current
 
-`punk attention` lists the facts of your team that need someone to look at them: those that searches return but nobody ever verified, those that nobody has used for 90 days, and those about to expire. Go through it now and then, for example once a month, or ask an agent that can run `punk` to check each fact and tell you what it would do.
+`punk attention` lists the facts of your team that need someone to look at them: those that searches return but nobody ever verified, those that nobody has used for 90 days, those about to expire, and those that say nearly the same as another one. Go through it now and then, for example once a month, or ask an agent that can run `punk` to check each fact and tell you what it would do.
 
 ```bash
 punk attention

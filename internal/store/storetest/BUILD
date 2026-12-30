@@ -8,6 +8,7 @@ go_library(
         "model.go",
         "org_contract.go",
         "review_contract.go",
+        "similar_contract.go",
         "storetest.go",
         "uses_contract.go",
     ],

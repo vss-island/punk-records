@@ -116,10 +116,11 @@ func TestClientRequests(t *testing.T) {
 		},
 		"Attention": {
 			call: func(c *Client) error {
-				_, err := c.Attention(ctx, domain.AttentionInput{Context: wireCaller, ScopeType: "unit", Reason: "unused", Limit: 3})
+				zero := 0.0
+				_, err := c.Attention(ctx, domain.AttentionInput{Context: wireCaller, ScopeType: "unit", Reason: "unused", Limit: 3, MinSimilarity: &zero, After: "x"})
 				return err
 			},
-			request:   "GET /api/v1/facts/attention?company=acme+co&function=eng&limit=3&reason=unused&scope_type=unit&team=checkout&unit=payments",
+			request:   "GET /api/v1/facts/attention?after=x&company=acme+co&function=eng&limit=3&min_similarity=0&reason=unused&scope_type=unit&team=checkout&unit=payments",
 			inHeaders: true,
 		},
 		"Attention without settings": {
@@ -269,6 +270,7 @@ func TestClientReportsUnusableAnswers(t *testing.T) {
 		"a proxy's error page":       {company, http.StatusBadGateway, "<h1>Bad gateway</h1>\n", "punkd HTTP 502: <h1>Bad gateway</h1>"},
 		"punkd's own error":          {company, http.StatusInternalServerError, `{"error":"internal server error"}`, "punkd HTTP 500: internal server error"},
 		"a page that isn't JSON":     {company, http.StatusOK, "<h1>Welcome</h1>", "decode response"},
+		"an answer over the limit":   {company, http.StatusOK, `{"companies":[]}` + strings.Repeat(" ", maxAnswer), "over 4 MiB"},
 		"an unhealthy probe":         {func(c *Client) error { return c.Health(ctx) }, http.StatusOK, `{"status":"starting"}`, `/healthz status "starting"`},
 		"a probe without a status":   {func(c *Client) error { return c.Ready(ctx) }, http.StatusOK, "", `/readyz status ""`},
 		"a failing probe":            {func(c *Client) error { return c.Ready(ctx) }, http.StatusServiceUnavailable, `{"status":"unavailable"}`, "punkd HTTP 503"},
@@ -292,6 +294,9 @@ func TestClientReportsUnusableAnswers(t *testing.T) {
 		"an answer cut short": {func(*http.Request) (*http.Response, error) {
 			return &http.Response{StatusCode: http.StatusOK, Body: brokenBody{}}, nil
 		}, io.ErrUnexpectedEOF},
+		"an error over the limit": {func(*http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusUnauthorized, Body: io.NopCloser(strings.NewReader(strings.Repeat("x", maxAnswer+1)))}, nil
+		}, domain.ErrUnauthorized},
 	} {
 		c := NewClient("http://punkd.test", "", &http.Client{Transport: roundTripFunc(tc.answer)})
 		if err := company(c); !errors.Is(err, tc.want) {
@@ -339,7 +344,7 @@ func TestMalformedRequests(t *testing.T) {
 		"POST /api/v1/facts", "POST /api/v1/facts/batch", "POST /api/v1/facts/search", "POST /api/v1/reembed",
 		"POST /api/v1/facts/" + id + "/verify", "POST /api/v1/keys",
 		"GET /api/v1/facts?limit=ten", "GET /api/v1/facts?offset=1.5", "GET /api/v1/proposals?limit=ten",
-		"GET /api/v1/facts/attention?limit=ten", "GET /api/v1/facts/attention?reason=boring", "GET /api/v1/facts/attention?scope_type=planet",
+		"GET /api/v1/facts/attention?limit=ten", "GET /api/v1/facts/attention?reason=boring", "GET /api/v1/facts/attention?min_similarity=high", "GET /api/v1/facts/attention?scope_type=planet",
 		"GET /api/v1/facts/nope", "POST /api/v1/facts/nope/archive", "POST /api/v1/facts/nope/verify",
 		"POST /api/v1/proposals/nope/approve", "POST /api/v1/proposals/nope/reject",
 	} {

@@ -20,6 +20,8 @@ const (
 	AttentionUnused AttentionReason = "unused"
 	// AttentionExpiring is a fact that was meant to last, and expires soon.
 	AttentionExpiring AttentionReason = "expiring"
+	// AttentionDuplicate is a fact that says nearly the same as an older one in its scope.
+	AttentionDuplicate AttentionReason = "duplicate"
 )
 
 const (
@@ -32,11 +34,17 @@ const (
 	// AttentionLastingDays is how long a fact must have been stored for, so
 	// that its expiry is listed. Shorter ones are meant to go.
 	AttentionLastingDays = 30
+	// AttentionMinSimilarity is how similar two facts must be to count as
+	// near-duplicates, unless the caller says otherwise.
+	AttentionMinSimilarity = 0.90
+	// AttentionDefaultLimit and AttentionMaxLimit are for the facts of each reason.
+	AttentionDefaultLimit = 10
+	AttentionMaxLimit     = 200
 )
 
 // AttentionReasons returns every reason, in the order they are listed.
 func AttentionReasons() []AttentionReason {
-	return []AttentionReason{AttentionUnverified, AttentionUnused, AttentionExpiring}
+	return []AttentionReason{AttentionUnverified, AttentionUnused, AttentionExpiring, AttentionDuplicate}
 }
 
 // ParseAttentionReason trims raw and returns it as an AttentionReason.
@@ -56,6 +64,11 @@ type AttentionInput struct {
 	Reason AttentionReason
 	// Limit is per reason.
 	Limit int
+	// MinSimilarity is for near-duplicates, and AttentionMinSimilarity if nil.
+	MinSimilarity *float64
+	// After is AttentionGroup.Next of the part before the one that is wanted.
+	// It needs Reason to be AttentionDuplicate.
+	After string
 }
 
 // AttentionFact is a fact with the last day it was used, such as 2026-12-30,
@@ -63,6 +76,9 @@ type AttentionInput struct {
 type AttentionFact struct {
 	Fact     Fact   `json:"fact"`
 	LastUsed string `json:"last_used,omitempty"`
+	// SimilarTo is the older fact that a near-duplicate resembles most.
+	SimilarTo  *Fact   `json:"similar_to,omitempty"`
+	Similarity float64 `json:"similarity,omitempty"`
 }
 
 // AttentionGroup holds the facts that need attention for one reason, the most
@@ -71,6 +87,9 @@ type AttentionGroup struct {
 	Reason AttentionReason `json:"reason"`
 	Total  int             `json:"total"`
 	Facts  []AttentionFact `json:"facts"`
+	// Next is set if this is only a part of the near-duplicates, since not all
+	// facts were compared yet. Total and Facts are then those of this part.
+	Next string `json:"next,omitempty"`
 }
 
 // AttentionResult is the answer to AttentionInput.
@@ -81,9 +100,20 @@ type AttentionResult struct {
 	UsesRecordedSince time.Time `json:"uses_recorded_since"`
 }
 
+// KeptApart reports whether both facts were verified since the newer one was
+// stored, which says that both are wanted although they look alike.
+func KeptApart(a, b Fact) bool {
+	newer := a.CreatedAt
+	if b.CreatedAt.After(newer) {
+		newer = b.CreatedAt
+	}
+	return a.LastVerifiedAt != nil && a.LastVerifiedAt.After(newer) && b.LastVerifiedAt != nil && b.LastVerifiedAt.After(newer)
+}
+
 // NeedAttention picks the facts that need attention for reason, the most
 // pressing first. facts are active and unexpired, lastUses has the last day of
-// those that were used, and since is when uses began to be recorded.
+// those that were used, and since is when uses began to be recorded. It returns
+// none for AttentionDuplicate, which isn't a question of dates.
 func NeedAttention(reason AttentionReason, facts []Fact, lastUses map[uuid.UUID]time.Time, since, now time.Time) []Fact {
 	const day = 24 * time.Hour
 	// touched is the last time that anyone showed an interest in f.
