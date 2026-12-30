@@ -35,7 +35,19 @@ func TestCommandOutput(t *testing.T) {
 		"list": {"list", `{"facts":[` + plainFact + `,` + oldFact + `]}`,
 			"1. [company:acme] Pool size is 20\n   id=" + someID + "\n2. [company:acme] Pool size is 10\n   id=" + otherID + " tags=db\n   by=bob\n"},
 		"list without a fact": {"list", `{}`, "No active facts found.\n"},
-		"store":               {"store x", `{"fact":` + plainFact + `}`, "Stored " + someID + " [company:acme]: Pool size is 20\n"},
+		"attention": {"attention", `{"uses_recorded_since":"2026-12-30T09:00:00Z","groups":[
+			{"reason":"unverified","total":3,"facts":[{"fact":` + plainFact + `,"last_used":"2026-12-29"},{"fact":` + oldFact + `}]},
+			{"reason":"unused","total":1,"facts":[{"fact":` + oldFact + `}]},
+			{"reason":"expiring","total":0,"facts":[]}]}`,
+			"Used but never verified: 3, showing 2\n" +
+				"Searches return these. Check each one, then run punk verify <fact-id> --confirm, or replace or archive it.\n" +
+				"1. [company:acme] Pool size is 20\n   id=" + someID + " used=2026-12-29\n2. [company:acme] Pool size is 10\n   id=" + otherID + " tags=db\n   by=bob\n" +
+				"\nUnused for 90 days: 1\nArchive what nobody needs. To keep a fact, check it and run punk verify <fact-id> --confirm.\n" +
+				"1. [company:acme] Pool size is 10\n   id=" + otherID + " tags=db\n   by=bob\n" +
+				"\nExpiring within 14 days: none\n"},
+		"attention too early to tell": {"attention --reason unused", `{"uses_recorded_since":"2999-01-01T09:00:00Z","groups":[{"reason":"unused","total":0,"facts":[]}]}`,
+			"Unused for 90 days: none\n   punkd can't tell before 2999-04-01: it has recorded uses since 2999-01-01.\n"},
+		"store": {"store x", `{"fact":` + plainFact + `}`, "Stored " + someID + " [company:acme]: Pool size is 20\n"},
 		"store a replacement": {"store x", `{"fact":` + plainFact + `,"superseded_id":"` + otherID + `"}`,
 			"Stored " + someID + " [company:acme]: Pool size is 20 (superseded " + otherID + ")\n"},
 		"store a known fact": {"store x", `{"fact":` + plainFact + `,"deduplicated":true}`, "Deduplicated against " + someID + " [company:acme]: Pool size is 20\n"},

@@ -2,6 +2,7 @@ go_library(
     name = "service",
     srcs = [
         "access.go",
+        "attention.go",
         "bulk.go",
         "request.go",
         "review.go",
@@ -28,6 +29,7 @@ go_test(
     name = "service_test",
     srcs = [
         "access_test.go",
+        "attention_test.go",
         "bulk_test.go",
         "failure_test.go",
         "request_test.go",

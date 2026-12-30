@@ -1,6 +1,7 @@
 go_library(
     name = "api",
     srcs = [
+        "attention.go",
         "auth.go",
         "bulk.go",
         "client.go",

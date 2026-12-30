@@ -246,6 +246,22 @@ List active facts in one scope (`200 OK`).
 - Query params: `company`, `team`, `unit`, `function`, `scope_type`, `tag`, `limit` (default `50`, max `200`), `offset`.
 - `scope_type` defaults to `team`, the caller's own team. With no `scope_type` and no team in context the request is `400` (`scope_type is required when no team is in context`); there is no listing across every scope of a company.
 
+#### `GET /api/v1/facts/attention`
+List the active facts of one scope that someone should verify, replace, or archive (`200 OK`). Any key may.
+- Query params: `company`, `team`, `unit`, `function`, and `scope_type`, as for `GET /api/v1/facts`; `reason` (`unverified`, `unused`, or `expiring`; default: all); `limit`, the most facts for each reason (default `10`, max `200`). [`punk attention`](cli.md#attention) explains the reasons.
+- Response:
+  ```json
+  {
+    "groups": [
+      {"reason": "unverified", "total": 12, "facts": [{"fact": {"id": "..."}, "last_used": "2027-04-02"}]},
+      {"reason": "unused", "total": 0, "facts": []},
+      {"reason": "expiring", "total": 0, "facts": []}
+    ],
+    "uses_recorded_since": "2026-12-30T09:00:00Z"
+  }
+  ```
+  `total` counts every fact with that reason. `last_used` is a day in UTC, and missing if no use was recorded. `unused` stays empty until 90 days after `uses_recorded_since`.
+
 #### `GET /api/v1/facts/{id}`
 Fetch a single fact of the caller's company by UUID (`200 OK`).
 - The company comes from the `company` query parameter, else `X-Punk-Company`; with neither the request is `400`.
