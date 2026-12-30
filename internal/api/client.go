@@ -384,9 +384,6 @@ func (c *Client) doJSON(ctx context.Context, method, path string, body any, call
 	if err != nil {
 		return err
 	}
-	if len(raw) > maxAnswer {
-		return fmt.Errorf("the answer from punkd is over %d MiB; ask for fewer facts at once with a lower limit", maxAnswer>>20)
-	}
 
 	if resp.StatusCode >= 400 {
 		var errResp struct {
@@ -398,6 +395,9 @@ func (c *Client) doJSON(ctx context.Context, method, path string, body any, call
 			msg = strings.TrimSpace(string(raw))
 		}
 		return statusError(resp.StatusCode, msg)
+	}
+	if len(raw) > maxAnswer {
+		return fmt.Errorf("the answer from punkd is over %d MiB; if you can set a limit, try a lower one", maxAnswer>>20)
 	}
 
 	if out != nil && len(raw) > 0 {
