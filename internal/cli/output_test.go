@@ -157,7 +157,7 @@ func TestInitOutput(t *testing.T) {
 		claudeRest  = "  -e PUNK_COMPANY=acme \\\n  -e PUNK_TEAM=checkout \\\n  -e PUNK_UNIT=payments \\\n  -e PUNK_FUNCTION=eng \\\n" +
 			"  -e 'PUNK_USER=Alice O'\\''Neil' \\\n  -e PUNK_SESSION_ID=s-1 \\\n  -e PUNK_AGENT=claude \\\n  -- punk-mcp\n"
 		codexRest = "PUNK_COMPANY = \"acme\"\nPUNK_TEAM = \"checkout\"\nPUNK_UNIT = \"payments\"\nPUNK_FUNCTION = \"eng\"\nPUNK_USER = \"Alice O'Neil\"\nPUNK_SESSION_ID = \"s-1\"\nPUNK_AGENT = \"claude\"\n"
-		codexTop  = "[mcp_servers.punk-records]\ncommand = \"punk-mcp\"\n\n[mcp_servers.punk-records.env]\n"
+		codexTop  = "[mcp_servers.punk-records]\ncommand = \"punk-mcp\"\ntool_timeout_sec = 120\n\n[mcp_servers.punk-records.env]\n"
 	)
 	servers := func(env string) string {
 		return `{"mcpServers":{"punk-records":{"command":"punk-mcp","env":` + env + `}}}`

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -50,7 +51,11 @@ func (a *App) runDoctor(ctx context.Context, args []string) error {
 	}
 
 	report := &doctorReport{out: a.Stdout}
-	report.check("healthz", client.Health(ctx), cfg.ServerURL+"/healthz reachable", "Verify punkd is running and PUNK_URL is correct")
+	err = client.Health(ctx)
+	report.check("healthz", err, cfg.ServerURL+"/healthz reachable", "Verify punkd is running and PUNK_URL is correct")
+	if urlErr := (*url.Error)(nil); errors.As(err, &urlErr) && urlErr.Timeout() {
+		return errors.New("punkd did not answer in time, so the other checks were skipped")
+	}
 	report.check("readyz", client.Ready(ctx), "storage backend ready", "Check punkd logs and DATABASE_URL connectivity")
 	checkVersion(ctx, report, client)
 

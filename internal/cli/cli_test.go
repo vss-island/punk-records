@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/vss-island/punk-records/internal/api"
 	"github.com/vss-island/punk-records/internal/embedder"
@@ -304,6 +305,24 @@ func TestCLIDoctorComparesVersions(t *testing.T) {
 				t.Errorf("doctor: code=%d out=%q, want %q and exit 0", code, stdout, tc.want)
 			}
 		})
+	}
+}
+
+// Each check would wait as long as the first one for a punkd that doesn't answer.
+func TestDoctorStopsWhenPunkdDoesNotAnswer(t *testing.T) {
+	app, stdout, stderr := newTestApp(t, "", nil)
+	requests := 0
+	app.HTTPClient = &http.Client{
+		Timeout: 10 * time.Millisecond,
+		Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			requests++
+			<-req.Context().Done()
+			return nil, req.Context().Err()
+		}),
+	}
+	code := app.Run(context.Background(), []string{"doctor"})
+	if code == 0 || requests != 1 || !strings.Contains(stdout.String(), "[FAIL] healthz") || !strings.Contains(stderr.String(), "skipped") {
+		t.Fatalf("doctor: code=%d after %d requests, out=%q err=%q", code, requests, stdout, stderr)
 	}
 }
 
