@@ -26,7 +26,9 @@ type Store struct {
 	teams     map[uuid.UUID]domain.Team
 	functions map[uuid.UUID]domain.Function
 	facts     map[uuid.UUID]factRecord
-	keys      map[string]keyRecord // by name
+	keys      map[string]keyRecord    // by name
+	uses      map[uuid.UUID]time.Time // the last day each fact was used
+	created   time.Time
 }
 
 var _ store.Store = (*Store)(nil)
@@ -43,6 +45,8 @@ func New() *Store {
 		functions: make(map[uuid.UUID]domain.Function),
 		facts:     make(map[uuid.UUID]factRecord),
 		keys:      make(map[string]keyRecord),
+		uses:      make(map[uuid.UUID]time.Time),
+		created:   time.Now().UTC(),
 	}
 }
 

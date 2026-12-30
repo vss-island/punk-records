@@ -5,6 +5,7 @@ package store
 import (
 	"context"
 	"math"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/vss-island/punk-records/internal/domain"
@@ -68,6 +69,14 @@ type Verification struct {
 	Agent   string
 	Commits map[string]string
 }
+
+// FactRef names a fact of a company.
+type FactRef struct {
+	CompanyID, ID uuid.UUID
+}
+
+// DayOf returns the start of t's day in UTC, which is how uses are dated.
+func DayOf(t time.Time) time.Time { return t.UTC().Truncate(24 * time.Hour) }
 
 // SimilarInScopeQuery builds the SearchQuery for the active facts most
 // similar to query inside one exact scope, scored by plain similarity. It is
@@ -202,6 +211,17 @@ type Store interface {
 	// SetEmbedding replaces the embedding of a fact of companyID and nothing
 	// else. UpdatedAt is left alone, since the fact itself did not change.
 	SetEmbedding(ctx context.Context, companyID, id uuid.UUID, emb domain.Embedding) error
+
+	// RecordUses notes that facts were used on day, which is cut to a date in
+	// UTC (see DayOf). A fact keeps the latest of its days. Facts that don't exist
+	// are no error, but LastUses may then return them.
+	RecordUses(ctx context.Context, day time.Time, facts []FactRef) error
+	// LastUses returns the last day that each of these facts of companyID was
+	// used, without those that never were.
+	LastUses(ctx context.Context, companyID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]time.Time, error)
+	// UsesRecordedSince is when the store began to keep uses. Nothing is known
+	// about the time before.
+	UsesRecordedSince(ctx context.Context) (time.Time, error)
 
 	// API keys (ADR-0021)
 	// CreateAPIKey stores a new key. A name already used, even by a revoked

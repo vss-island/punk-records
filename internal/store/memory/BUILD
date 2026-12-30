@@ -5,6 +5,7 @@ go_library(
         "keys.go",
         "memory.go",
         "org.go",
+        "uses.go",
     ],
     visibility = [
         "//cmd/punkd:all",

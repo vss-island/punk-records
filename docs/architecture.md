@@ -37,6 +37,7 @@ Organizations use a **tree + cross-cutting axis** model in [`migrations/001_init
 - **Structural tree**: `companies` → `units` → `teams`
 - **Cross-cutting axis**: `companies` → `functions`
 - **Facts**: `facts` stores an unconstrained `embedding vector` column alongside `embedding_model` and `embedding_dim`, plus nullable `team_id`, `unit_id`, and `function_id` columns. An embedding of up to about 1,900 dimensions is stored in the row, not out of line, so exact searches read it directly ([ADR-0024](adr/0024-embeddings-in-the-row.md)).
+- **Uses**: `fact_uses` has the last day each fact was among the first three results of a search. It is a separate table because an update of `facts` adds to every index, HNSW included ([ADR-0031](adr/0031-last-use-of-facts.md)).
 
 Integrity is enforced in PostgreSQL via:
 - **Composite foreign keys**: `teams(company_id, unit_id)` → `units(company_id, id)` and `facts(company_id, <entity>_id)` → `<entities>(company_id, id)` guarantee all relationships stay inside one company.
@@ -79,6 +80,7 @@ sequenceDiagram
         S->>DB: Search (only facts marked scope_wide)
         S->>S: keepPlaces (every second place)
     end
+    S->>S: note the first three as used (stored once a minute)
     S-->>A: ScoredFact list
 ```
 
@@ -97,4 +99,4 @@ Each branch only uses the HNSW index when its scope holds more than `PUNK_EXACT_
 - **Authentication**: When `PUNK_API_KEY` is non-empty, [`internal/api/auth.go`](../internal/api/auth.go) protects all `/api/v1/*` routes and `/mcp`, leaving `GET /healthz` unauthenticated for probes. A bearer token is compared with that key in constant time, and otherwise looked up by its SHA-256 among the named keys. When it is empty, `punkd` listens on loopback only unless `PUNK_ADDR` is set, and warns at startup if that address is not loopback.
 - **Authorization**: `api.Server` turns the token into a `domain.Principal`, and `service.Service.As` returns the service acting for it, which applies the roles of [ADR-0021](adr/0021-team-keys-and-fact-review.md) to every operation. REST, the CLI, and both MCP transports therefore follow the same rules. A context without a principal may do nothing. A member's fact for more than its own team is stored as `proposed`, and [`review.go`](../internal/service/review.go) publishes or archives it. Approval is in the REST API and CLI only: `mcpserver.Backend` has no method for it. [`internal/mcpserver/http.go`](../internal/mcpserver/http.go) ties each `/mcp` session to the credential that opened it.
 - **Context Merging**: Explicit request body fields and MCP tool arguments override `X-Punk-*` headers. On `/mcp`, headers in turn override `punkd`'s `PUNK_*` defaults; REST calls don't use those defaults.
-- **Startup & Shutdown**: [`cmd/punkd/main.go`](../cmd/punkd/main.go) runs migrations on a plain `pgx.Connect` before creating the `pgxpool` with `pgxvec.RegisterTypes` (avoiding type-lookup errors before `CREATE EXTENSION vector` exists), falls back to `memory.Store` when neither `DATABASE_URL` nor `RESP_URL` is set, and shuts down gracefully on `SIGINT`/`SIGTERM`.
+- **Startup & Shutdown**: [`cmd/punkd/main.go`](../cmd/punkd/main.go) runs migrations on a plain `pgx.Connect` before creating the `pgxpool` with `pgxvec.RegisterTypes` (avoiding type-lookup errors before `CREATE EXTENSION vector` exists), falls back to `memory.Store` when neither `DATABASE_URL` nor `RESP_URL` is set, and shuts down gracefully on `SIGINT`/`SIGTERM`, storing which facts were used since the last minute.

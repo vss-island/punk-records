@@ -4,6 +4,10 @@ Each release has a section here, headed by its tag. [The release workflow](https
 
 ## v0.6.0
 
+### Added
+
+- **`punkd` records the last day each fact was used**, meaning that it was among the first three results of a search. Nothing shows this yet. It is there to tell unused facts from used ones later on, and nothing is known about the time before the upgrade. It stores a date per fact, and not who searched or for what. In a test, searches took no longer. See [ADR-0031](https://github.com/vss-island/punk-records/blob/main/docs/adr/0031-last-use-of-facts.md).
+
 ### Changed
 
 - **Listing facts over MCP costs agents fewer tokens.** The structured output of `list_facts` now shows each fact the way `search_facts` has since v0.5.0: the first 500 characters, marked `content_truncated` when there is more, without the summary, metadata, status, session, embedding, update time, review, verifier, the ID of the fact it replaced, and internal organization IDs. `get_fact` still returns all of it. A list of 50 typical short facts takes 38% less space, and one of 50 facts of 4,000 characters takes 81% less. REST, `punk list`, and `punk export` are unchanged. A program that reads those fields from `list_facts` should call `get_fact` or use REST. See [ADR-0030](https://github.com/vss-island/punk-records/blob/main/docs/adr/0030-smaller-fact-lists-over-mcp.md).

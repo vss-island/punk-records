@@ -34,6 +34,7 @@ This directory documents the key architectural decisions made when designing **P
 | [0028](0028-fact-history.md) | History with a Fact Read by ID | Accepted (amends 0016) | 2026-12-28 | Reading a fact by ID also returns the chain of replacements it is part of, shortened so that it stays small; searches and listings are unchanged. |
 | [0029](0029-resp-store.md) | A Store on the Redis Protocol | Accepted | 2026-12-28 | An experimental third store keeps facts in Redis or Tortoise, with one vector set per scope and model, lists kept in step by transactions, and exact searches read at one moment. |
 | [0030](0030-smaller-fact-lists-over-mcp.md) | Smaller Fact Lists over MCP | Accepted (amends 0027) | 2026-12-30 | The structured output of `list_facts` shows each fact as `search_facts` does, with at most 500 characters of content and only the fields an agent needs; `get_fact` and REST stay complete. |
+| [0031](0031-last-use-of-facts.md) | The Last Day a Fact Was Used | Accepted | 2026-12-30 | `punkd` notes in memory which facts are among a search's first three results, and stores the day once a minute in a table of its own, so searches don't wait for it. |
 
 ## Convention
 

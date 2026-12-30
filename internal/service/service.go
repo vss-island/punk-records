@@ -36,6 +36,7 @@ type Service struct {
 	store     store.Store
 	embedder  embedder.Embedder
 	principal domain.Principal // who the operations are for; see As
+	uses      *useNotes
 }
 
 // New constructs a Service backed by st and emb.
@@ -44,6 +45,7 @@ func New(st store.Store, emb embedder.Embedder) *Service {
 		store:     st,
 		embedder:  emb,
 		principal: domain.Unauthenticated(),
+		uses:      newUseNotes(),
 	}
 }
 
@@ -312,7 +314,12 @@ func (s *Service) SearchFacts(ctx context.Context, input domain.SearchFactsInput
 	if err != nil {
 		return nil, err
 	}
-	return keepPlaces(ranked, wide), nil
+	results := keepPlaces(ranked, wide)
+	// punk doctor asks for one result, only to see if searches work.
+	if req.limit > 1 {
+		s.uses.note(time.Now(), results[:min(usedResults, len(results))])
+	}
+	return results, nil
 }
 
 // keepPlaces returns as many facts as ranked holds, giving every second place

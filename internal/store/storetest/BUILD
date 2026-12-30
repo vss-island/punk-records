@@ -9,6 +9,7 @@ go_library(
         "org_contract.go",
         "review_contract.go",
         "storetest.go",
+        "uses_contract.go",
     ],
     visibility = [
         "//internal/store/memory:all",

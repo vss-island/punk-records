@@ -24,6 +24,7 @@ This document defines the ubiquitous domain language, structural invariants, and
 | **ScopeWeights** | Multiplicative ranking weights per scope. Defaults: `team=1.00`, `unit=0.90`, `function=0.85`, `company=0.78`. | [`internal/domain/fact.go`](internal/domain/fact.go) |
 | **ScopeWide** | A mark set when a fact is stored: it answers general questions about its scope, not only about one service in it. A search whose results fill its limit gives every second place to marked facts (`keepPlaces`), so results are not always in score order. See [ADR-0025](docs/adr/0025-places-for-scope-wide-facts.md). | [`internal/domain/fact.go`](internal/domain/fact.go) |
 | **DedupMode** | Near-duplicate behavior on write when an active fact in the same scope has cosine similarity `>= 0.92`: `allow` (default), `skip`, or `supersede`. | [`internal/domain/fact.go`](internal/domain/fact.go) |
+| **Use** | A fact was among the first three results of a search. `useNotes` collects uses in memory, and `Store.RecordUses` keeps the last day of each fact, never who searched or for what. See [ADR-0031](docs/adr/0031-last-use-of-facts.md). | [`internal/service/uses.go`](internal/service/uses.go) |
 | **FactStatus** | Lifecycle state of a fact: `active`, `superseded`, or `archived`. Only `active`, non-expired facts appear in searches and listings. | [`internal/domain/fact.go`](internal/domain/fact.go) |
 
 ## Core Invariants

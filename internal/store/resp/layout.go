@@ -28,6 +28,8 @@ import (
 //	punk/api-key/<name>                             apiKey
 //	punk/api-key-hash/<hash>                        its name
 //	punk/fact/<company>/<fact>                      record
+//	punk/used/<company>/<fact>                      the last day it was used
+//	punk/used-since                                 when punkd began to record that
 //
 // Slugs and the parent of a fact never change, and nothing of this is deleted.
 // These lists (see lists.go) hold facts in the order of their names, and are
@@ -52,6 +54,8 @@ const (
 	formatKey = "punk/format"
 	probeSet  = "punk/probe"
 
+	usedSinceKey = "punk/used-since"
+
 	companyPrefix = "punk/company/"
 	apiKeyPrefix  = "punk/api-key/"
 )
@@ -68,6 +72,10 @@ func companyIDKey(id uuid.UUID) string { return "punk/company-id/" + id.String()
 func apiKeyKey(name string) string     { return apiKeyPrefix + name }
 func factKey(company, id uuid.UUID) string {
 	return "punk/fact/" + company.String() + "/" + id.String()
+}
+
+func usedKey(company, id uuid.UUID) string {
+	return "punk/used/" + company.String() + "/" + id.String()
 }
 
 func apiKeyHashKey(hash domain.SecretHash) string {
