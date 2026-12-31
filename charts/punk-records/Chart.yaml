@@ -4,8 +4,8 @@ description: Shared, searchable memory for AI agents (punkd, over REST and MCP)
 type: application
 # The release workflow replaces both versions with the tag's. Here they name the
 # latest released image, so that installing from a clone works.
-version: 0.9.0
-appVersion: "0.9.0"
+version: 0.9.1
+appVersion: "0.9.1"
 kubeVersion: ">=1.25.0-0"
 home: https://vss-island.github.io/punk-records/
 sources:
