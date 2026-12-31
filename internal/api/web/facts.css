@@ -75,6 +75,8 @@ header :focus-visible { outline-color: #ffeeb0; }
 .content { margin: 14px 0 0; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
 .content > * { margin: 10px 0 0; }
 .content .lead { font-size: 15px; font-weight: 600; line-height: 1.45; }
+.content p { white-space: pre-line; }
+.content .long { white-space: pre-wrap; }
 .content ul { padding-left: 18px; list-style: disc; }
 .content .steps { padding-left: 0; list-style: none; } /* the numbers are in the text */
 .content li strong { display: inline; }
