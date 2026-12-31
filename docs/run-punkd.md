@@ -145,7 +145,7 @@ To keep `PUNK_API_KEY` out of the browser, create an admin key for this page wit
 
 - **An invite works once, within 3 days**, and never creates an admin key. Opening the link doesn't use it up, so link previews in a chat are harmless.
 - **Whoever has the link can use it**, so send it privately. If someone finds that theirs was already used, revoke the key and invite them again under another name.
-- **If the connection breaks while a key is generated**, the invite can be used up without anyone seeing the key. Revoke it and invite again, too. If the page shows no such key, the link still works.
+- **If the connection breaks while a key is generated**, the invite can be used up without anyone seeing the key. Revoke it and invite again, too. Reload `/keys` first: if the invite is still open there, its link still works.
 - **Revoking an admin key doesn't cancel its invites.** If one leaks, check the open invites and the keys on this page as well.
 - The page keeps the key you enter only until you reload or close it. Use it over `https://`.
 - It is off while `PUNK_API_KEY` isn't set.
