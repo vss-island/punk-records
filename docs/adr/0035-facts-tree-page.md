@@ -21,7 +21,7 @@ Facts can be searched and listed, but only by an agent or in a terminal, and one
 - **Pros**: No new dependency, build step, setting, or table, and it works with every store.
 - **Cons / Trade-offs**:
   - A fact is in one place only, so its topic depends on which tag its author wrote first. Its other tags are found by search.
-  - One request reads every active and superseded fact of the company, with up to two queries for each scope. 2,409 facts took 15 ms with the in-memory store and made an answer of 580 KB. A company with tens of thousands of facts will want a tree that loads branch by branch.
+  - One request reads every active and superseded fact of the company, with up to two queries for each scope. 3,000 active and 500 superseded facts in 40 teams made an answer of 1.1 MB, in 160 ms with PostgreSQL and 130 ms with Redis on the same machine. That includes about 90 ms of processor time in `punkd`, so a server with a tenth of a processor needs about a second, and a database elsewhere adds up to two round trips for each scope. A search costs the same. A company with tens of thousands of facts will want a tree that loads branch by branch.
   - A fact isn't marked as replacing an older one if that one has expired since.
   - The fonts add 90 KB to `punkd`.
 

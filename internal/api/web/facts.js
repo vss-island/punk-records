@@ -47,14 +47,15 @@ async function start() {
   const { companies } = await api("companies");
   $("company").replaceChildren(...companies.map((c) => el("option", { value: c.slug, textContent: c.name })));
   $("company").hidden = companies.length < 2;
-  $("entry").hidden = true;
   if (!companies.length) {
+    $("entry").hidden = true;
     $("status").textContent = "There is no company yet. Add yours with punk org apply.";
     return;
   }
   company = companies[0].slug;
+  await load(); // if it fails, the form for the key is still there to try again
+  $("entry").hidden = true;
   $("tools").hidden = false;
-  await load();
 }
 
 $("open").addEventListener("submit", (event) => {
