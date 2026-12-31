@@ -21,20 +21,27 @@ import (
 // defaults is the context of a session whose headers set none. A session of a
 // member or maintainer key takes its company and team from the key instead.
 func NewHTTPHandler(svc *service.Service, defaults domain.CallerContext) http.Handler {
-	sessions := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
+	newServer := func(r *http.Request) *mcp.Server {
 		p := api.PrincipalFromContext(r.Context())
 		return NewServer(publicErrors{inner: svc.As(p)}, sessionContext(p, defaults, api.ContextFromHeaders(r)))
-	}, nil)
+	}
+	// The SDK refuses a public Host on a loopback connection, as a web page
+	// that rebinds its DNS name to this machine would send. Without
+	// authentication, nothing else keeps such a page out.
+	open := mcp.NewStreamableHTTPHandler(newServer, nil)
+	// With it, the page has no key, and a reverse proxy on this machine or in
+	// front of a container sends the same (Render's does).
+	keyed := mcp.NewStreamableHTTPHandler(newServer, &mcp.StreamableHTTPOptions{DisableLocalhostProtection: true})
 
 	// The SDK ties a session to the user ID in its token info, which only its
 	// own middleware can set.
 	bound := auth.RequireBearerToken(func(ctx context.Context, _ string, _ *http.Request) (*auth.TokenInfo, error) {
 		return &auth.TokenInfo{UserID: api.PrincipalFromContext(ctx).ID}, nil
-	}, &auth.RequireBearerTokenOptions{AllowMissingExpiration: true})(sessions)
+	}, &auth.RequireBearerTokenOptions{AllowMissingExpiration: true})(keyed)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if api.PrincipalFromContext(r.Context()).ID == "" { // no authentication, so nothing to tie to
-			sessions.ServeHTTP(w, r)
+			open.ServeHTTP(w, r)
 			return
 		}
 		// api.Server has checked the key. The middleware only accepts a token

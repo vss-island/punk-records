@@ -22,6 +22,10 @@ Each release has a section here, headed by its tag. [The release workflow](https
 
 - **Lists are faster with Redis or Tortoise as the store.** `punkd` reads only as many entries as it needs instead of 1,000, and Tortoise looks for a tag by itself. In a test, listing 50 facts took about half as long, and 50 facts with a tag about a quarter with Tortoise. With Redis, lists by tag take as long as before. If you use Tortoise, build a current version first: `punkd` doesn't start with one from before [this change](https://github.com/vss-island/tortoise-datastore/pull/61).
 
+### Fixed
+
+- **`/mcp` works behind a reverse proxy that connects over loopback**, such as Render's, or nginx or Caddy on the same machine. `punkd` answered every such request with `403 Forbidden: invalid Host header`, even with a valid key, so claude.ai and other clients couldn't connect. It now accepts any `Host` when `PUNK_API_KEY` is set. Without a key `/mcp` still refuses, so that a web page can't use it on your laptop through a DNS name of its own.
+
 ## v0.5.0
 
 ### Added
