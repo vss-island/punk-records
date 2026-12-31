@@ -1,0 +1,51 @@
+name: Install
+
+# Installs the latest release the ways docs/install.md shows.
+on:
+  pull_request:
+    paths:
+      - 'Formula/**'
+      - 'scripts/install.sh'
+      - 'scripts/update-formula.sh'
+      - '.github/workflows/install.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  curl:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install with the script
+        run: |
+          sh < scripts/install.sh
+          ~/.local/bin/punk version
+          ~/.local/bin/punk-mcp --version
+
+  homebrew:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install with Homebrew
+        run: |
+          git switch -c tap
+          brew tap vss-island/punk-records "$GITHUB_WORKSPACE"
+          brew install vss-island/punk-records/punk
+          brew test vss-island/punk-records/punk
+          brew style vss-island/punk-records/punk
+          punk version
+          punk-mcp --version

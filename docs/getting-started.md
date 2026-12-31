@@ -1,6 +1,8 @@
 # Getting started
 
-Run Punk Records on your machine, load a small example org, and connect an agent. You need Git and Docker. [Go](https://go.dev/dl/) works instead of Docker for a quick trial.
+Run Punk Records on your machine, load a small example org, and connect an agent. To use a `punkd` that runs already, you only need to [install the tools](install.md).
+
+You need Git and Docker. [Go](https://go.dev/dl/) works instead of Docker for a quick trial.
 
 ## 1. Start punkd
 
@@ -25,19 +27,20 @@ Either way, `punkd` listens on `http://localhost:8080`.
 
 ## 2. Install the tools
 
-You need the `punk` CLI and the `punk-mcp` adapter that agents use. On Linux or macOS, this puts the latest release in `~/.local/bin`:
+You need the `punk` CLI and the `punk-mcp` adapter that agents use. With [Homebrew](https://brew.sh):
 
 ```bash
-repo=https://github.com/vss-island/punk-records
-tag=$(basename "$(curl -fsSLo /dev/null -w '%{url_effective}' $repo/releases/latest)")
-name=punk-records_${tag}_$(uname -s | tr 'A-Z' 'a-z')_$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
-mkdir -p ~/.local/bin
-curl -fsSL $repo/releases/download/$tag/$name.tar.gz | tar -xz -C ~/.local/bin --strip-components=1 $name/punk $name/punk-mcp
+brew tap vss-island/punk-records https://github.com/vss-island/punk-records
+brew install vss-island/punk-records/punk
 ```
 
-Each release lists its SHA-256 checksums in `checksums.txt`. On Windows, download the `.zip` from [Releases](https://github.com/vss-island/punk-records/releases/latest). With Go, you can run `go install ./cmd/punk ./cmd/punk-mcp` in the checkout instead.
+Or with `curl`, which puts them in `~/.local/bin`:
 
-If your shell can't find `punk` afterwards, add `~/.local/bin` (or `$(go env GOPATH)/bin`) to your `PATH`.
+```bash
+curl -fsSL https://vss-island.github.io/punk-records/install.sh | sh
+```
+
+[Install the tools](install.md) covers Windows, Go, and other choices.
 
 ## 3. Load the example org
 

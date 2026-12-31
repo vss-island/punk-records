@@ -33,7 +33,7 @@ Don't add a payment card to any of the three. Without one, a used-up allowance s
 
 The Blueprint is [`render.yaml`](https://github.com/vss-island/punk-records/blob/main/render.yaml). It runs the latest released image on the free plan in Frankfurt, and generates `PUNK_API_KEY`, which opens everything. To use another region, copy the file to a repository of your own and change `region` there. Render can't move a service later.
 
-When the deploy is live, copy `PUNK_API_KEY` from the service's **Environment** page and check it from your machine, with your service's address:
+When the deploy is live, copy `PUNK_API_KEY` from the service's **Environment** page and check it from your machine with [`punk`](install.md), using your service's address:
 
 ```bash
 export PUNK_URL=https://punk-records-xxxx.onrender.com
