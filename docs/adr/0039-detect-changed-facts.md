@@ -14,7 +14,7 @@ A fact read earlier may have been replaced, archived, or expired since. Nothing 
 3. **Versions are calculated on request.** Nothing is stored for them, and a fact that expires changes them although nothing is written.
 4. **`POST /api/v1/facts/check` says what became of facts by ID**, and which current fact replaced each.
 5. **`punk pull` keeps a copy of the company's facts in one file**, reads only the scopes whose version differs, and lists what changed. `--check` only reports.
-6. **The versions in a copy are those from before its facts were read.** If facts change in between, the next pull finds a difference and reads that scope again. So a copy may be behind, but the next pull always notices.
+6. **The versions in a copy are those from before its facts were read.** If facts change in between, the next pull finds a difference and reads that scope again. So a copy may be behind, but the next pull always notices. If the list of a scope moved between two of its pages, facts may be missing without any trace in the versions. `punk` notices that because each page starts with the last fact of the one before, and then keeps no version for that scope, so the next pull reads it again.
 
 ## Rationale & Trade-offs
 

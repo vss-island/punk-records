@@ -37,7 +37,7 @@ func TestFactVersionsOverHTTP(t *testing.T) {
 			t.Errorf("%q: got %d, %s; want 304 and no body", known, rec.Code, rec.Body)
 		}
 	}
-	for _, known := range []string{`"x"`, versions.Version, ""} {
+	for _, known := range []string{`"x"`, `"x,*,y"`, versions.Version, ""} {
 		if rec := get(rootKey, known); rec.Code != http.StatusOK {
 			t.Errorf("%q: got %d, want 200", known, rec.Code)
 		}

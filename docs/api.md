@@ -311,7 +311,7 @@ Tell whether a copy of a company's facts is out of date, and in which scopes (`2
   }
   ```
   A scope's `version` changes when one of its facts is added, approved, replaced, or archived, expires, or gets a summary. It doesn't when one is verified, used, or embedded again. `facts` counts its active facts. The `version` at the top covers all scopes, and also changes when a scope is added.
-- That `version` is also the `ETag`. Send it as `If-None-Match`, and the answer is `304 Not Modified` without a body if nothing changed. `punkd` still queries its database for that.
+- That `version`, in double quotes, is also the `ETag`. Send that header's value, with its quotes, as `If-None-Match`, and the answer is `304 Not Modified` without a body if nothing changed. `punkd` still queries its database for that.
 - Read the versions before the facts. If a fact changes in between, the next check then finds a difference.
 - Compare versions only for equality. A new release of `punkd` may calculate them in another way, and a copy then has to be read again once.
 

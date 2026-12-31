@@ -1,6 +1,9 @@
 package cli
 
 import (
+	"bytes"
+	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -140,5 +143,67 @@ func TestPullFromAnOldServer(t *testing.T) {
 	})
 	if code, _, errOut := run("", "pull", "--file", filepath.Join(t.TempDir(), "x")); code != 1 || !strings.Contains(errOut, "needs punkd v0.10.0 or later") {
 		t.Errorf("code %d, %q", code, errOut)
+	}
+}
+
+// Facts that come and go while the pages are read must not hide that the copy
+// lacks another one, though their number and the version are right.
+func TestPullNoticesAFactMissedBetweenPages(t *testing.T) {
+	app, stdout, stderr := newTestApp(t, "", map[string]string{"PUNK_COMPANY": "acme"})
+	run := func(args ...string) string {
+		t.Helper()
+		code, out, errOut := runCLI(app, stdout, stderr, "", args...)
+		if code != 0 {
+			t.Fatalf("punk %q: code %d\n%s%s", args, code, out, errOut)
+		}
+		return out
+	}
+	dir := t.TempDir()
+	manifest, facts, path := filepath.Join(dir, "org.yaml"), filepath.Join(dir, "in.jsonl"), filepath.Join(dir, "facts.jsonl")
+	var lines strings.Builder
+	for i := range 450 {
+		fmt.Fprintf(&lines, `{"scope_type":"company","content":"alpha%d beta%d gamma%d"}`+"\n", i, i, i)
+	}
+	if err := errors.Join(os.WriteFile(manifest, []byte("company: {slug: acme, name: Acme}\n"), 0o600), os.WriteFile(facts, []byte(lines.String()), 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	run("org", "apply", "-f", manifest)
+	run("import", "-f", facts)
+
+	id := regexp.MustCompile(`[0-9a-f-]{36}`)
+	server, pages, passing := app.HTTPClient.Transport, 0, []string(nil)
+	app.HTTPClient.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.Method == http.MethodGet && r.URL.Path == "/api/v1/facts" {
+			own := app.HTTPClient.Transport
+			app.HTTPClient.Transport = server
+			var out, errOut bytes.Buffer
+			other := *app
+			other.Stdout, other.Stderr = &out, &errOut
+			switch pages++; pages {
+			case 1, 2: // the first page has only the first of these, and no page the second
+				other.Run(r.Context(), []string{"store", "a passing fact", "--scope", "company"})
+				passing = append(passing, id.FindString(out.String()))
+			case 3:
+				for _, fact := range passing {
+					other.Run(r.Context(), []string{"archive", fact})
+				}
+			}
+			app.HTTPClient.Transport = own
+		}
+		return server.RoundTrip(r)
+	})
+	run("pull", "--file", path)
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if copied := strings.Count(string(raw), "\n") - 1; len(passing) != 2 || !strings.Contains(string(raw), passing[0]) || copied != 450 {
+		t.Fatalf("the copy has %d facts, and should have 450 with one of %q, or this tests nothing", copied, passing)
+	}
+	if out := run("pull", "--file", path); !strings.Contains(out, "Archived: 1\n") || !strings.Contains(out, "Added: 1\n") {
+		t.Errorf("the copy wasn't repaired:\n%s", out)
+	}
+	if out := run("pull", "--check", "--file", path); !strings.Contains(out, "Up to date: 450 fact(s)") {
+		t.Errorf("got %s", out)
 	}
 }

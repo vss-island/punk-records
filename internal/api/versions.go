@@ -3,6 +3,8 @@ package api
 import (
 	"context"
 	"net/http"
+	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/vss-island/punk-records/internal/domain"
@@ -28,15 +30,15 @@ func (s *Server) handleFactVersions(w http.ResponseWriter, r *http.Request) erro
 
 func entityTag(version string) string { return `"` + version + `"` }
 
+// anyTag matches one entity tag. There may be commas inside the quotes.
+var anyTag = regexp.MustCompile(`"[^"]*"`)
+
 // matchesTag reports whether an If-None-Match header names tag. A proxy that
 // compresses answers may have marked it as weak, which makes no difference here.
 func matchesTag(headers []string, tag string) bool {
 	for _, header := range headers {
-		for candidate := range strings.SplitSeq(header, ",") {
-			candidate = strings.TrimSpace(candidate)
-			if candidate == "*" || strings.TrimPrefix(candidate, "W/") == tag {
-				return true
-			}
+		if strings.TrimSpace(header) == "*" || slices.Contains(anyTag.FindAllString(header, -1), tag) {
+			return true
 		}
 	}
 	return false

@@ -169,7 +169,7 @@ func pullFacts(ctx context.Context, client *api.Client, company string, old *fac
 	}
 
 	out := &factsCopy{header: copyHeader{Format: copyFormat, PulledAt: time.Now().UTC().Truncate(time.Second), FactVersions: *versions}}
-	for _, s := range versions.Scopes {
+	for i, s := range versions.Scopes {
 		name := scopeName{s.ScopeType, s.ScopeSlug}
 		if oldVersions[name] == s.Version {
 			out.facts = append(out.facts, oldFacts[name]...)
@@ -178,20 +178,51 @@ func pullFacts(ctx context.Context, client *api.Client, company string, old *fac
 		if s.Facts == 0 {
 			continue
 		}
-		// A fact stored during the listing moves others to the next page.
-		seen := map[uuid.UUID]bool{}
-		err := eachFact(ctx, client, scopeListing(company, s.ScopeType, s.ScopeSlug), func(f domain.Fact) error {
-			if !seen[f.ID] {
-				seen[f.ID] = true
-				out.facts = append(out.facts, copyFact(f, s))
-			}
-			return nil
-		})
+		facts, whole, err := listScope(ctx, client, scopeListing(company, s.ScopeType, s.ScopeSlug))
 		if err != nil {
 			return nil, err
 		}
+		for _, f := range facts {
+			out.facts = append(out.facts, copyFact(f, s))
+		}
+		if !whole { // so the next pull has to read this scope again
+			out.header.Version, out.header.Scopes[i].Version = "", ""
+		}
 	}
 	return out, nil
+}
+
+// listScope returns every fact that q lists. If whole is false, facts that were
+// current all along may be missing, because others were retired between two pages.
+//
+// Without this, a fact stored and archived during the listing could take the
+// place of a missing one, and neither their number nor the version would show it.
+func listScope(ctx context.Context, client *api.Client, q domain.ListFactsInput) (facts []domain.Fact, whole bool, err error) {
+	const pageSize = 200
+	q.Limit = pageSize
+	seen := map[uuid.UUID]bool{}
+	whole = true
+	for last := uuid.Nil; ; {
+		page, err := client.ListFacts(ctx, q)
+		if err != nil {
+			return nil, false, err
+		}
+		// Each page starts with the last fact of the one before, unless the list moved.
+		if last != uuid.Nil && (len(page) == 0 || page[0].ID != last) {
+			whole = false
+		}
+		for _, f := range page {
+			if !seen[f.ID] {
+				seen[f.ID] = true
+				facts = append(facts, f)
+			}
+		}
+		if len(page) < pageSize {
+			return facts, whole, nil
+		}
+		last = page[pageSize-1].ID
+		q.Offset += pageSize - 1
+	}
 }
 
 func copyFact(f domain.Fact, s domain.ScopeVersion) copiedFact {
