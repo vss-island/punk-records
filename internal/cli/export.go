@@ -129,7 +129,8 @@ func exportFacts(ctx context.Context, client *api.Client, w io.Writer, company s
 const maxListings = 10
 
 // listSettled returns every fact that q lists. A list of more than one page is
-// read until two listings in a row are the same.
+// read until two listings in a row are the same. Those are the facts that were
+// current when the last listing began.
 //
 // One listing isn't enough, even if listScope calls it whole. If a fact on a
 // later page is replaced, and one on an earlier page is archived, no page moves.

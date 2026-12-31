@@ -7,8 +7,8 @@ import (
 	"testing"
 )
 
-// Facts that change while the pages are read must not cost an export any fact
-// that is current when it ends.
+// Facts that change while the pages are read must not cost an export any other
+// fact. Changes made while it reads the last listing may be missing from it.
 func TestExportHasEveryFactThoughFactsChange(t *testing.T) {
 	const oldest = `"alpha0 beta0 gamma0"` // on the last page
 	export := func(f *changingFacts) []string {

@@ -6,7 +6,7 @@ Each release has a section here, headed by its tag. [The release workflow](https
 
 ### Fixed
 
-- **`punk export` no longer misses facts that change while it runs.** In a scope of 200 facts or more, a fact that was archived or replaced during the export could cost the file another fact, or the replacement. `punk export` now reads such a scope until two listings in a row are the same, and fails if the facts keep changing. If you made a backup of a large scope while facts were being archived or replaced, make a new one. See [the CLI reference](https://vss-island.github.io/punk-records/cli#import-and-export).
+- **`punk export` no longer loses facts when others change while it runs.** In a scope of 200 facts or more, a fact that was archived or replaced during the export could cost the file another fact, or the replacement. `punk export` now reads such a scope until two listings in a row are the same, and fails if the facts keep changing. The file has the facts that were current at one moment during the export; it can lack later changes. If you made a backup of a large scope while facts were being archived or replaced, make a new one. See [the CLI reference](https://vss-island.github.io/punk-records/cli#import-and-export).
 
 ## v0.10.0
 
