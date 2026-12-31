@@ -201,14 +201,16 @@ func pullFacts(ctx context.Context, client *api.Client, company string, old *fac
 	return out, nil
 }
 
+// listPageSize is how many facts listScope asks for at a time.
+const listPageSize = 200
+
 // listScope returns every fact that q lists. If whole is false, facts that were
 // current all along may be missing, because others were retired between two pages.
 //
 // Without this, a fact stored and archived during the listing could take the
 // place of a missing one, and neither their number nor the version would show it.
 func listScope(ctx context.Context, client *api.Client, q domain.ListFactsInput) (facts []domain.Fact, whole bool, err error) {
-	const pageSize = 200
-	q.Limit = pageSize
+	q.Limit = listPageSize
 	seen := map[uuid.UUID]bool{}
 	whole = true
 	for last := uuid.Nil; ; {
@@ -226,11 +228,11 @@ func listScope(ctx context.Context, client *api.Client, q domain.ListFactsInput)
 				facts = append(facts, f)
 			}
 		}
-		if len(page) < pageSize {
+		if len(page) < listPageSize {
 			return facts, whole, nil
 		}
-		last = page[pageSize-1].ID
-		q.Offset += pageSize - 1
+		last = page[listPageSize-1].ID
+		q.Offset += listPageSize - 1
 	}
 }
 

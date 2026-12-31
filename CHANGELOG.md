@@ -2,6 +2,12 @@
 
 Each release has a section here, headed by its tag. [The release workflow](https://github.com/vss-island/punk-records/blob/main/.github/workflows/release-binaries.yml) copies that section into the GitHub Release, so links must be absolute.
 
+## v0.10.1
+
+### Fixed
+
+- **`punk export` no longer misses facts that change while it runs.** In a scope of 200 facts or more, a fact that was archived or replaced during the export could cost the file another fact, or the replacement. `punk export` now reads such a scope until two listings in a row are the same, and fails if the facts keep changing. If you made a backup of a large scope while facts were being archived or replaced, make a new one. See [the CLI reference](https://vss-island.github.io/punk-records/cli#import-and-export).
+
 ## v0.10.0
 
 ### Added

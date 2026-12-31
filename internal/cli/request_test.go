@@ -358,7 +358,7 @@ func pages(n int, expires string) func(request) (int, string) {
 		}
 		facts := []string{}
 		for i := offset; i < min(n, offset+limit); i++ {
-			facts = append(facts, fmt.Sprintf(`{"scope_type":"company","content":"fact %d"%s}`, i, expires))
+			facts = append(facts, fmt.Sprintf(`{"id":"00000000-0000-0000-0000-%012d","scope_type":"company","content":"fact %d"%s}`, i+1, i, expires))
 		}
 		return http.StatusOK, `{"facts":[` + strings.Join(facts, ",") + `]}`
 	}

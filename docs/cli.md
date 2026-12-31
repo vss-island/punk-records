@@ -244,6 +244,8 @@ punk import -f backup.jsonl
 
 `export` writes the active facts of one scope (your team, or `--scope`), or of the whole company with `--all-scopes`. `import` reads JSONL, JSON, or YAML, from a file or from stdin with `-f -`.
 
+You can export while others store and archive facts. `export` reads a scope of 200 facts or more until two listings in a row are the same, so that no current fact is missed. If the facts of a scope keep changing, it stops with an error, and a file named with `--output` stays as it was. Run it again then.
+
 With a member key, unit, function, and company facts wait for [review](#review); the summary counts them separately.
 
 Near-duplicates are skipped by default, so importing a file twice is safe. Change that with `--dedup allow` or `--dedup supersede`. If an import with `--dedup allow` is cut off, some facts of its last batch may already be stored, so running it again can duplicate them.
