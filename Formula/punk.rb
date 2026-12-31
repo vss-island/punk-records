@@ -2,28 +2,28 @@
 class Punk < Formula
   desc "CLI and MCP adapter for Punk Records, shared memory for AI agents"
   homepage "https://vss-island.github.io/punk-records/"
-  version "0.6.0"
+  version "0.7.0"
   license "MIT"
 
   on_macos do
     on_arm do
-      url "https://github.com/vss-island/punk-records/releases/download/v0.6.0/punk-records_v0.6.0_darwin_arm64.tar.gz"
-      sha256 "c216cd42e3b45c6440e71e9f571907dccf15a70ac55d5974dce9451f86831d70"
+      url "https://github.com/vss-island/punk-records/releases/download/v0.7.0/punk-records_v0.7.0_darwin_arm64.tar.gz"
+      sha256 "2d420b9f8f4a81e13c24b9a74fe8e08ca0a724c123e20dd7e9bdc9e47f98fe81"
     end
     on_intel do
-      url "https://github.com/vss-island/punk-records/releases/download/v0.6.0/punk-records_v0.6.0_darwin_amd64.tar.gz"
-      sha256 "f8d94db249913c71f793abccb267e45c4846ef475b2b25d831c472d85dc0325f"
+      url "https://github.com/vss-island/punk-records/releases/download/v0.7.0/punk-records_v0.7.0_darwin_amd64.tar.gz"
+      sha256 "89f400437e8de3ee4b1ab159f49a4da7abc4702fc3e9ba0fafd68322b5ee4199"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/vss-island/punk-records/releases/download/v0.6.0/punk-records_v0.6.0_linux_arm64.tar.gz"
-      sha256 "b81a134c5544a41657686b32b0a0c0faf2d503de802729c8b90ad4a49b66306b"
+      url "https://github.com/vss-island/punk-records/releases/download/v0.7.0/punk-records_v0.7.0_linux_arm64.tar.gz"
+      sha256 "a5e83a24e62cfd76679cecaaeabcbb7672c5710cee8141f1561a278efd65e951"
     end
     on_intel do
-      url "https://github.com/vss-island/punk-records/releases/download/v0.6.0/punk-records_v0.6.0_linux_amd64.tar.gz"
-      sha256 "d5b521982e12ae68c691e93624f0cb075d030b1a4702fa988b26ecb3eff71d9d"
+      url "https://github.com/vss-island/punk-records/releases/download/v0.7.0/punk-records_v0.7.0_linux_amd64.tar.gz"
+      sha256 "4ade2e472123774fbc55cd9989b437c0050770d59686687f163acebcf41ac20d"
     end
   end
 
