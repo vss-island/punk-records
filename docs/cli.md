@@ -237,7 +237,7 @@ Facts are listed as replaced, archived, expired, no longer on this server, added
 ## import and export
 
 ```bash
-punk export --all-scopes > backup.jsonl
+punk export --all-scopes --output backup.jsonl
 punk import -f backup.jsonl --dry-run   # validate only
 punk import -f backup.jsonl
 ```
