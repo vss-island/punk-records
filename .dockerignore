@@ -10,7 +10,6 @@ dist
 plz-out
 charts
 docs
-website
 examples
 coverage.out
 *.test
