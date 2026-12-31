@@ -83,7 +83,7 @@ For Tortoise, use its port for Redis clients, 8089 by default. The user in the U
 
 Upgrade `punkd` before `punk` and `punk-mcp`. It rejects request fields it doesn't know, so a newer client can fail against an older `punkd`. `punk doctor` warns when `punkd` and `punk` are different releases. Migrations run when it starts.
 
-With Docker Compose, get the latest release with `docker compose pull`, then run your `docker compose up` command again. Set `PUNK_IMAGE` to stay on one version, such as `ghcr.io/vss-island/punk-records:0.5.0`.
+With Docker Compose, get the latest release with `docker compose pull`, then run your `docker compose up` command again. Set `PUNK_IMAGE` to stay on one version, such as `ghcr.io/vss-island/punk-records:0.6.0`.
 
 ### Speed up older facts
 
