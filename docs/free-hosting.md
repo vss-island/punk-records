@@ -49,7 +49,7 @@ The address is public. Without a key, nobody can read or store facts, but reques
 
 Use [`punk-mcp`](connect-agents.md) with the `https://` address as `PUNK_URL` and the team's key. It waits up to 90 seconds, which is long enough for Render to wake `punkd`. Codex stops a call after 60 seconds, unless you set `tool_timeout_sec` as in [its example](connect-agents.md#codex). Before v0.6.0 it gave up after 30 seconds, so the first call after a pause fails, and works if the agent tries again a minute later. If storing a fact fails that way, search for it before storing it again, as `punkd` may have saved it after the agent stopped waiting.
 
-An agent that connects to `/mcp` directly has to wait that long itself. Claude Code gives a server 30 seconds, so start it with `MCP_TIMEOUT=90000`. A connection also ends when `punkd` falls asleep, and the agent may have to reconnect.
+An agent that connects to `/mcp` directly needs `punkd` v0.6.0 or later, as older versions refuse such requests on Render with `403 Forbidden: invalid Host header`. It also has to wait that long itself. Claude Code gives a server 30 seconds, so start it with `MCP_TIMEOUT=90000`. A connection also ends when `punkd` falls asleep, and the agent may have to reconnect.
 
 ## Keep it running
 

@@ -3,6 +3,7 @@ package mcpserver_test
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -149,6 +150,41 @@ func TestMCPWithoutAuthentication(t *testing.T) {
 	s := connect(t, url, &bearer{})
 	if text, isErr := toolText(t, s, "store_fact", map[string]any{"content": "x", "company": "acme", "team": "checkout"}); isErr {
 		t.Errorf("store_fact: %s", text)
+	}
+}
+
+// A reverse proxy next to punkd connects over loopback and passes on the public
+// Host. So does a web page that rebinds its DNS name to this machine, which only
+// a key keeps out.
+func TestMCPPublicHostOverLoopback(t *testing.T) {
+	for _, tc := range []struct {
+		name, apiKey, sent string
+		want               int
+	}{
+		{"with a key", rootKey, rootKey, http.StatusOK},
+		{"with a wrong key", rootKey, "wrong", http.StatusUnauthorized},
+		{"without authentication", "", "", http.StatusForbidden},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			url, _ := newHTTPServer(t, tc.apiKey) // httptest listens on 127.0.0.1
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url+"/mcp", strings.NewReader(
+				`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			req.Host = "punk.example.com"
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Accept", "application/json, text/event-stream")
+			resp, err := (&http.Client{Transport: &bearer{tc.sent}}).Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = resp.Body.Close() }()
+			if resp.StatusCode != tc.want {
+				body, _ := io.ReadAll(resp.Body)
+				t.Errorf("status = %d, want %d: %s", resp.StatusCode, tc.want, body)
+			}
+		})
 	}
 }
 
