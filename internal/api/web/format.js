@@ -11,9 +11,9 @@ const HEADING = /^\s*#{1,6}\s+/;
 const FENCE = /^\s*```[\w+#.-]*\s*$/;
 const FENCE_END = /^\s*```\s*$/;
 const ABBREVIATION = /(?:^|[\s(])(?:e\.g|i\.e|etc|vs|cf|approx|incl)\.$/i;
-const SENTENCE_GAP = /(?<=[.!?][)"'”’]?)\s+(?=[\p{Lu}`"“(*])/gu;
-// `code` and **bold**, but not the stars of a path such as src/**/*.go.
-const MARK = /(?<!`)(`+)[^`]+\1(?!`)|(?<![\w/*])\*\*(?=[^\s*])[^*]*[^\s*]\*\*(?![\w/*])/g;
+const SENTENCE_GAP = /(?<=[.!?][)"'”’]?(?:\*\*)?)\s+(?=[\p{Lu}`"“(*])/gu;
+// `code` and **bold**, but not the stars of a path such as src/**/*.go or of an address.
+const MARK = /(?<!`)(`+)[^`]+\1(?!`)|(?<![^\s([{"'“‘—-])\*\*(?=[^\s*])[^*]*[^\s*]\*\*(?![\w/*])/g;
 
 const unquote = (mark) => mark.replace(/^`+|`+$/g, "");
 
@@ -135,10 +135,13 @@ export function link(text, href) {
 // headline is a fact in one line for the tree: the first sentence, without marks
 // and what is in parentheses. cut says that text is only the start of the fact's.
 export function headline(text, cut) {
-  const lines = text.split(/\r?\n/).filter((l) => l.trim() && !FENCE.test(l));
-  const all = sentences((lines[0] ?? "").replace(HEADING, "").replace(/^\s*[-*•]\s+/, "").replace(/\s+/g, " ").trim());
+  const [block, ...others] = blocks(text);
+  const lines = block?.lines.filter((l) => l.trim()) ?? [];
+  const start = block?.type === "text" ? lines.splice(0).join(" ") : lines.shift() ?? "";
+  const more = others.length + lines.length > 0;
+  const all = sentences(start.replace(/\s+/g, " ").trim());
   const first = all[0] ?? "";
   const bare = first.replace(MARK, (mark) => mark[0] === "`" ? unquote(mark) : mark.slice(2, -2).replaceAll("`", ""));
   const plain = bare.replace(/ \([^()]*\)/g, "");
-  return cut && lines.length < 2 && all.length < 2 ? `${plain.trimEnd()}…` : plain.replace(/[.:]$/, "");
+  return cut && !more && all.length < 2 ? `${plain.trimEnd()}…` : plain.replace(/[.:]$/, "");
 }
