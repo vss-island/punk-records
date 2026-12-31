@@ -438,8 +438,9 @@ function close() {
   $("fact").hidden = true;
   $("fact").replaceChildren();
   draw();
-  // The fact may not be in the tree any more, for example after a filter.
-  if (id) ($("tree").querySelector(`[data-id="${CSS.escape(id)}"]`) ?? $("tree").querySelector("button"))?.focus({ preventScroll: true });
+  // The fact may not be in the tree any more, for example after a filter. If its
+  // request failed while someone types a search, they keep typing.
+  if (id && document.activeElement !== $("find")) ($("tree").querySelector(`[data-id="${CSS.escape(id)}"]`) ?? $("tree").querySelector("button"))?.focus({ preventScroll: true });
 }
 
 document.addEventListener("keydown", (event) => {
