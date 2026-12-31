@@ -152,6 +152,17 @@ To keep `PUNK_API_KEY` out of the browser, create an admin key for this page wit
 
 Each person can use their own key in Claude Code, and in the Claude app if their account has **Request headers**, a beta. On a Team or Enterprise plan of Claude, an Owner enters one key for the whole organization, so everyone's facts show that key's name.
 
+### Browse facts in a web page
+
+Open `/facts` on your `punkd`, and enter any key of your company. The page draws its facts as a tree: company, unit or function, team, and then topic, which is the first tag of a fact. It changes nothing.
+
+- Click a branch to open or close it, and a fact to read all of it, with its sources and what it replaced.
+- **Branch by Repository** groups facts by the repository of their first source instead.
+- **Show** keeps only facts that are verified, not verified, about to expire within 14 days, or that replaced an older one.
+- **Find a fact** matches words in the content and tags, not meaning as an agent's search does.
+- An admin key and `PUNK_API_KEY` show every company, one at a time.
+- The page keeps the key only until you reload or close it. Without `PUNK_API_KEY` on `punkd`, it asks for none.
+
 ### Review wider facts
 
 A unit, function, or company fact reaches other teams' agents, so one stored with a member key waits until someone with a maintainer or admin key approves it. Until then, searches and listings leave it out.

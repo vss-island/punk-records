@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Facts - Punk Records</title>
+<link rel="stylesheet" href="pages/style.css">
+<link rel="stylesheet" href="pages/facts.css">
+<script type="module" src="pages/facts.js"></script>
+</head>
+<body>
+<header>
+<h1>Punk Records</h1>
+<div id="tools" hidden>
+<select id="company" aria-label="Company" hidden></select>
+<input id="find" type="search" aria-label="Find a fact" placeholder="Find a fact" autocomplete="off">
+</div>
+<button id="theme" type="button"></button>
+</header>
+
+<main id="entry">
+<noscript><p class="error">This page needs JavaScript.</p></noscript>
+<p id="insecure" class="error" hidden>This connection isn't encrypted, so others on the network could read a key you enter here. Use an https:// address.</p>
+<form id="open" hidden>
+<label for="key">API key</label>
+<input id="key" type="password" autocomplete="off" spellcheck="false" required>
+<p class="hint">Any key of your company shows its facts. The page forgets it when you reload or close it.</p>
+<button>Show facts</button>
+</form>
+</main>
+<p id="error" class="error" role="alert" hidden></p>
+
+<div id="bar" hidden>
+<div id="groups" class="choices" role="group" aria-label="Branch by"><span>Branch by</span></div>
+<div id="filters" class="choices" role="group" aria-label="Show"><span>Show</span></div>
+</div>
+<div id="view" hidden>
+<main id="tree" aria-label="Facts"></main>
+<aside id="fact" aria-label="Selected fact" tabindex="-1" hidden></aside>
+</div>
+<p id="status" role="status"></p>
+</body>
+</html>

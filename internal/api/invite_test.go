@@ -57,6 +57,9 @@ func newInviteServer(t *testing.T, apiKey string, log io.Writer) http.Handler {
 func TestInvitesOverHTTP(t *testing.T) {
 	var log bytes.Buffer
 	h := newInviteServer(t, rootKey, &log)
+	if rec := request(t, h, "GET", "/facts", "", nil, nil); rec.Code != http.StatusOK {
+		t.Errorf("/facts, which creates no keys: got %d, want 200", rec.Code)
+	}
 	in := domain.CreateKeyInput{Name: "priya", Role: "member", CompanySlug: "acme", TeamSlug: "checkout"}
 
 	for _, route := range []string{"POST /api/v1/invites", "GET /api/v1/invites", "POST /api/v1/invites/00000000-0000-0000-0000-000000000000/cancel"} {
@@ -113,11 +116,12 @@ func TestInvitesOverHTTP(t *testing.T) {
 	}
 }
 
-func TestKeyPages(t *testing.T) {
+func TestPages(t *testing.T) {
 	h := newInviteServer(t, rootKey, io.Discard)
 	for path, contentType := range map[string]string{
 		"/keys": "text/html", "/join": "text/html", "/pages/style.css": "text/css",
 		"/pages/keys.js": "text/javascript", "/pages/join.js": "text/javascript", "/pages/shared.js": "text/javascript",
+		"/facts": "text/html", "/pages/facts.js": "text/javascript", "/pages/facts.css": "text/css",
 	} {
 		rec := request(t, h, "GET", path, "", nil, nil)
 		head := rec.Header()
@@ -150,5 +154,23 @@ func TestInvitesNeedAuthenticationTurnedOn(t *testing.T) {
 	}
 	if rec := request(t, h, "POST", "/api/v1/invites/use", "", map[string]string{"code": domain.NewInviteCode()}, nil); rec.Code != http.StatusConflict {
 		t.Errorf("use: got %d, want 409", rec.Code)
+	}
+}
+
+func TestFactTreeOverHTTP(t *testing.T) {
+	h := newInviteServer(t, rootKey, io.Discard)
+	for _, content := range []string{"apple pie", "marble run"} {
+		in := domain.StoreFactInput{Context: domain.CallerContext{CompanySlug: "acme", TeamSlug: "checkout"}, Content: content}
+		if rec := request(t, h, "POST", "/api/v1/facts", rootKey, in, nil); rec.Code != http.StatusCreated {
+			t.Fatalf("store: %s", rec.Body)
+		}
+	}
+	var tree domain.FactTree
+	rec := request(t, h, "GET", "/api/v1/facts/tree?company=acme&q=PIE", rootKey, nil, &tree)
+	if rec.Code != http.StatusOK || tree.Org.Company.Slug != "acme" || len(tree.Facts) != 1 || tree.Facts[0].Content != "apple pie" {
+		t.Errorf("got %d, %s", rec.Code, rec.Body)
+	}
+	if rec := request(t, h, "GET", "/api/v1/facts/tree?company=acme", "", nil, nil); rec.Code != http.StatusUnauthorized {
+		t.Errorf("without a key: got %d, want 401", rec.Code)
 	}
 }
