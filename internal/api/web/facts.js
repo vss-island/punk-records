@@ -17,6 +17,8 @@ const SMALL = 40; // up to so many facts, everything is open and listed
 const SPLIT = 24; // a topic with more facts branches again
 const SOON = 14 * 24 * 60 * 60 * 1000;
 const PHONE = matchMedia("(max-width: 759px)");
+const NARROW = matchMedia("(max-width: 1399px)");
+const STILL = matchMedia("(prefers-reduced-motion: reduce)");
 
 const api = (path) => call("GET", path, { key });
 const day = (time) => new Date(time).toLocaleDateString(undefined, { dateStyle: "medium" });
@@ -34,7 +36,7 @@ const filters = [
 
 // stateOf is what the dot of a fact says.
 function stateOf(f) {
-  if (expiring(f)) return { dot: "expiring", text: `Expires soon, ${f.verified ? "verified" : "not verified yet"}` };
+  if (expiring(f)) return { dot: `expiring${f.verified ? " verified" : ""}`, text: `Expires soon, ${f.verified ? "verified" : "not verified yet"}` };
   return f.verified ? { dot: "verified", text: "Verified" } : { dot: "unverified", text: "Not verified yet" };
 }
 
@@ -140,10 +142,10 @@ function topics(id, list) {
     ? groupBy(list, (f) => f.tags?.[0], "No topic")
     : groupBy(list, (f) => f.repo, "No repository");
   return branches.map((b) => {
-    const branch = { id: `${id}/${encodeURIComponent(b.id)}`, name: group === "Topic" ? b.name : lastPart(b.name), title: b.name, column: 3, count: b.facts.length };
+    const branch = { id: `${id}/${encodeURIComponent(b.id)}`, name: group === "Topic" ? b.name : lastPart(b.name), title: b.name, count: b.facts.length };
     const parts = group === "Topic" && b.facts.length > SPLIT ? groupBy(b.facts, (f) => f.tags?.[1], "No second tag") : [];
     if (parts.length < 2) return { ...branch, facts: b.facts };
-    return { ...branch, branches: parts.map((p) => ({ id: `${branch.id}/${encodeURIComponent(p.id)}`, name: p.name, title: p.name, column: 4, count: p.facts.length, facts: p.facts })) };
+    return { ...branch, branches: parts.map((p) => ({ id: `${branch.id}/${encodeURIComponent(p.id)}`, name: p.name, title: p.name, count: p.facts.length, facts: p.facts })) };
   });
 }
 
@@ -158,7 +160,7 @@ function build(list) {
     if (!byScope.has(id)) byScope.set(id, []);
     byScope.get(id).push(f);
   }
-  const scope = (type, item, column, inner = [], ownName = "") => {
+  const scope = (type, item, inner = [], ownName = "") => {
     const id = scopeID(type, item.slug);
     const own = byScope.get(id) ?? [];
     const below = inner.filter(Boolean);
@@ -167,17 +169,30 @@ function build(list) {
     const ownTopics = topics(id, own);
     // Facts of the scope itself get a branch of their own beside the scopes below.
     const branches = below.length && own.length
-      ? [{ id: `${id}#own`, name: ownName, title: ownName, column: column + 1, count: own.length, branches: ownTopics }, ...below]
+      ? [{ id: `${id}#own`, name: ownName, title: ownName, count: own.length, branches: ownTopics }, ...below]
       : [...below, ...ownTopics];
-    return { id, name: item.name, title: `${item.name} (${type})`, column, count: size, scope: true, branches };
+    return { id, name: item.name, title: `${item.name} (${type})`, note: type[0].toUpperCase() + type.slice(1), count: size, scope: true, branches };
   };
-  return scope("company", org.company, 0, [
-    ...org.units.map((u) => scope("unit", u, 1, org.teams.filter((t) => t.unit_slug === u.slug).map((t) => scope("team", t, 2)), "Whole unit")),
-    ...org.functions.map((f) => scope("function", f, 1)),
+  return scope("company", org.company, [
+    ...org.units.map((u) => scope("unit", u, org.teams.filter((t) => t.unit_slug === u.slug).map((t) => scope("team", t)), "Whole unit")),
+    ...org.functions.map((f) => scope("function", f)),
   ], "Everyone");
 }
 
-function draw() {
+// trim drops the scopes at the start that have only one scope in them: they say
+// nothing about where to look. The first branch then names them in small text.
+function trim(root) {
+  const above = [];
+  let top = root;
+  while (top.branches.length === 1 && top.branches[0].scope) {
+    above.push(top.name);
+    [top] = top.branches;
+  }
+  const names = above.join(" / ");
+  return names ? { ...top, title: `${names} / ${top.title}`, note: names } : top;
+}
+
+function draw(moving = false) {
   const empty = total === 0 && !facts.length;
   $("bar").hidden = $("view").hidden = !org || empty;
   $("status").textContent = "";
@@ -190,6 +205,7 @@ function draw() {
   drawChoices();
   const list = facts.filter(filters[filter].test);
   const root = build(list);
+  const before = moving && !STILL.matches && places();
   const canvas = el("div", { id: "canvas" });
   if (!root) {
     const all = el("button", { type: "button", className: "secondary", textContent: "Show all facts" });
@@ -200,19 +216,41 @@ function draw() {
     });
     canvas.append(el("p", { className: "nothing", textContent: "No facts match. " }, all));
   } else {
-    layOut(canvas, root, list.length <= SMALL);
+    layOut(canvas, trim(root), list.length <= SMALL);
   }
   $("tree").replaceChildren(canvas);
+  if (before) move(before);
   if (active) $("tree").querySelector(`[data-id="${CSS.escape(active)}"]`)?.focus({ preventScroll: true });
 }
 
-// layOut fills canvas: every fact takes a row, and each branch sits beside what
-// is in it. On a phone the same branches and facts are a list with steps.
+// places is where each branch and fact is now, by its ID.
+const places = () => new Map([...$("tree").querySelectorAll("[data-id]")].map((node) => [node.dataset.id, node.offsetTop]));
+
+// move lets what was already there slide to its new place, and the rest appear.
+function move(before) {
+  const timing = { duration: 180, easing: "ease-out" };
+  for (const node of $("tree").querySelectorAll("[data-id]")) {
+    const old = before.get(node.dataset.id);
+    if (old === undefined) node.animate([{ opacity: 0, transform: "translateX(-8px)" }, {}], timing);
+    else if (old !== node.offsetTop) node.animate([{ transform: `translateY(${old - node.offsetTop}px)` }, {}], timing);
+  }
+  $("tree").querySelector("svg")?.animate([{ opacity: 0 }, {}], timing);
+}
+
+// Sizes in the drawing.
+const BRANCH = 44; // from one branch to the next
+const SCOPE = 60; // the same for a scope, which has two lines
+const FACT = 36; // from one fact to the next
+const BUD = 16; // from one dot to the next, beside a closed branch
+
+// layOut fills canvas: what is in a branch starts beside it and goes down, so a
+// branch stays where it is when it opens. A closed branch has a dot for each of
+// its facts, and one with a single fact is open from the start. On a phone the
+// same branches and facts are a list with steps.
 function layOut(canvas, root, small) {
   const phone = PHONE.matches;
-  const row = 36;
   const page = small ? Infinity : PAGE;
-  const isOpen = (b) => flipped.get(b.id) ?? (small || b.scope && b.branches.length === 1 || b === root);
+  const isOpen = (b) => flipped.get(b.id) ?? (small || b.scope && b.branches.length === 1 || b === root || !phone && b.facts?.length === 1);
   const onPath = new Set();
   (function mark(b) {
     const found = b.branches ? b.branches.map(mark).some(Boolean) : b.facts.some((f) => f.id === selected);
@@ -220,88 +258,104 @@ function layOut(canvas, root, small) {
     return found;
   })(root);
 
-  let split = false; // whether a second tag is on show
-  (function look(b) {
-    if (b.column === 4) split = true;
-    if (isOpen(b)) b.branches?.forEach(look);
-  })(root);
-  const names = ["Company", org.functions.length ? "Unit or function" : "Unit", "Team", group, ...(split ? ["Second tag"] : [])];
-  const widths = [108, 112, 112, 124, 124];
-  const gap = split ? 28 : 36;
-  const left = [24];
-  for (const width of widths) left.push(left.at(-1) + width + gap);
-  const factLeft = left[names.length];
-  const factWidth = Math.max(260, $("tree").clientWidth - factLeft - 24);
-
-  canvas.className = `${phone ? "rows" : "drawn"}${factWidth < 340 ? " tight" : ""}`;
+  const space = $("tree").clientWidth - 24;
+  const size = NARROW.matches ? 132 : 160; // the width of a branch
+  const gap = NARROW.matches ? 28 : 40; // between a branch and what is in it
+  const left = (depth) => 24 + depth * (size + gap);
   const lines = [];
   const nodes = [];
-  let y = 48;
+  let y = 50; // the middle of the next row
+  let right = 0;
 
-  // put adds a button, at its place in the drawing or at its step in the list.
-  const put = (button, depth, x, top, width, height) => {
-    if (phone) button.style.paddingLeft = `${16 + depth * 16}px`;
-    else Object.assign(button.style, { left: `${x}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
-    nodes.push(button);
+  // put adds a node, at its place in the drawing or at its step in the list.
+  const put = (node, depth, width, height, middle) => {
+    if (phone) node.style.paddingLeft = `${16 + depth * 20}px`;
+    else Object.assign(node.style, { left: `${left(depth)}px`, top: `${middle - height / 2}px`, width: `${width}px`, height: `${height}px` });
+    right = Math.max(right, left(depth) + width);
+    nodes.push(node);
   };
 
-  // place adds branch b with what is open in it, and returns its middle.
   const place = (b, depth) => {
     const open = isOpen(b);
-    const button = el("button", { type: "button", className: `branch${b.scope ? " scope" : ""}${onPath.has(b) ? " lit" : ""}`, title: b.title, ariaExpanded: String(open) },
-      el("b", { textContent: b.name }), el("i", { textContent: count(b.count) }));
+    const lit = onPath.has(b);
+    const button = el("button", { type: "button", className: `branch${b.scope ? " scope" : ""}${lit ? " lit" : ""}`, title: b.title, ariaExpanded: String(open) },
+      el("span", {}, el("b", { textContent: b.name }), ...(b.note ? [el("small", { textContent: b.note })] : [])), el("i", { textContent: b.count.toLocaleString() }));
+    button.setAttribute("aria-label", `${b.title}, ${count(b.count)}`);
     button.dataset.id = b.id;
-    button.addEventListener("click", () => {
+    const flip = () => {
       flipped.set(b.id, !open);
-      draw();
-    });
-    nodes.push(button); // before what is in it, for the order of Tab
-    const top = y;
-    const ends = [];
-    if (open) {
-      for (const inner of b.branches ?? []) ends.push({ y: place(inner, depth + 1), x: left[inner.column], size: inner.count, lit: onPath.has(inner) });
-      const limit = shown.get(b.id) ?? page;
-      const listed = (b.facts ?? []).filter((f, i) => i < limit || f.id === selected);
-      for (const f of listed) {
-        put(factButton(f), depth + 1, factLeft, y, factWidth, row - 4);
-        ends.push({ y: y + (row - 4) / 2, x: factLeft, size: 1, lit: f.id === selected });
-        y += row;
+      draw(true);
+    };
+    button.addEventListener("click", flip);
+    const middle = y;
+    put(button, depth, size, b.scope ? 50 : 36, middle);
+    const join = (end, on) => lines.push({ x: left(depth) + size, y: middle, end, lit: on });
+
+    if (!open) {
+      const room = Math.floor((space - left(depth + 1) - 12) / BUD);
+      if (!phone && room > 3) {
+        const dots = buds(factsOf(b), room);
+        dots.addEventListener("click", flip);
+        dots.style.left = `${left(depth + 1) + 12}px`;
+        dots.style.top = `${middle - 18}px`;
+        nodes.push(dots);
+        right = Math.max(right, left(depth + 1));
+        join(middle, false);
       }
-      const rest = (b.facts?.length ?? 0) - listed.length;
+    } else if (b.branches) {
+      b.branches.forEach((inner, i) => {
+        if (i && inner.scope) y += 8;
+        join(y, onPath.has(inner));
+        place(inner, depth + 1);
+      });
+    } else {
+      const width = Math.max(240, space - left(depth + 1));
+      const limit = shown.get(b.id) ?? page;
+      const listed = b.facts.filter((f, i) => i < limit || f.id === selected);
+      const row = (node, on) => {
+        put(node, depth + 1, width, FACT - 2, y);
+        join(y, on);
+        y += FACT;
+      };
+      for (const f of listed) row(factButton(f), f.id === selected);
+      const rest = b.facts.length - listed.length;
       if (rest > 0) {
         const more = el("button", { type: "button", className: "more", textContent: `Show ${Math.min(rest, 3 * PAGE)} more of ${b.facts.length.toLocaleString()}` });
         more.dataset.id = `${b.id}#more`;
         more.addEventListener("click", () => {
+          const next = b.facts.find((f) => !listed.includes(f));
           shown.set(b.id, limit + 3 * PAGE);
-          draw();
+          draw(true);
+          // The last click removes this button, so the keyboard goes on at the first new fact.
+          if (rest <= 3 * PAGE) $("tree").querySelector(`[data-id="${CSS.escape(next.id)}"]`)?.focus({ preventScroll: true });
         });
-        put(more, depth + 1, factLeft, y, factWidth, row - 4);
-        y += row;
+        row(more, false);
       }
+      y += BRANCH - FACT;
     }
-    y = Math.max(y, top + 50);
-    // Beside the middle of a short part, but near the start of a long one.
-    const middle = ends.length ? Math.min((ends[0].y + ends.at(-1).y) / 2, ends[0].y + 190) : top + 25;
-    if (phone) button.style.paddingLeft = `${16 + depth * 16}px`;
-    else Object.assign(button.style, { left: `${left[b.column]}px`, top: `${middle - 21}px`, width: `${widths[b.column]}px` });
-    const from = left[b.column] + widths[b.column];
-    for (const end of ends) lines.push({ from, middle, end });
-    return middle;
+    y = Math.max(y, middle + (b.scope ? SCOPE : BRANCH));
   };
   place(root, 0);
 
+  canvas.className = phone ? "rows" : "drawn";
   if (!phone) {
-    canvas.style.width = `${factLeft + factWidth}px`;
-    canvas.style.height = `${y + 32}px`;
-    const heads = el("div", { className: "heads" });
-    [...names, "Fact"].forEach((name, i) => {
-      const head = el("span", { textContent: name });
-      head.style.left = `${i < names.length ? left[i] : factLeft + 10}px`;
-      heads.append(head);
-    });
-    canvas.append(drawLines(lines, factLeft + factWidth, y + 32), heads);
+    canvas.style.width = `${right}px`;
+    canvas.style.height = `${y}px`;
+    canvas.append(drawLines(lines, gap, right, y));
   }
   canvas.append(...nodes);
+}
+
+const factsOf = (b) => b.facts ?? b.branches.flatMap(factsOf);
+
+// buds are the dots beside a closed branch, one for each fact in it, up to 40.
+function buds(list, room) {
+  const most = Math.min(room, 40);
+  const listed = list.length > most ? list.slice(0, most - 3) : list;
+  const rest = list.length - listed.length;
+  const row = el("div", { className: "buds", ariaHidden: "true" }, ...listed.map((f) => dot(stateOf(f).dot)));
+  if (rest) row.append(`+${rest.toLocaleString()}`);
+  return row;
 }
 
 function factButton(f) {
@@ -316,20 +370,18 @@ function factButton(f) {
   return button;
 }
 
-// drawLines draws what joins the branches: the more facts, the thicker, and the
-// way to the open fact on top.
-function drawLines(lines, width, height) {
+// drawLines joins the branches to what is in them, the way to the open fact on top.
+function drawLines(lines, gap, width, height) {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
   svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("width", width);
   svg.setAttribute("height", height);
-  for (const { from, middle, end } of lines.sort((a, b) => a.end.lit - b.end.lit)) {
-    const bend = (end.x - from) * 0.55;
+  for (const { x, y, end, lit } of lines.sort((a, b) => a.lit - b.lit)) {
     const path = document.createElementNS(ns, "path");
-    path.setAttribute("d", `M${from} ${middle}C${from + bend} ${middle} ${end.x - bend} ${end.y} ${end.x} ${end.y}`);
-    path.setAttribute("stroke-width", Math.min(13, 1.5 + 1.15 * Math.log2(end.size)));
-    if (end.lit) path.setAttribute("class", "lit");
+    const turn = x + gap / 2;
+    path.setAttribute("d", end === y ? `M${x} ${y}h${gap}` : `M${x} ${y}H${turn - 10}q10 0 10 10V${end - 10}q0 10 10 10H${x + gap}`);
+    if (lit) path.setAttribute("class", "lit");
     svg.append(path);
   }
   return svg;
@@ -376,6 +428,7 @@ async function open(id) {
   showFact(fact);
   draw();
   if (PHONE.matches) $("fact").focus();
+  else $("tree").querySelector("[aria-pressed=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
 function close() {
@@ -385,8 +438,14 @@ function close() {
   $("fact").hidden = true;
   $("fact").replaceChildren();
   draw();
-  if (id) $("tree").querySelector(`[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+  // The fact may not be in the tree any more, for example after a filter. If its
+  // request failed while someone types a search, they keep typing.
+  if (id && document.activeElement !== $("find")) ($("tree").querySelector(`[data-id="${CSS.escape(id)}"]`) ?? $("tree").querySelector("button"))?.focus({ preventScroll: true });
 }
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && selected && event.target !== $("find")) close();
+});
 
 function showFact(f) {
   const state = stateOf({ ...f, verified: f.last_verified_at });
@@ -394,9 +453,7 @@ function showFact(f) {
   closeButton.addEventListener("click", close);
   const rows = el("dl");
   const add = (name, ...values) => rows.append(el("dt", { textContent: name }), el("dd", {}, ...values));
-  add("Belongs to", place(f));
   if (f.scope_wide) add("Applies to", "Everything in it, not one service");
-  add("Stored", by(day(f.created_at), f));
   if (f.summary_added_at) add("Title added", day(f.summary_added_at) + (f.summary_added_by_key ? ` by ${f.summary_added_by_key}` : ""));
   if (f.last_verified_at) {
     const commits = Object.entries(f.last_verified_commits ?? {}).map(([repo, commit]) => el("div", {}, `${lastPart(repo)} at `, el("code", { textContent: commit.slice(0, 7) })));
@@ -408,9 +465,10 @@ function showFact(f) {
   if (f.tags?.length) add("Tags", ...f.tags.map(tagButton));
   const [start, ...rest] = layOutText(f.content);
   $("fact").replaceChildren(
-    el("div", { className: "title" }, el("span", { className: "state" }, dot(state.dot), state.text), el("code", { textContent: shortID(f.id) }), closeButton),
+    el("div", { className: "title" }, el("span", { className: `state ${state.dot}` }, dot(state.dot), state.text), el("code", { textContent: shortID(f.id) }), closeButton),
     ...(f.summary ? [el("h2", { textContent: f.summary })] : []),
     el("div", { className: "content" }, start ?? "", ...(rest.length ? [fold("Show more", ...rest)] : [])),
+    el("p", { className: "about", textContent: `${place(f)}, stored ${by(day(f.created_at), f)}` }),
     fold("Details", rows, copyable("ID", f.id), ...history(f)),
   );
   $("fact").hidden = false;
