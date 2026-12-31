@@ -103,3 +103,38 @@ jobs:
             fi
             gh release create "${TAG}" dist/* "${flags[@]}"
           fi
+
+  # Homebrew reads the formula from main, so each stable release updates it there.
+  formula:
+    needs: release
+    if: github.ref_type == 'tag' && !contains(github.ref_name, '-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Point the Homebrew formula at the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          latest="$(gh release view --json tagName --jq .tagName)"
+          if [[ "${latest}" != "${TAG}" ]]; then
+            echo "::notice::${latest} is the latest release, so the formula stays as it is"
+            exit 0
+          fi
+          gh release download "${TAG}" --pattern checksums.txt --dir "${RUNNER_TEMP}"
+          scripts/update-formula.sh "${TAG}" "${RUNNER_TEMP}/checksums.txt"
+          if [[ -z "$(git status --porcelain Formula)" ]]; then
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add Formula
+          git commit -m "Update the Homebrew formula to ${TAG}"
+          git pull --rebase origin main
+          git push origin HEAD:main

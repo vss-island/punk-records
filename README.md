@@ -76,10 +76,12 @@ See [Embedding providers](docs/embeddings.md) for Ollama task prompts (read it b
 
 ## MCP Client Configuration
 
-Install onto your `PATH` via Go, or build locally into `./bin/`. Tagged versions also attach prebuilt archives to [GitHub Releases](https://github.com/vss-island/punk-records/releases).
+Install `punk` and `punk-mcp` with Homebrew or `curl` ([other ways](docs/install.md)):
 ```bash
-go install github.com/vss-island/punk-records/cmd/punk-mcp@latest
-go install github.com/vss-island/punk-records/cmd/punk@latest
+brew tap vss-island/punk-records https://github.com/vss-island/punk-records
+brew install vss-island/punk-records/punk
+# or
+curl -fsSL https://vss-island.github.io/punk-records/install.sh | sh
 # or from a local checkout (writes ./bin/punk-mcp; use its full path or add bin/ to PATH):
 make build
 ```

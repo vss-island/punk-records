@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { copyFileSync, existsSync, readFileSync, statSync } from 'node:fs'
 import { posix, resolve } from 'node:path'
 import { defineConfig } from 'vitepress'
 
@@ -45,6 +45,11 @@ export default defineConfig({
   rewrites: sitePath,
   cleanUrls: true,
 
+  // The address in `curl ... | sh`.
+  buildEnd({ outDir }) {
+    copyFileSync(resolve(repoRoot, 'scripts/install.sh'), resolve(outDir, 'install.sh'))
+  },
+
   vite: {
     plugins: [
       {
@@ -86,7 +91,7 @@ export default defineConfig({
       item('docs/api.md', 'API')
     ],
     sidebar: [
-      { text: 'Introduction', items: [item('docs/getting-started.md'), item('docs/concepts.md')] },
+      { text: 'Introduction', items: [item('docs/getting-started.md'), item('docs/install.md'), item('docs/concepts.md')] },
       {
         text: 'Set up',
         items: [

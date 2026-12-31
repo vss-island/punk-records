@@ -2,11 +2,7 @@
 
 `punk` manages your org and works with facts from a terminal or CI. It talks to `punkd` over HTTP.
 
-```bash
-go install github.com/vss-island/punk-records/cmd/punk@latest
-```
-
-Without Go, [download it](getting-started.md).
+[Install it](install.md) with Homebrew or `curl`.
 
 | Command | What it does |
 | --- | --- |
