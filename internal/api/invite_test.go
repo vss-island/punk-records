@@ -121,7 +121,7 @@ func TestPages(t *testing.T) {
 	for path, contentType := range map[string]string{
 		"/keys": "text/html", "/join": "text/html", "/pages/style.css": "text/css",
 		"/pages/keys.js": "text/javascript", "/pages/join.js": "text/javascript", "/pages/shared.js": "text/javascript",
-		"/facts": "text/html", "/pages/facts.js": "text/javascript", "/pages/facts.css": "text/css",
+		"/facts": "text/html", "/pages/facts.js": "text/javascript", "/pages/format.js": "text/javascript", "/pages/facts.css": "text/css",
 	} {
 		rec := request(t, h, "GET", path, "", nil, nil)
 		head := rec.Header()

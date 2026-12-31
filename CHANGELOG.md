@@ -2,6 +2,16 @@
 
 Each release has a section here, headed by its tag. [The release workflow](https://github.com/vss-island/punk-records/blob/main/.github/workflows/release-binaries.yml) copies that section into the GitHub Release, so links must be absolute.
 
+## v0.8.1
+
+### Changed
+
+- **Facts are easier to read at `/facts`.** An open fact leads with its first sentence, and each other sentence has a line of its own, in smaller text. Paths, names from code, commands in backticks, lists, and web addresses are laid out as such. The tree shows only the first sentence of a fact, without what is in parentheses.
+
+### Fixed
+
+- **A fact clicked twice at `/facts` stays open.** If only the first of the two requests failed, the fact closed with an error.
+
 ## v0.8.0
 
 ### Added

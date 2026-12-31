@@ -1,4 +1,5 @@
 import { $, busy, call, el, showError } from "./shared.js";
+import { headline, inline, layOutText, link } from "./format.js";
 
 let key = ""; // only here, never in a cookie or in browser storage
 let company = "";
@@ -206,7 +207,7 @@ function draw() {
 // is in it. On a phone the same branches and facts are a list with steps.
 function layOut(canvas, root, small) {
   const phone = PHONE.matches;
-  const row = small ? 54 : 38;
+  const row = small ? 48 : 36;
   const page = small ? Infinity : PAGE;
   const isOpen = (b) => flipped.get(b.id) ?? (small || b.scope && b.branches.length === 1 || b === root);
   const onPath = new Set();
@@ -302,7 +303,7 @@ function layOut(canvas, root, small) {
 
 function factButton(f) {
   const state = stateOf(f);
-  const text = f.content_truncated ? `${f.content.trimEnd()}…` : f.content;
+  const text = headline(f.content, f.content_truncated);
   const button = el("button", { type: "button", className: "fact", ariaPressed: String(f.id === selected) }, dot(state.dot), el("span", { textContent: text }));
   button.setAttribute("aria-label", `${state.text}: ${text}`);
   button.dataset.id = f.id;
@@ -401,7 +402,7 @@ function showFact(f) {
   add("ID", el("code", { textContent: f.id }));
   $("fact").replaceChildren(
     el("div", { className: "title" }, el("h2", {}, dot(state.dot), state.text), closeButton),
-    el("p", { className: "content", textContent: f.content }),
+    el("div", { className: "content" }, ...layOutText(f.content)),
     rows,
     ...history(f),
   );
@@ -428,11 +429,6 @@ function sourceLink(s) {
   return el("div", {}, s.repo.startsWith("github.com/") ? link(text, `https://${s.repo}/blob/${s.commit}/${path}`) : text);
 }
 
-function link(text, href) {
-  if (!/^https?:\/\//i.test(href)) return text;
-  return el("a", { textContent: text, href, target: "_blank", rel: "noopener noreferrer" });
-}
-
 function tagButton(tag) {
   const button = el("button", { type: "button", className: "tag", textContent: tag, title: `Find facts with ${tag}` });
   button.addEventListener("click", () => {
@@ -451,7 +447,7 @@ function history(f) {
   if (!older.length) return [];
   return [
     el("h3", { textContent: "What it replaced" }),
-    ...older.map((v) => el("p", { className: "version" }, v.content + (v.content_truncated ? "…" : ""), el("br"), el("small", { textContent: `Stored ${by(day(v.created_at), v)}` }))),
+    ...older.map((v) => el("p", { className: "version" }, ...inline(v.content + (v.content_truncated ? "…" : "")), el("br"), el("small", { textContent: `Stored ${by(day(v.created_at), v)}` }))),
     ...(f.history_omitted ? [el("p", { className: "version", textContent: `${f.history_omitted} more versions aren't shown.` })] : []),
   ];
 }
