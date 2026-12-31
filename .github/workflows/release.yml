@@ -103,9 +103,9 @@ jobs:
           # Image tags leave out build metadata (+...), and appVersion has to name the image.
           helm package charts/punk-records --version "$version" --app-version "${version%%+*}" --destination "$RUNNER_TEMP"
           # GHCR sometimes answers "not found" for what was pushed a moment ago.
-          for attempt in 1 2 3; do
+          for wait in 10 20 40 60 0; do
             helm push "$RUNNER_TEMP/punk-records-$version.tgz" "oci://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts" && exit 0
-            sleep $((attempt * 10))
+            sleep "$wait"
           done
           exit 1
 

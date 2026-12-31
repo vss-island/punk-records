@@ -45,12 +45,12 @@ field() { jq -r "$1 // empty" "${body}" 2>/dev/null || true; }
 
 deploys="${api}/services/${RENDER_SERVICE_ID}/deploys"
 request="$(jq -nc --arg image "${image}:${tag#v}" '{imageUrl: $image}')"
-# The registry can take a moment to show an image that was just pushed, and Render
-# then answers 400.
-for attempt in 1 2 3 4 5 6; do
+# The registry can take a while to show an image that was just pushed, and Render
+# then answers 400. Keep trying for 3 minutes.
+for attempt in {1..19}; do
   code="$(call --retry 3 -X POST -H 'Content-Type: application/json' -d "${request}" "${deploys}")" ||
     fail "Could not reach Render, so ${tag} may not be deployed"
-  [[ "${code}" == 400 && "$(field .message)" == *"unable to fetch image"* && "${attempt}" -lt 6 ]] || break
+  [[ "${code}" == 400 && "$(field .message)" == *"unable to fetch image"* && "${attempt}" -lt 19 ]] || break
   echo "Render can't fetch the image yet; trying again"
   sleep "${interval}"
 done
