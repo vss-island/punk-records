@@ -2,7 +2,7 @@
 
 ## Authentication & Context Headers
 
-- **Auth**: Set `PUNK_API_KEY` on `punkd` to require `Authorization: Bearer <token>` on all `/api/v1/*` endpoints and `/mcp`. The token is that key or a [named one](#api-keys), whose role limits [what it may do](run-punkd.md#who-can-do-what). `GET /healthz` and `GET /readyz` are always unauthenticated.
+- **Auth**: Set `PUNK_API_KEY` on `punkd` to require `Authorization: Bearer <token>` on all `/api/v1/*` endpoints and `/mcp`. The token is that key or a [named one](#api-keys), whose role limits [what it may do](run-punkd.md#who-can-do-what). `GET /healthz` and `GET /readyz` are always unauthenticated. So are the pages at `/keys` and `/join`, which hold no data, and the two calls that take an [invite](#invites) code.
 - **Org Context Headers**: `punkd` accepts optional `X-Punk-*` headers on REST fact endpoints and `/mcp` sessions:
   - `X-Punk-Company`
   - `X-Punk-Team`
@@ -70,7 +70,7 @@ A fact whose `content`, `summary`, `tags`, `sources`, or `metadata` (keys and st
 | --- | --- |
 | Private keys | a PEM, OpenSSH, or PGP private key header followed by key data |
 | GitHub, GitLab, npm, Slack tokens | `ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`; `glpat-` and GitLab's other credential prefixes; `npm_`; `xoxb-`, `xoxp-`, `xoxe-`, `xapp-` |
-| Punk Records keys | `punk_` |
+| Punk Records keys and invites | `punk_`, `punk_invite_` |
 | AWS access key IDs, Google API keys | `AKIA`, `ASIA`; `AIza` |
 | OpenAI and Anthropic API keys | `sk-`, `sk-proj-`, `sk-svcacct-`, `sk-admin-`; `sk-ant-` |
 | Stripe live keys and webhook signing secrets, Slack webhook URLs | `sk_live_`, `rk_live_`, `sk_org_live_`; `whsec_`; `hooks.slack.com/services/` |
@@ -127,6 +127,18 @@ Only `PUNK_API_KEY` and admin keys may use these.
   - Response: `{"key": {"id": "...", "name": "checkout-agents", "role": "member", "company": "acme", "team": "checkout", "created_at": "..."}, "secret": "punk_..."}`. The secret can't be read again.
 - **`GET /api/v1/keys`** — List keys, without secrets (`{"keys": [...]}`). A revoked key has `revoked_at`.
 - **`POST /api/v1/keys/{name}/revoke`** — Revoke a key and return it. Revoking it again changes nothing.
+
+### Invites
+
+An invite lets one person create one key. The [`/keys` and `/join` pages](run-punkd.md#invite-people-from-a-web-page) use these. Only `PUNK_API_KEY` and admin keys may use the first three. The last two need no key, only the invite's code, which goes in the body so that it doesn't end up in logs.
+
+- **`POST /api/v1/invites`** — Create an invite (`201 Created`).
+  - Body: `{"name": "priya", "role": "member", "company": "acme", "team": "checkout"}`, for the key to create. `role` is `member` or `maintainer`.
+  - Response: `{"invite": {"id": "...", "name": "priya", "role": "member", "company": "acme", "team": "checkout", "created_at": "...", "expires_at": "..."}, "code": "punk_invite_..."}`. The code can't be read again. The link for a person is `/join#<code>`.
+- **`GET /api/v1/invites`** — List the invites that can still be used, without codes (`{"invites": [...]}`).
+- **`POST /api/v1/invites/{id}/cancel`** — Cancel an invite and return it. One that was used is a `409`.
+- **`POST /api/v1/invites/look-up`** — Return the invite with the code in `{"code": "punk_invite_..."}`, without using it.
+- **`POST /api/v1/invites/use`** — Create the key and close the invite (`201 Created`). Body as above, response as for `POST /api/v1/keys`. An invite that was used or canceled, or has expired, is a `409`.
 
 ### Facts
 

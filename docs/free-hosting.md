@@ -41,7 +41,7 @@ export PUNK_API_KEY=...
 punk doctor
 ```
 
-Then [model your org](model-your-org.md), and [give each team its own key](run-punkd.md#give-each-team-a-key) rather than this one.
+Then [model your org](model-your-org.md), and [give each team its own key](run-punkd.md#give-each-team-a-key) rather than this one. To let people generate their own, [send them an invite](run-punkd.md#invite-people-from-a-web-page) from the `/keys` page of your service.
 
 The address is public. Without a key, nobody can read or store facts, but requests from strangers still wake `punkd` and Neon. Many of them could use up the month's hours, which stops the server and costs nothing.
 

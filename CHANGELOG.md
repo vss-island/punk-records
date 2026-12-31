@@ -2,6 +2,12 @@
 
 Each release has a section here, headed by its tag. [The release workflow](https://github.com/vss-island/punk-records/blob/main/.github/workflows/release-binaries.yml) copies that section into the GitHub Release, so links must be absolute.
 
+## v0.7.0
+
+### Added
+
+- **Invite people from a web page.** Open `/keys` on your `punkd` with an admin key, and create a link that works once, within 3 days. Whoever opens it generates their own API key, for the name, team, and role you chose, and sees what to paste into Claude. You can also create and revoke keys there. `punk keys` works as before. Upgrading adds a table for invites, and both pages are off if `PUNK_API_KEY` isn't set. See [Invite people from a web page](https://vss-island.github.io/punk-records/run-punkd#invite-people-from-a-web-page) and [ADR-0034](https://github.com/vss-island/punk-records/blob/main/docs/adr/0034-invites-and-key-pages.md).
+
 ## v0.6.0
 
 ### Added

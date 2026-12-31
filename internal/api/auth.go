@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"crypto/subtle"
-	"fmt"
 	"net/http"
 	"strings"
 
@@ -59,8 +58,8 @@ func (s *Server) handleCreateKey(w http.ResponseWriter, r *http.Request) error {
 	if err := decodeJSON(w, r, &req); err != nil {
 		return err
 	}
-	if s.apiKey == "" {
-		return fmt.Errorf("punkd runs without authentication, so a key would protect nothing; set PUNK_API_KEY on punkd first: %w", domain.ErrConflict)
+	if err := s.checkAuthOn(); err != nil {
+		return err
 	}
 	created, err := s.as(r).CreateKey(r.Context(), req)
 	if err != nil {

@@ -2,6 +2,7 @@ go_library(
     name = "resp",
     srcs = [
         "facts.go",
+        "invites.go",
         "keys.go",
         "layout.go",
         "lists.go",

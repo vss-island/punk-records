@@ -27,6 +27,9 @@ import (
 //	punk/org-id/<company>/<scope>                   the slug of that unit, team, or function
 //	punk/api-key/<name>                             apiKey
 //	punk/api-key-hash/<hash>                        its name
+//	punk/invite/<invite>                            invite
+//	punk/invite-code/<hash>                         its ID
+//	punk/invite-name/<name>                         the ID of the newest invite for a key with that name
 //	punk/fact/<company>/<fact>                      record
 //	punk/used/<company>/<fact>                      the last day it was used
 //	punk/used-since                                 when punkd began to record that
@@ -39,7 +42,7 @@ import (
 //	punk/live/<company>/ <oldest first>                   entry, of active and proposed facts
 //	punk/proposed/<company>/ <oldest first>               entry, of proposed facts
 //
-// Companies, units, teams, functions, and API keys are in lists too, whose names
+// Companies, units, teams, functions, API keys, and invites are in lists too, whose names
 // are their keys without the last part.
 //
 // The embeddings of active and proposed facts are in sets of vectors, one for
@@ -58,6 +61,9 @@ const (
 
 	companyPrefix = "punk/company/"
 	apiKeyPrefix  = "punk/api-key/"
+	invitePrefix  = "punk/invite/"
+
+	apiKeyHashPrefix = "punk/api-key-hash/"
 )
 
 // The kinds of org entities below a company, named like the scopes they are.
@@ -79,8 +85,14 @@ func usedKey(company, id uuid.UUID) string {
 }
 
 func apiKeyHashKey(hash domain.SecretHash) string {
-	return "punk/api-key-hash/" + hex.EncodeToString(hash[:])
+	return apiKeyHashPrefix + hex.EncodeToString(hash[:])
 }
+
+func inviteCodeKey(hash domain.SecretHash) string {
+	return "punk/invite-code/" + hex.EncodeToString(hash[:])
+}
+
+func inviteNameKey(name string) string { return "punk/invite-name/" + name }
 
 func orgPrefix(company uuid.UUID, kind string) string {
 	return "punk/org/" + company.String() + "/" + kind + "/"

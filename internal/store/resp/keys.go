@@ -49,28 +49,32 @@ func (s *Store) CreateAPIKey(ctx context.Context, nk domain.NewAPIKey) (*domain.
 		}
 		k.CompanyID, k.CompanySlug, k.TeamID, k.TeamSlug = co.ID, co.Slug, team.ID, team.Slug
 	}
-	err := s.update(ctx, func(tx *redis.Tx) (change, error) {
-		if err := tx.Watch(ctx, apiKeyKey(k.Name), apiKeyHashKey(nk.SecretHash)).Err(); err != nil {
-			return nil, err
-		}
-		for what, key := range map[string]string{"name " + fmt.Sprintf("%q", k.Name): apiKeyKey(k.Name), "secret": apiKeyHashKey(nk.SecretHash)} {
-			used, err := tx.Exists(ctx, key).Result()
-			if err != nil {
-				return nil, err
-			}
-			if used != 0 {
-				return nil, fmt.Errorf("key %s is already used: %w", what, domain.ErrConflict)
-			}
-		}
-		return func(p redis.Pipeliner) {
-			s.putListed(ctx, p, apiKeyPrefix, k.Name, encode(k))
-			p.Set(ctx, apiKeyHashKey(nk.SecretHash), encode(k.Name), 0)
-		}, nil
-	})
+	err := s.update(ctx, func(tx *redis.Tx) (change, error) { return s.addAPIKey(ctx, tx, k) })
 	if err != nil {
 		return nil, err
 	}
 	return k.read(), nil
+}
+
+// addAPIKey plans to store k, unless its name or secret is already used.
+func (s *Store) addAPIKey(ctx context.Context, tx *redis.Tx, k apiKey) (change, error) {
+	hashKey := apiKeyHashPrefix + k.Hash
+	if err := tx.Watch(ctx, apiKeyKey(k.Name), hashKey).Err(); err != nil {
+		return nil, err
+	}
+	for what, key := range map[string]string{"name " + fmt.Sprintf("%q", k.Name): apiKeyKey(k.Name), "secret": hashKey} {
+		used, err := tx.Exists(ctx, key).Result()
+		if err != nil {
+			return nil, err
+		}
+		if used != 0 {
+			return nil, fmt.Errorf("key %s is already used: %w", what, domain.ErrConflict)
+		}
+	}
+	return func(p redis.Pipeliner) {
+		s.putListed(ctx, p, apiKeyPrefix, k.Name, encode(k))
+		p.Set(ctx, hashKey, encode(k.Name), 0)
+	}, nil
 }
 
 // ListAPIKeys implements store.Store.

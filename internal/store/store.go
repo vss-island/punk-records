@@ -268,6 +268,23 @@ type Store interface {
 	// RevokeAPIKey revokes the named key for good. Revoking it again changes nothing.
 	RevokeAPIKey(ctx context.Context, name string) (*domain.APIKey, error)
 
+	// Invites (ADR-0034)
+	// CreateInvite stores a new invite. A key name already used, or meant for
+	// another open invite, is ErrConflict, and an unknown company or team is
+	// ErrNotFound.
+	CreateInvite(ctx context.Context, invite domain.NewInvite) (*domain.Invite, error)
+	// ListOpenInvites returns the invites that can still be used, oldest first.
+	ListOpenInvites(ctx context.Context) ([]domain.Invite, error)
+	// FindInvite returns the invite with the given code, open or not.
+	FindInvite(ctx context.Context, code domain.SecretHash) (*domain.Invite, error)
+	// UseInvite creates the invite's key with the given secret and closes the
+	// invite, both or neither. Of several calls at once, one succeeds. An invite
+	// that isn't open is ErrConflict, and so is a key name used since.
+	UseInvite(ctx context.Context, code, secret domain.SecretHash) (*domain.APIKey, error)
+	// CancelInvite closes an open invite for good. One that was used is
+	// ErrConflict. Canceling it again changes nothing.
+	CancelInvite(ctx context.Context, id uuid.UUID) (*domain.Invite, error)
+
 	// Close releases the store's resources.
 	Close() error
 }
