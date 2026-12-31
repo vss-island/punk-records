@@ -244,7 +244,8 @@ const BUD = 16; // from one dot to the next, beside a closed branch
 
 // layOut fills canvas: what is in a branch starts beside it and goes down, so a
 // branch stays where it is when it opens. A closed branch has a dot for each of
-// its facts, and one with a single fact is open from the start. On a phone the same branches and facts are a list with steps.
+// its facts, and one with a single fact is open from the start. On a phone the
+// same branches and facts are a list with steps.
 function layOut(canvas, root, small) {
   const phone = PHONE.matches;
   const page = small ? Infinity : PAGE;
@@ -321,8 +322,11 @@ function layOut(canvas, root, small) {
         const more = el("button", { type: "button", className: "more", textContent: `Show ${Math.min(rest, 3 * PAGE)} more of ${b.facts.length.toLocaleString()}` });
         more.dataset.id = `${b.id}#more`;
         more.addEventListener("click", () => {
+          const next = b.facts.find((f) => !listed.includes(f));
           shown.set(b.id, limit + 3 * PAGE);
           draw(true);
+          // The last click removes this button, so the keyboard goes on at the first new fact.
+          if (rest <= 3 * PAGE) $("tree").querySelector(`[data-id="${CSS.escape(next.id)}"]`)?.focus({ preventScroll: true });
         });
         row(more, false);
       }
