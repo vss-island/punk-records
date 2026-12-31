@@ -186,16 +186,16 @@ func runScenario(t *testing.T, storageEnv []string) {
 		SupersededID string `json:"superseded_id"`
 	}
 	var teamFact, unitFact, again storeOut
-	poolFact := map[string]any{"content": "Checkout service requires pgxpool max 20 connections per pod", "tags": []string{"postgres"}}
+	poolFact := map[string]any{"summary": "Checkout pool limit", "content": "Checkout service requires pgxpool max 20 connections per pod", "tags": []string{"postgres"}}
 	call(t, ctx, alice, "store_fact", poolFact, &teamFact)
 	if teamFact.Fact.ScopeType != "team" || teamFact.Fact.ScopeSlug != "checkout" || teamFact.Fact.CreatedBy != "alice" {
 		t.Fatalf("team fact = %+v", teamFact)
 	}
-	call(t, ctx, alice, "store_fact", map[string]any{"content": "Payments deploys use canary rollouts on Tuesdays", "scope_type": "unit"}, &unitFact)
+	call(t, ctx, alice, "store_fact", map[string]any{"summary": "A title", "content": "Payments deploys use canary rollouts on Tuesdays", "scope_type": "unit"}, &unitFact)
 	if unitFact.Fact.ScopeSlug != "payments" {
 		t.Fatalf("unit fact = %+v", unitFact)
 	}
-	call(t, ctx, alice, "store_fact", map[string]any{"content": poolFact["content"], "dedup_mode": "skip"}, &again)
+	call(t, ctx, alice, "store_fact", map[string]any{"summary": "A title", "content": poolFact["content"], "dedup_mode": "skip"}, &again)
 	if !again.Deduplicated || again.Fact.ID != teamFact.Fact.ID {
 		t.Fatalf("dedup skip = %+v, want the existing fact %s", again, teamFact.Fact.ID)
 	}
@@ -227,7 +227,7 @@ func runScenario(t *testing.T, storageEnv []string) {
 
 	// Replace the fact over MCP, then check the old fact's state over REST.
 	var replaced storeOut
-	call(t, ctx, alice, "store_fact", map[string]any{"content": "Checkout service now allows pgxpool max 30 connections per pod", "supersedes_fact_id": teamFact.Fact.ID}, &replaced)
+	call(t, ctx, alice, "store_fact", map[string]any{"summary": "A title", "content": "Checkout service now allows pgxpool max 30 connections per pod", "supersedes_fact_id": teamFact.Fact.ID}, &replaced)
 	if replaced.SupersededID != teamFact.Fact.ID {
 		t.Fatalf("supersede = %+v, want it to replace %s", replaced, teamFact.Fact.ID)
 	}
@@ -264,7 +264,7 @@ func runScenario(t *testing.T, storageEnv []string) {
 	// Bob verifies a fact Alice stored with a source; Alice sees who checked it and where.
 	var sourced storeOut
 	cited, checked := strings.Repeat("a", 40), strings.Repeat("b", 40)
-	call(t, ctx, alice, "store_fact", map[string]any{"content": "Payments retries webhooks five times", "scope_type": "unit",
+	call(t, ctx, alice, "store_fact", map[string]any{"summary": "A title", "content": "Payments retries webhooks five times", "scope_type": "unit",
 		"sources": []map[string]any{{"repo": "https://github.com/acme/payments.git", "path": "retry.go", "commit": cited}}}, &sourced)
 	call(t, ctx, bob, "verify_fact", map[string]any{"id": sourced.Fact.ID, "commits": map[string]any{"github.com/acme/payments": checked}}, nil)
 	seen, err := admin.GetFact(ctx, domain.CallerContext{CompanySlug: company}, uuid.MustParse(sourced.Fact.ID))
@@ -284,7 +284,7 @@ func runScenario(t *testing.T, storageEnv []string) {
 	}
 
 	// Tool errors come back as MCP tool errors, not transport failures.
-	res, err := alice.CallTool(ctx, &mcp.CallToolParams{Name: "store_fact", Arguments: map[string]any{"content": "x", "scope_type": "squad"}})
+	res, err := alice.CallTool(ctx, &mcp.CallToolParams{Name: "store_fact", Arguments: map[string]any{"summary": "A title", "content": "x", "scope_type": "squad"}})
 	if err != nil || !res.IsError {
 		t.Fatalf("invalid scope: got %+v, %v; want a tool error", res, err)
 	}
@@ -293,7 +293,7 @@ func runScenario(t *testing.T, storageEnv []string) {
 	token := "ghp" + "_" + strings.Repeat("a1B2c3", 6) // split so secret scanners ignore this file
 	for name, agent := range map[string]*mcp.ClientSession{"stdio": alice, "http": bob} {
 		res, err := agent.CallTool(ctx, &mcp.CallToolParams{Name: "store_fact", Arguments: map[string]any{
-			"content": "CI deploy token", "metadata": map[string]any{"ci": map[string]any{"token": token}},
+			"summary": "CI token", "content": "CI deploy token", "metadata": map[string]any{"ci": map[string]any{"token": token}},
 		}})
 		if err != nil || !res.IsError {
 			t.Fatalf("%s: storing a secret: got %+v, %v; want a tool error", name, res, err)
@@ -326,11 +326,11 @@ func checkTeamKey(t *testing.T, ctx context.Context, baseURL string, admin *api.
 				CreatedByKey string `json:"created_by_key"`
 			} `json:"fact"`
 		}
-		call(t, ctx, agent, "store_fact", map[string]any{"content": "Checkout rotates its keys, says " + name}, &stored)
+		call(t, ctx, agent, "store_fact", map[string]any{"summary": "A title", "content": "Checkout rotates its keys, says " + name}, &stored)
 		if stored.Fact.CreatedByKey != keyName {
 			t.Fatalf("%s: fact written with a key = %+v, want key %s", name, stored, keyName)
 		}
-		res, err := agent.CallTool(ctx, &mcp.CallToolParams{Name: "store_fact", Arguments: map[string]any{"content": "not allowed", "team": "refunds"}})
+		res, err := agent.CallTool(ctx, &mcp.CallToolParams{Name: "store_fact", Arguments: map[string]any{"summary": "A title", "content": "not allowed", "team": "refunds"}})
 		if err != nil || !res.IsError {
 			t.Fatalf("%s: storing another team's fact with a member key: got %+v, %v; want a tool error", name, res, err)
 		}
@@ -343,7 +343,7 @@ func checkTeamKey(t *testing.T, ctx context.Context, baseURL string, admin *api.
 			} `json:"fact"`
 		}
 		content := "Deploys freeze in December, says " + name
-		call(t, ctx, agent, "store_fact", map[string]any{"content": content, "scope_type": "company"}, &proposed)
+		call(t, ctx, agent, "store_fact", map[string]any{"summary": "A title", "content": content, "scope_type": "company"}, &proposed)
 		if proposed.Fact.Status != "proposed" {
 			t.Fatalf("%s: company fact from a member key = %+v, want it proposed", name, proposed)
 		}

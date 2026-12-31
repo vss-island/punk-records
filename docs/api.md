@@ -279,7 +279,7 @@ List the active facts of one scope that someone should verify, replace, or archi
 
 #### `GET /api/v1/facts/tree`
 Return a company and a short form of its active facts in every scope (`200 OK`). Any key may. The [`/facts` page](run-punkd.md#browse-facts-in-a-web-page) uses it.
-- Query params: `company`, which wins over `X-Punk-Company`, and `q`, words that each have to be somewhere in the content or tags of a fact, in any case. A member or maintainer key needs no `company`; with an admin key and neither, the request is `400`.
+- Query params: `company`, which wins over `X-Punk-Company`, and `q`, words that each have to be somewhere in the summary, content, or tags of a fact, or, from 4 characters on, at the start of its ID, in any case. A member or maintainer key needs no `company`; with an admin key and neither, the request is `400`.
 - Response:
   ```json
   {
@@ -290,11 +290,11 @@ Return a company and a short form of its active facts in every scope (`200 OK`).
       "functions": []
     },
     "facts": [
-      {"id": "...", "scope_type": "team", "scope_slug": "checkout", "content": "Checkout service requires...", "content_truncated": true, "tags": ["postgres"], "repo": "github.com/acme/checkout", "verified": true, "expires_at": "2027-04-02T09:00:00Z", "replaced": true}
+      {"id": "...", "scope_type": "team", "scope_slug": "checkout", "summary": "Checkout pgxpool cap", "content": "Checkout service requires...", "content_truncated": true, "tags": ["postgres"], "repo": "github.com/acme/checkout", "verified": true, "expires_at": "2027-04-02T09:00:00Z", "replaced": true}
     ]
   }
   ```
-  `content` has at most 200 characters. `repo` is the repository of the first file among the sources. `replaced` says that the fact took the place of an older one. Fields that are empty or false are left out.
+  `summary` and `content` have at most 200 characters each. `repo` is the repository of the first file among the sources. `replaced` says that the fact took the place of an older one. Fields that are empty or false are left out.
 
 #### `GET /api/v1/facts/{id}`
 Fetch a single fact of the caller's company by UUID (`200 OK`).
@@ -348,7 +348,7 @@ Available both over **Streamable HTTP** (`POST/GET /mcp` on `punkd`) and **stdio
 | Tool | Purpose | Key Arguments |
 | --- | --- | --- |
 | `search_facts` | Weighted upward cascade search (`team > unit > function > company`). | `query` (required), `team_only`, `scopes`, `tags`, `limit`, `min_similarity`, org overrides (`company`, `team`, `unit`, `function`) |
-| `store_fact` | Store and embed a fact (defaults to `team` scope). | `content` (required), `scope_type`, `summary`, `tags`, `metadata`, `sources`, `confidence`, `scope_wide`, `ttl_hours`, `supersedes_fact_id`, `dedup_mode`, context overrides |
+| `store_fact` | Store and embed a fact (defaults to `team` scope). | `content` and `summary` (required; the summary is a title of at most 100 characters), `scope_type`, `tags`, `metadata`, `sources`, `confidence`, `scope_wide`, `ttl_hours`, `supersedes_fact_id`, `dedup_mode`, context overrides |
 | `list_facts` | List active facts in a scope (defaults to `team`). | `scope_type`, `tag`, `limit`, `offset`, org overrides |
 | `get_fact` | Fetch one fact of the session's company in full, whatever its status, with its history. A fact of another company is not found. | `id` (required UUID), `company` (optional override) |
 | `archive_fact` | Archive an outdated or incorrect fact of the session's company. | `id` (required UUID), `company` (optional override) |

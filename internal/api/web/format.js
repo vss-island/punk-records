@@ -65,8 +65,8 @@ function blocks(text) {
   return out;
 }
 
-// layOutText returns the elements for a whole text. Its first sentence, which
-// says what the fact is about, leads.
+// layOutText returns the elements for a whole text. The first is the part that
+// says what the fact is about.
 export function layOutText(text) {
   if (text.length > LONG) return [el("p", { className: "long", textContent: text })];
   const out = blocks(text).flatMap(({ type, lines }) => {
@@ -74,7 +74,6 @@ export function layOutText(text) {
     if (type === "list" || type === "steps") return [el("ul", { className: type }, ...lines.map((line) => el("li", {}, ...inline(line))))];
     return sentences(lines.join("\n")).map((s) => el("p", {}, ...inline(s)));
   });
-  if (out.length > 1 && out[0].tagName === "P") out[0].className = "lead";
   return out;
 }
 

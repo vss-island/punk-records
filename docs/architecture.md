@@ -58,7 +58,7 @@ sequenceDiagram
     Note over A,DB: Storing a fact (store_fact / POST /api/v1/facts)
     A->>S: StoreFact(context, scope_type, content, dedup_mode)
     S->>DB: ResolveContext (team -> auto-resolve unit)
-    S->>E: Embed(summary + content, TaskDocument)
+    S->>E: Embed(content, TaskDocument)
     E-->>S: validated domain.Embedding
     S->>DB: Search(SimilarInScopeQuery, sim >= 0.90)
     alt dedup_mode=skip and sim >= 0.92

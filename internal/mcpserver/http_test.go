@@ -92,7 +92,7 @@ func TestMCPSessionActsForItsKey(t *testing.T) {
 	url, svc := newHTTPServer(t, rootKey)
 	s := connect(t, url, &bearer{newKey(t, svc, "checkout-agents", "checkout")})
 
-	if text, isErr := toolText(t, s, "store_fact", map[string]any{"content": "Checkout deploys on Tuesdays"}); isErr || !strings.Contains(text, "[team:checkout]") {
+	if text, isErr := toolText(t, s, "store_fact", map[string]any{"summary": "A title", "content": "Checkout deploys on Tuesdays"}); isErr || !strings.Contains(text, "[team:checkout]") {
 		t.Errorf("store_fact: got %q", text)
 	}
 	text, isErr := toolText(t, s, "search_facts", map[string]any{"query": "Checkout deploys on Tuesdays"})
@@ -100,14 +100,14 @@ func TestMCPSessionActsForItsKey(t *testing.T) {
 		t.Errorf("search_facts: got %q", text)
 	}
 	for name, args := range map[string]map[string]any{
-		"another team": {"content": "x", "team": "refunds"},
-		"other tenant": {"content": "x", "company": "globex", "scope_type": "company"},
+		"another team": {"summary": "A title", "content": "x", "team": "refunds"},
+		"other tenant": {"summary": "A title", "content": "x", "company": "globex", "scope_type": "company"},
 	} {
 		if text, isErr := toolText(t, s, "store_fact", args); !isErr || !strings.Contains(text, "forbidden") {
 			t.Errorf("%s: got %q, want a forbidden error", name, text)
 		}
 	}
-	company := map[string]any{"content": "Deploys freeze in December", "scope_type": "company"}
+	company := map[string]any{"summary": "December freeze", "content": "Deploys freeze in December", "scope_type": "company"}
 	for _, want := range []string{"Proposed fact ", "Not stored: nearly the same fact already waits"} {
 		if text, isErr := toolText(t, s, "store_fact", company); isErr || !strings.HasPrefix(text, want) {
 			t.Errorf("company fact: got %q, want %q", text, want)
@@ -148,7 +148,7 @@ func TestMCPSessionCannotBeTakenOver(t *testing.T) {
 func TestMCPWithoutAuthentication(t *testing.T) {
 	url, _ := newHTTPServer(t, "")
 	s := connect(t, url, &bearer{})
-	if text, isErr := toolText(t, s, "store_fact", map[string]any{"content": "x", "company": "acme", "team": "checkout"}); isErr {
+	if text, isErr := toolText(t, s, "store_fact", map[string]any{"summary": "A title", "content": "x", "company": "acme", "team": "checkout"}); isErr {
 		t.Errorf("store_fact: %s", text)
 	}
 }
@@ -239,7 +239,10 @@ func TestHTTPToolErrorsExplainTheCallersMistake(t *testing.T) {
 		"missing argument":   {"search_facts", map[string]any{}, "query"},
 		"wrong type":         {"search_facts", map[string]any{"query": 5}, "string"},
 		"unknown argument":   {"archive_fact", map[string]any{"id": id, "unexpected": "x"}, "unexpected"},
-		"bad superseded ID":  {"store_fact", map[string]any{"content": "x", "supersedes_fact_id": "nope"}, "invalid supersedes_fact_id"},
+		"bad superseded ID":  {"store_fact", map[string]any{"summary": "A title", "content": "x", "supersedes_fact_id": "nope"}, "invalid supersedes_fact_id"},
+		"missing title":      {"store_fact", map[string]any{"content": "x"}, "summary"},
+		"blank title":        {"store_fact", map[string]any{"content": "x", "summary": " "}, "summary must be a title"},
+		"long title":         {"store_fact", map[string]any{"content": "x", "summary": strings.Repeat("é", 101)}, "at most eight words"},
 		"bad ID to get":      {"get_fact", map[string]any{"id": "nope"}, "invalid fact id"},
 		"bad ID to archive":  {"archive_fact", map[string]any{"id": "nope"}, "invalid fact id"},
 		"bad ID to verify":   {"verify_fact", map[string]any{"id": "nope"}, "invalid fact id"},

@@ -126,7 +126,8 @@ punk store "Payments certificates rotate on the first Monday of each quarter" --
 | Flag | Meaning |
 | --- | --- |
 | `--scope` | `team` (default), `unit`, `function`, or `company` |
-| `--summary`, `--tags` | Extra detail to search and filter by |
+| `--summary` | A title of a few words, shown at `/facts`; searches don't look at it |
+| `--tags` | Words to filter by |
 | `--source` | Evidence for the fact: a URL, or `host/repo:path@commit` with a full commit ID and no `https://`. Repeat it for up to 10. |
 | `--confidence` | How sure you are, above 0 and up to 1 (default 1) |
 | `--scope-wide` | The fact answers general questions about its scope; see [Mark general facts](guide.md#mark-general-facts) |

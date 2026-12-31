@@ -143,7 +143,7 @@ func (s *Service) StoreFact(ctx context.Context, input domain.StoreFactInput) (*
 	if err != nil {
 		return nil, err
 	}
-	emb, err := s.embedder.Embed(ctx, p.req.textToEmbed(), embedder.TaskDocument)
+	emb, err := s.embedder.Embed(ctx, p.req.content, embedder.TaskDocument)
 	if err != nil {
 		return nil, err
 	}

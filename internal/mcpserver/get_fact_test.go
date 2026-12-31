@@ -97,8 +97,8 @@ func TestGetFact(t *testing.T) {
 			Fact factOut `json:"fact"`
 		}
 		content := strings.Repeat("Checkout pool limit é. ", 100) + "END"
-		callOK(t, s, "store_fact", map[string]any{"content": content}, &old)
-		callOK(t, s, "store_fact", map[string]any{"content": "Checkout pool limit is 30", "supersedes_fact_id": old.Fact.ID}, &replacement)
+		callOK(t, s, "store_fact", map[string]any{"summary": "A title", "content": content}, &old)
+		callOK(t, s, "store_fact", map[string]any{"summary": "A title", "content": "Checkout pool limit is 30", "supersedes_fact_id": old.Fact.ID}, &replacement)
 
 		text := callOK(t, s, "get_fact", map[string]any{"id": " " + old.Fact.ID + " "}, &got)
 		want := factOut{ID: old.Fact.ID, Content: content, Status: "superseded", SupersededBy: replacement.Fact.ID}
@@ -136,7 +136,7 @@ func TestSearchAndListText(t *testing.T) {
 		var stored struct {
 			Fact factOut `json:"fact"`
 		}
-		callOK(t, s, "store_fact", map[string]any{"content": content, "tags": []string{"postgres"}, "confidence": 0.7, "ttl_hours": 24}, &stored)
+		callOK(t, s, "store_fact", map[string]any{"summary": "A title", "content": content, "tags": []string{"postgres"}, "confidence": 0.7, "ttl_hours": 24}, &stored)
 
 		type cutFact struct {
 			Content   string `json:"content"`
@@ -191,7 +191,7 @@ func TestSearchAndListReturnOnlyWhatAgentsNeed(t *testing.T) {
 			Fact factOut `json:"fact"`
 		}
 		callOK(t, s, "store_fact", map[string]any{
-			"content": strings.Repeat("Checkout pool limit ", 2500), "summary": strings.Repeat("y", 50_000),
+			"content": strings.Repeat("Checkout pool limit ", 2500), "summary": strings.Repeat("y", 100),
 			"metadata": map[string]any{"notes": strings.Repeat("z", 50_000)},
 			"tags":     []string{"postgres"}, "confidence": 0.7, "ttl_hours": 24, "scope_wide": true, "session_id": "s-1",
 			"sources": []map[string]any{{"repo": "github.com/acme/app", "path": "db/pool.go", "commit": commit}},
@@ -235,11 +235,11 @@ func TestStoreFactTextQuotesStoredContent(t *testing.T) {
 			Fact         factOut `json:"fact"`
 			Deduplicated bool    `json:"deduplicated"`
 		}
-		text := callOK(t, s, "store_fact", map[string]any{"content": content, "user": "bob"}, &stored)
+		text := callOK(t, s, "store_fact", map[string]any{"summary": "A title", "content": content, "user": "bob"}, &stored)
 		if want := "Stored fact " + stored.Fact.ID + " in [team:checkout]: " + quoted; text != want {
 			t.Errorf("stored text = %s, want %s", text, want)
 		}
-		text = callOK(t, s, "store_fact", map[string]any{"content": content, "dedup_mode": "skip"}, &again)
+		text = callOK(t, s, "store_fact", map[string]any{"summary": "A title", "content": content, "dedup_mode": "skip"}, &again)
 		if !again.Deduplicated || again.Fact != stored.Fact || again.Fact.Content != content {
 			t.Errorf("structured dedup = %+v, want the unchanged fact %+v", again, stored)
 		}
@@ -265,7 +265,7 @@ func TestVerifyFact(t *testing.T) {
 			} `json:"fact"`
 		}
 		var stored, plain, verified out
-		callOK(t, s, "store_fact", map[string]any{"content": "pgxpool max is 20", "sources": []map[string]any{
+		callOK(t, s, "store_fact", map[string]any{"summary": "A title", "content": "pgxpool max is 20", "sources": []map[string]any{
 			{"repo": "git@github.com:acme/app.git", "path": "db/pool.go", "commit": cited}, {"url": "https://wiki.test/pool"},
 		}}, &stored)
 		if len(stored.Fact.Sources) != 2 || stored.Fact.Sources[0].Repo != "github.com/acme/app" || stored.Fact.LastVerifiedAt != "" {
@@ -273,7 +273,7 @@ func TestVerifyFact(t *testing.T) {
 		}
 
 		// Never verified, both facts match equally; the newer one ranks first.
-		callOK(t, s, "store_fact", map[string]any{"content": "pgxpool max is 20", "dedup_mode": "allow"}, &plain)
+		callOK(t, s, "store_fact", map[string]any{"summary": "A title", "content": "pgxpool max is 20", "dedup_mode": "allow"}, &plain)
 		type results struct {
 			Results []struct {
 				Fact   struct{ ID string }
@@ -330,7 +330,7 @@ func TestGetFactShowsItsHistory(t *testing.T) {
 			var stored struct {
 				Fact factOut `json:"fact"`
 			}
-			callOK(t, s, "store_fact", map[string]any{"content": content, "supersedes_fact_id": supersedes}, &stored)
+			callOK(t, s, "store_fact", map[string]any{"summary": "A title", "content": content, "supersedes_fact_id": supersedes}, &stored)
 			supersedes = stored.Fact.ID
 			want = append(want, version{ID: stored.Fact.ID, Status: "superseded", Content: content, CreatedBy: "alice"})
 		}
@@ -363,7 +363,7 @@ func TestGetFactShowsItsHistory(t *testing.T) {
 		}
 
 		var alone map[string]any
-		callOK(t, s, "store_fact", map[string]any{"content": "Refunds need approval"}, &alone)
+		callOK(t, s, "store_fact", map[string]any{"summary": "A title", "content": "Refunds need approval"}, &alone)
 		id := alone["fact"].(map[string]any)["id"]
 		alone = nil
 		text := callOK(t, s, "get_fact", map[string]any{"id": id}, &alone)

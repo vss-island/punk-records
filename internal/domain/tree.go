@@ -11,11 +11,15 @@ import (
 // maxOutlineRunes caps the content of each fact in a FactTree.
 const maxOutlineRunes = 200
 
+// minIDPrefix is how much of an ID someone has to give to find its fact.
+const minIDPrefix = 4
+
 // FactTreeInput is the raw request for the facts of a company, in every scope.
 type FactTreeInput struct {
 	Context CallerContext
 	// Query keeps only facts that have each of its words somewhere in their
-	// content or tags, in any case. Empty keeps all.
+	// summary, content, or tags, or at the start of their ID, in any case. Empty
+	// keeps all.
 	Query string
 }
 
@@ -25,6 +29,7 @@ type FactOutline struct {
 	ID        uuid.UUID `json:"id"`
 	ScopeType ScopeType `json:"scope_type"`
 	ScopeSlug string    `json:"scope_slug,omitempty"`
+	Summary   string    `json:"summary,omitempty"`
 	Content   string    `json:"content"`
 	// ContentTruncated says that Content is only the start of the fact's.
 	ContentTruncated bool     `json:"content_truncated,omitempty"`
@@ -55,6 +60,7 @@ func (f Fact) Outline(replaced bool) FactOutline {
 		ExpiresAt: f.ExpiresAt,
 		Replaced:  replaced,
 	}
+	out.Summary, _ = cutRunes(f.Summary, maxOutlineRunes)
 	out.Content, out.ContentTruncated = cutRunes(f.Content, maxOutlineRunes)
 	if i := slices.IndexFunc(f.Sources, Source.IsFile); i >= 0 {
 		out.Repo = f.Sources[i].Repo
@@ -63,8 +69,13 @@ func (f Fact) Outline(replaced bool) FactOutline {
 }
 
 // HasWords reports whether f has each of words, which are lowercase, somewhere
-// in its content or tags.
+// in its summary, content, or tags, or is the start of its ID. A word of fewer
+// than minIDPrefix characters is not looked for in the ID, since words such as
+// "db" and "20" are in many IDs by chance.
 func (f Fact) HasWords(words []string) bool {
-	text := strings.ToLower(f.Content + "\n" + strings.Join(f.Tags, "\n"))
-	return !slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(text, w) })
+	id := f.ID.String()
+	text := strings.ToLower(strings.Join(append([]string{f.Summary, f.Content}, f.Tags...), "\n"))
+	return !slices.ContainsFunc(words, func(w string) bool {
+		return !strings.Contains(text, w) && (len(w) < minIDPrefix || !strings.HasPrefix(id, w))
+	})
 }
