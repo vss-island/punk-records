@@ -4,8 +4,7 @@ repo = "https://github.com/vss-island/punk-records"
 source = "docs"
 out = "dist/docs"
 base = "/punk-records/"
-symbol = "apple"
-theme = "lagoon"
+theme = "docs/theme.blood"
 anchors = "vitepress"
 
 [[action]]

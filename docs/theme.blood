@@ -1,0 +1,7 @@
+/// The theme of Punk Records: the apple by the lagoon.
+/// What a theme can do: https://github.com/vss-island/kozuki/blob/main/docs/write/theme.md
+namespace theme
+
+pub fn theme() -> look.Theme {
+    look.lagoon().showing(look.apple())
+}
