@@ -117,6 +117,9 @@ func (a *App) runPull(ctx context.Context, args []string) error {
 			return err
 		}
 		printText(a.Stdout, "Copied %d fact(s) of %s to %s\n", len(latest.facts), company, *path)
+		if !latest.whole() {
+			printText(a.Stdout, "%s\n", pullAgain)
+		}
 		return nil
 	}
 
@@ -129,7 +132,10 @@ func (a *App) runPull(ctx context.Context, args []string) error {
 			return err
 		}
 	}
-	if len(changes) == 0 { // such as after a new team without facts
+	if *check && len(changes) == 0 && !latest.whole() {
+		return errors.New("facts changed while they were read, so a change may have been missed; run the check again")
+	}
+	if len(changes) == 0 && latest.whole() { // such as after a new team without facts
 		printText(a.Stdout, "Up to date: %d fact(s) of %s in %s\n", len(latest.facts), company, *path)
 		return nil
 	}
@@ -139,6 +145,9 @@ func (a *App) runPull(ctx context.Context, args []string) error {
 	a.printChanges(changes)
 	if *check {
 		return fmt.Errorf("%s is out of date; run punk pull to update it", *path)
+	}
+	if !latest.whole() {
+		printText(a.Stdout, "%s\n", pullAgain)
 	}
 	return nil
 }
@@ -232,6 +241,12 @@ func copyFact(f domain.Fact, s domain.ScopeVersion) copiedFact {
 		CreatedAt: f.CreatedAt, CreatedBy: f.CreatedBy, ExpiresAt: f.ExpiresAt,
 	}
 }
+
+// pullAgain is what to do about a copy that isn't whole.
+const pullAgain = "Facts changed while they were read, so some may be missing; run punk pull again to add them"
+
+// whole reports whether c has every fact that its versions stand for.
+func (c *factsCopy) whole() bool { return c.header.Version != "" }
 
 // keep adds a fact of an older copy, and makes the next pull read its scope again.
 func (c *factsCopy) keep(f copiedFact) {

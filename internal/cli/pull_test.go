@@ -149,22 +149,88 @@ func TestPullFromAnOldServer(t *testing.T) {
 // Facts that come and go while the pages are read must not hide that the copy
 // lacks another one, though their number and the version are right.
 func TestPullNoticesAFactMissedBetweenPages(t *testing.T) {
-	t.Run("in a new copy", func(t *testing.T) { testMissedFact(t, false) })
-	t.Run("in an old copy", func(t *testing.T) { testMissedFact(t, true) })
+	const passing = "a passing fact"
+	const again = "run punk pull again"
+	// comeAndGo makes a fact take the place of a missing one: the first page has
+	// the first passing fact, and no page has the second.
+	comeAndGo := func(f *changingFacts) {
+		var ids []string
+		f.beforePage = func(page int) {
+			switch page {
+			case 1, 2:
+				ids = append(ids, f.store(passing))
+			case 3:
+				f.run(0, "archive", ids[0])
+				f.run(0, "archive", ids[1])
+			}
+		}
+	}
+
+	t.Run("in a new copy", func(t *testing.T) {
+		f := newChangingFacts(t)
+		comeAndGo(f)
+		if out := f.pull(0); !strings.Contains(out, "Copied 450 fact(s)") || !strings.Contains(out, again) || !strings.Contains(f.read(), passing) {
+			t.Fatalf("got %s; want 450 facts with a passing one", out)
+		}
+		if out := f.pull(0); !strings.Contains(out, "Archived: 1\n") || !strings.Contains(out, "Added: 1\n") || strings.Contains(out, again) {
+			t.Errorf("the copy wasn't repaired:\n%s", out)
+		}
+		if out := f.pull(0, "--check"); !strings.Contains(out, "Up to date: 450 fact(s)") {
+			t.Errorf("got %s", out)
+		}
+	})
+	t.Run("in an old copy", func(t *testing.T) {
+		f := newChangingFacts(t)
+		f.pull(0)
+		f.store("a lasting fact")
+		comeAndGo(f)
+		if out := f.pull(0); !strings.Contains(out, "Updated ") || !strings.Contains(out, ": 452 fact(s)") || !strings.Contains(out, again) {
+			t.Fatalf("got %s; want the old fact that was missed to be kept", out)
+		}
+		if out := f.pull(0); !strings.Contains(out, "Archived: 1\n") || strings.Contains(out, "Added") {
+			t.Errorf("want only the passing fact to be reported:\n%s", out)
+		}
+		if out := f.pull(0, "--check"); !strings.Contains(out, "Up to date: 451 fact(s)") {
+			t.Errorf("got %s", out)
+		}
+	})
+	t.Run("in a check that finds nothing", func(t *testing.T) {
+		f := newChangingFacts(t)
+		f.pull(0)
+		id := f.store(passing)
+		f.beforePage = func(page int) {
+			switch page {
+			case 1, 3:
+				f.run(0, "archive", id)
+			case 2:
+				id = f.store(passing)
+			}
+		}
+		if out := f.pull(1, "--check"); !strings.Contains(out, "run the check again") || strings.Contains(out, "Up to date") {
+			t.Errorf("got %s", out)
+		}
+		if out := f.pull(0, "--check"); !strings.Contains(out, "Up to date: 450 fact(s)") {
+			t.Errorf("got %s", out)
+		}
+	})
 }
 
-func testMissedFact(t *testing.T, hadCopy bool) {
-	app, stdout, stderr := newTestApp(t, "", map[string]string{"PUNK_COMPANY": "acme"})
-	run := func(args ...string) string {
-		t.Helper()
-		code, out, errOut := runCLI(app, stdout, stderr, "", args...)
-		if code != 0 {
-			t.Fatalf("punk %q: code %d\n%s%s", args, code, out, errOut)
-		}
-		return out
-	}
+// changingFacts has a company with 450 facts, and can change them during a pull.
+type changingFacts struct {
+	t              *testing.T
+	app            *App
+	stdout, stderr *bytes.Buffer
+	path           string
+	// beforePage is called before each page of facts that a pull reads.
+	beforePage func(page int)
+}
+
+func newChangingFacts(t *testing.T) *changingFacts {
+	f := &changingFacts{t: t}
+	f.app, f.stdout, f.stderr = newTestApp(t, "", map[string]string{"PUNK_COMPANY": "acme"})
 	dir := t.TempDir()
-	manifest, facts, path := filepath.Join(dir, "org.yaml"), filepath.Join(dir, "in.jsonl"), filepath.Join(dir, "facts.jsonl")
+	manifest, facts := filepath.Join(dir, "org.yaml"), filepath.Join(dir, "in.jsonl")
+	f.path = filepath.Join(dir, "facts.jsonl")
 	var lines strings.Builder
 	for i := range 450 {
 		fmt.Fprintf(&lines, `{"scope_type":"company","content":"alpha%d beta%d gamma%d"}`+"\n", i, i, i)
@@ -172,55 +238,46 @@ func testMissedFact(t *testing.T, hadCopy bool) {
 	if err := errors.Join(os.WriteFile(manifest, []byte("company: {slug: acme, name: Acme}\n"), 0o600), os.WriteFile(facts, []byte(lines.String()), 0o600)); err != nil {
 		t.Fatal(err)
 	}
-	run("org", "apply", "-f", manifest)
-	run("import", "-f", facts)
+	f.run(0, "org", "apply", "-f", manifest)
+	f.run(0, "import", "-f", facts)
+	return f
+}
 
-	want := 450
-	if hadCopy {
-		run("pull", "--file", path)
-		run("store", "a lasting fact", "--scope", "company")
-		want++
+func (f *changingFacts) run(wantCode int, args ...string) string {
+	f.t.Helper()
+	code, out, errOut := runCLI(f.app, f.stdout, f.stderr, "", args...)
+	if code != wantCode {
+		f.t.Fatalf("punk %q: code %d, want %d\n%s%s", args, code, wantCode, out, errOut)
 	}
+	return out + errOut
+}
 
-	id := regexp.MustCompile(`[0-9a-f-]{36}`)
-	server, pages, passing := app.HTTPClient.Transport, 0, []string(nil)
-	app.HTTPClient.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
-		if r.Method == http.MethodGet && r.URL.Path == "/api/v1/facts" {
-			own := app.HTTPClient.Transport
-			app.HTTPClient.Transport = server
-			var out, errOut bytes.Buffer
-			other := *app
-			other.Stdout, other.Stderr = &out, &errOut
-			switch pages++; pages {
-			case 1, 2: // the first page has only the first of these, and no page the second
-				other.Run(r.Context(), []string{"store", "a passing fact", "--scope", "company"})
-				passing = append(passing, id.FindString(out.String()))
-			case 3:
-				for _, fact := range passing {
-					other.Run(r.Context(), []string{"archive", fact})
-				}
-			}
-			app.HTTPClient.Transport = own
+func (f *changingFacts) store(content string) string {
+	f.t.Helper()
+	return regexp.MustCompile(`[0-9a-f-]{36}`).FindString(f.run(0, "store", content, "--scope", "company"))
+}
+
+func (f *changingFacts) read() string {
+	f.t.Helper()
+	raw, err := os.ReadFile(f.path)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return string(raw)
+}
+
+// pull calls beforePage, if it is set, during this pull only.
+func (f *changingFacts) pull(wantCode int, more ...string) string {
+	f.t.Helper()
+	server, page := f.app.HTTPClient.Transport, 0
+	f.app.HTTPClient.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if f.beforePage != nil && r.Method == http.MethodGet && r.URL.Path == "/api/v1/facts" {
+			page++
+			f.beforePage(page)
+			f.stdout.Reset() // what beforePage ran printed there too
 		}
 		return server.RoundTrip(r)
 	})
-	run("pull", "--file", path)
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// The passing fact takes the place of a missing one, which only an old copy can fill in.
-	copied := strings.Count(string(raw), "\n") - 1
-	if hadCopy {
-		copied--
-	}
-	if len(passing) != 2 || !strings.Contains(string(raw), passing[0]) || copied != want {
-		t.Fatalf("the copy has %d facts more or less than expected, with %q", copied-want, passing)
-	}
-	if out := run("pull", "--file", path); !strings.Contains(out, "Archived: 1\n") || strings.Contains(out, "Added: 1\n") == hadCopy {
-		t.Errorf("the copy wasn't repaired, or the report is wrong:\n%s", out)
-	}
-	if out := run("pull", "--check", "--file", path); !strings.Contains(out, fmt.Sprintf("Up to date: %d fact(s)", want)) {
-		t.Errorf("got %s", out)
-	}
+	defer func() { f.app.HTTPClient.Transport, f.beforePage = server, nil }()
+	return f.run(wantCode, append([]string{"pull", "--file", f.path}, more...)...)
 }
