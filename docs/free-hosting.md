@@ -53,6 +53,24 @@ An agent that connects to `/mcp` directly needs `punkd` v0.6.0 or later, as olde
 
 ## Keep it running
 
-- **Upgrade**: Render doesn't fetch new releases by itself. Select **Manual Deploy > Deploy latest reference**.
+- **Upgrade**: Render doesn't fetch new releases by itself. Select **Manual Deploy > Deploy latest reference**. If you publish the releases, [let GitHub do it](#deploy-each-release).
+- **Go back to an older version**: see [below](#go-back-to-the-previous-version).
 - **Health check**: leave it at `/healthz`. `/readyz` asks the database every few seconds, so Neon would never sleep and would run out of hours.
 - **Other free services**: the 750 hours are for all free services in your Render workspace together. One service can't use them up, as a month has at most 744.
+
+## Deploy each release
+
+This is for whoever publishes the image that the service runs: the maintainers of this repository, or of a fork with releases and a service of its own. After each stable release, [the release workflow](https://github.com/vss-island/punk-records/blob/main/.github/workflows/release.yml) can tell Render to run the new image, and wait until it is live. If Render refuses or the deploy fails, the workflow's **render** job fails. When a new version doesn't start, Render keeps the old one running.
+
+1. In Render, [create an API key](https://dashboard.render.com/u/settings?add-api-key) for the service's workspace. Under **Deploys**, select **Run**, and leave every other permission unset. The key can then start, cancel, and roll back deploys in that workspace, and can't read environment variables.
+2. In the GitHub repository, open **Settings > Secrets and variables > Actions**. On the **Secrets** tab, add the key as a repository secret named `RENDER_API_KEY`.
+3. On the **Variables** tab, add a repository variable named `RENDER_SERVICE_ID`. The ID starts with `srv-`, and is in the address of the service's page on Render.
+
+Without these two, the job does nothing. It also skips pre-releases, and releases older than the newest one. To turn it off, delete both.
+
+## Go back to the previous version
+
+On the service's page on Render, open **Deploys**, find the last deploy that worked, and select **Rollback**. This works however the version was deployed.
+
+- **Until the bad release is fixed**, don't select **Deploy latest reference** or change the service's settings, as either can deploy the latest release again. The next stable release replaces the version you went back to.
+- **The database stays as it is.** An older `punkd` starts on a database that a newer one has upgraded, but check the release's notes in case they say otherwise.

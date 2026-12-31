@@ -103,3 +103,19 @@ jobs:
           # Image tags leave out build metadata (+...), and appVersion has to name the image.
           helm package charts/punk-records --version "$version" --app-version "${version%%+*}" --destination "$RUNNER_TEMP"
           helm push "$RUNNER_TEMP/punk-records-$version.tgz" "oci://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts"
+
+  # Only stable releases, and only where Render is set up (docs/free-hosting.md).
+  render:
+    needs: image
+    if: ${{ !contains(github.ref_name, '-') && !contains(github.ref_name, '+') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Deploy the image to Render
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+        run: scripts/deploy-render.sh "${GITHUB_REF_NAME}" "ghcr.io/${GITHUB_REPOSITORY,,}"
