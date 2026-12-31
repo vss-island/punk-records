@@ -191,7 +191,7 @@ func TestSearchAndListReturnOnlyWhatAgentsNeed(t *testing.T) {
 			Fact factOut `json:"fact"`
 		}
 		callOK(t, s, "store_fact", map[string]any{
-			"content": strings.Repeat("Checkout pool limit ", 2500), "summary": strings.Repeat("y", 50_000),
+			"content": strings.Repeat("Checkout pool limit ", 2500), "summary": strings.Repeat("y", 100),
 			"metadata": map[string]any{"notes": strings.Repeat("z", 50_000)},
 			"tags":     []string{"postgres"}, "confidence": 0.7, "ttl_hours": 24, "scope_wide": true, "session_id": "s-1",
 			"sources": []map[string]any{{"repo": "github.com/acme/app", "path": "db/pool.go", "commit": commit}},

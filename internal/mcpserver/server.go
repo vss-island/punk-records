@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -419,6 +420,19 @@ type storeFactArgs struct {
 	Agent            string         `json:"agent,omitempty" jsonschema:"Agent name override"`
 }
 
+// maxTitleRunes leaves room for eight long words. A client that still has the
+// tool's old schema may send a sentence, and has to learn that it is too long.
+const maxTitleRunes = 100
+
+// checkTitle reports what is wrong with a summary in words an agent can act on.
+func checkTitle(summary string) error {
+	n := utf8.RuneCountInString(strings.TrimSpace(summary))
+	if n == 0 || n > maxTitleRunes {
+		return fmt.Errorf("summary must be a title of at most eight words and %d characters, got %d characters; the fact was not stored: %w", maxTitleRunes, n, domain.ErrInvalidInput)
+	}
+	return nil
+}
+
 func registerStoreFact(server *mcp.Server, backend Backend, defaults domain.CallerContext) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "store_fact",
@@ -442,6 +456,9 @@ func registerStoreFact(server *mcp.Server, backend Backend, defaults domain.Call
 			Agent:        args.Agent,
 		})
 
+		if err := checkTitle(args.Summary); err != nil {
+			return nil, storeFactOut{}, err
+		}
 		var supersedesID *uuid.UUID
 		if strings.TrimSpace(args.SupersedesFactID) != "" {
 			parsed, err := uuid.Parse(strings.TrimSpace(args.SupersedesFactID))

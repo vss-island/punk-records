@@ -74,8 +74,9 @@ func TestStoredFieldsAreNormalized(t *testing.T) {
 	if _, err := svc.StoreFacts(ctx, []domain.StoreFactInput{{Context: checkout, Content: "Body", Summary: "Head"}}); err != nil {
 		t.Fatal(err)
 	}
-	// A summary is searched too, so it is embedded with the content.
-	want := []string{"document: Pool size\nPool size is 20", "document: No summary", "document: Head\nBody"}
+	// Two agents word a title differently, so only the content is embedded, or the
+	// same fact would not be found to be a duplicate.
+	want := []string{"document: Pool size is 20", "document: No summary", "document: Body"}
 	if !slices.Equal(spy.texts, want) {
 		t.Errorf("embedded %q, want %q", spy.texts, want)
 	}

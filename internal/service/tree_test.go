@@ -82,8 +82,9 @@ func TestFactTree(t *testing.T) {
 		}
 	}
 
-	// Words may be in any order and case, in the summary, the tags, the ID, and in what was cut off.
-	for query, want := range map[string]int{"last DOORS": 1, "front last": 1, long.ID.String()[:8]: 1, "pie apple": 1, "last pie": 0, " ": 4, "velvet": 0, "quantum": 0} {
+	// Words may be in any order and case, in the summary, the tags, and in what was cut off.
+	// An ID is found by its start only, not by a few characters somewhere in it.
+	for query, want := range map[string]int{"last DOORS": 1, "front last": 1, long.ID.String()[:8]: 1, long.ID.String(): 1, long.ID.String()[:3]: 0, long.ID.String()[9:]: 0, "pie apple": 1, "last pie": 0, " ": 4, "velvet": 0, "quantum": 0} {
 		tree, err := member.FactTree(ctx, domain.FactTreeInput{Query: query})
 		if err != nil || tree.Facts == nil || len(tree.Facts) != want {
 			t.Errorf("%q: got %+v, %v, want %d facts", query, tree, err, want)

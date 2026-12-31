@@ -7,8 +7,9 @@ Each release has a section here, headed by its tag. [The release workflow](https
 ### Changed
 
 - **`/facts` shows much less at once.** Each fact in the tree is one line: its summary and a short ID. An open fact starts with its summary and first sentence, and the rest is behind **Show more** and **Details**, where a button copies the full ID. Filters that no fact matches are left out. A fact without a summary shows the start of its first sentence.
-- **Agents must give each new fact a short title.** The MCP tool `store_fact` now requires `summary`, and asks for at most eight words. REST and `punk store` still take facts without one.
-- **Find a fact at `/facts` by its summary or ID** too. `GET /api/v1/facts/tree` returns the `summary`.
+- **Agents must give each new fact a short title.** The MCP tool `store_fact` now requires `summary`, and asks for at most eight words. A blank one, or one over 100 characters, is refused. REST and `punk store` still take facts without one.
+- **The summary is no longer part of what is embedded**, so the same fact under another title is still found to be a duplicate. Agents' searches match the content only.
+- **Find a fact at `/facts` by its summary or the start of its ID** too. `GET /api/v1/facts/tree` returns the `summary`.
 
 ## v0.8.1
 

@@ -34,7 +34,7 @@ const filters = [
 
 // stateOf is what the dot of a fact says.
 function stateOf(f) {
-  if (expiring(f)) return { dot: "expiring", text: "Expires soon" };
+  if (expiring(f)) return { dot: "expiring", text: `Expires soon, ${f.verified ? "verified" : "not verified yet"}` };
   return f.verified ? { dot: "verified", text: "Verified" } : { dot: "unverified", text: "Not verified yet" };
 }
 

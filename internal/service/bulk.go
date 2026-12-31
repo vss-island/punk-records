@@ -28,7 +28,7 @@ func (s *Service) StoreFacts(ctx context.Context, inputs []domain.StoreFactInput
 			break
 		}
 		prepared = append(prepared, p)
-		texts = append(texts, p.req.textToEmbed())
+		texts = append(texts, p.req.content)
 	}
 
 	embs, err := s.embedAll(ctx, texts)
@@ -127,7 +127,7 @@ func (s *Service) ReembedFacts(ctx context.Context, input domain.ReembedInput) (
 
 	texts := make([]string, len(facts))
 	for i, f := range facts {
-		texts[i] = textToEmbed(f.Summary, f.Content)
+		texts[i] = f.Content
 	}
 	embs, embedErr := s.embedAll(ctx, texts)
 	for i, emb := range embs {

@@ -102,7 +102,7 @@ punk init --client claude   # or: cursor, vscode, codex, http
 
 ### Exposed MCP Tools
 - `search_facts` *(read-only)*: Weighted upward cascade across `team > unit > function > company` (or `team_only: true`).
-- `store_fact`: Store a fact (defaults to `team` scope; supports `dedup_mode`: `allow`, `skip`, `supersede`, plus `sources`, `ttl_hours`, and `supersedes_fact_id`).
+- `store_fact`: Store a fact (defaults to `team` scope; needs a short `summary`; supports `dedup_mode`: `allow`, `skip`, `supersede`, plus `sources`, `ttl_hours`, and `supersedes_fact_id`).
 - `list_facts` *(read-only)*: List active facts in a scope.
 - `get_fact` *(read-only)*: Fetch one fact by UUID, with its full content, provenance, status, and history of replacements.
 - `archive_fact`: Archive an outdated fact by UUID.

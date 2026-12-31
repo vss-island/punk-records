@@ -23,16 +23,6 @@ type storeFactRequest struct {
 	sources    []domain.Source
 }
 
-// textToEmbed is what gets embedded for the fact: the summary, if any, then the content.
-func (r storeFactRequest) textToEmbed() string { return textToEmbed(r.summary, r.content) }
-
-func textToEmbed(summary, content string) string {
-	if summary != "" {
-		return summary + "\n" + content
-	}
-	return content
-}
-
 // parseStoreFact checks every field of in that does not need the store, so the
 // rest of StoreFact only ever handles valid values. now anchors ttl_hours.
 func parseStoreFact(in domain.StoreFactInput, now time.Time) (storeFactRequest, error) {
