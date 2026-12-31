@@ -36,7 +36,7 @@ jobs:
       # Fails on broken links, anchors, and assets.
       - name: Build site and check links
         id: docs
-        uses: vss-island/kozuki@bb5866e79d9972db2ca7c87507948e581cf65459
+        uses: vss-island/kozuki@fba86bf0d90be55d9ed48b93569f618bb0645380
 
       # The address in `curl ... | sh`.
       - name: Add the install script
