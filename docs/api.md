@@ -279,7 +279,7 @@ List the active facts of one scope that someone should verify, replace, or archi
 
 #### `GET /api/v1/facts/tree`
 Return a company and a short form of its active facts in every scope (`200 OK`). Any key may. The [`/facts` page](run-punkd.md#browse-facts-in-a-web-page) uses it.
-- Query params: `company`, else the company comes from `X-Punk-Company` or the key, and `q`, words that each have to be somewhere in the content or tags of a fact, in any case.
+- Query params: `company`, which wins over `X-Punk-Company`, and `q`, words that each have to be somewhere in the content or tags of a fact, in any case. A member or maintainer key needs no `company`; with an admin key and neither, the request is `400`.
 - Response:
   ```json
   {

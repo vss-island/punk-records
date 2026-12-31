@@ -143,16 +143,19 @@ function topics(id, list) {
   });
 }
 
+// scopeID is the ID of the branch of a scope. A slug may have a slash too.
+const scopeID = (type, slug) => type === "company" ? "company" : `${type}:${encodeURIComponent(slug)}`;
+
 // build returns the company as a tree of the scopes that have facts in list.
 function build(list) {
   const byScope = new Map();
   for (const f of list) {
-    const id = f.scope_type === "company" ? "company" : `${f.scope_type}:${f.scope_slug}`;
+    const id = scopeID(f.scope_type, f.scope_slug);
     if (!byScope.has(id)) byScope.set(id, []);
     byScope.get(id).push(f);
   }
   const scope = (type, item, column, inner = [], ownName = "") => {
-    const id = type === "company" ? "company" : `${type}:${item.slug}`;
+    const id = scopeID(type, item.slug);
     const own = byScope.get(id) ?? [];
     const below = inner.filter(Boolean);
     const size = own.length + below.reduce((sum, b) => sum + b.count, 0);
