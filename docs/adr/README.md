@@ -41,6 +41,7 @@ This directory documents the key architectural decisions made when designing **P
 | [0035](0035-facts-tree-page.md) | A Page That Shows Facts as a Tree | Accepted (amends 0034) | 2026-12-31 | `punkd` serves `/facts`, where any key shows its company's facts by unit, team, and first tag, from one request that returns all of them shortened. It only reads. |
 | [0036](0036-titles-for-facts.md) | A Title for Every New Fact | Accepted (amends 0035 and 0004) | 2026-12-31 | `store_fact` over MCP requires a short `summary`, and `/facts` shows it with a short ID in one line, with most of an open fact folded away. Only the content is embedded. |
 | [0037](0037-set-a-missing-summary.md) | Give a Fact Its Missing Summary | Accepted (amends 0036) | 2026-12-31 | `set_summary` adds a summary to a fact that has none, once, records which key did it, and changes nothing else. |
+| [0038](0038-calmer-facts-tree.md) | A Calmer Tree of Facts | Accepted (amends 0035 and 0036) | 2026-12-31 | `/facts` starts at the first branch with a choice, keeps a branch in place when it opens, and draws a dot for each fact in a closed branch. |
 
 ## Convention
 

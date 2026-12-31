@@ -2,6 +2,12 @@
 
 Each release has a section here, headed by its tag. [The release workflow](https://github.com/vss-island/punk-records/blob/main/.github/workflows/release-binaries.yml) copies that section into the GitHub Release, so links must be absolute.
 
+## v0.9.1
+
+### Changed
+
+- **The tree at `/facts` is easier to follow.** It starts at the first place where there is something to choose, so a company with one team opens on its topics. A branch stays where it is when you open it, and what is in it goes down beside it. Each closed branch has a dot for each of its facts, filled if the fact is verified, and a topic with one fact shows it right away. The lines are thin, and an ID shows only when you point at a fact or open it. **Esc** closes an open fact. See [ADR-0038](https://github.com/vss-island/punk-records/blob/main/docs/adr/0038-calmer-facts-tree.md).
+
 ## v0.9.0
 
 There is no v0.8.1; its changes are in this release.
