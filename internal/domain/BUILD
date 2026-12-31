@@ -14,6 +14,7 @@ go_library(
         "secret.go",
         "source.go",
         "tree.go",
+        "versions.go",
     ],
     visibility = [
         "//e2e:all",

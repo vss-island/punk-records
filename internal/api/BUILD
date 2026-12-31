@@ -10,6 +10,7 @@ go_library(
         "review.go",
         "server.go",
         "tree.go",
+        "versions.go",
     ],
     resources = glob(["web/*"]),
     visibility = [
@@ -36,6 +37,7 @@ go_test(
         "invite_test.go",
         "server_test.go",
         "transport_property_test.go",
+        "versions_test.go",
         "wire_test.go",
     ],
     resources = glob(["web/*"]),

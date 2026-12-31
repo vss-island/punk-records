@@ -14,7 +14,7 @@
 
 Each field of the caller context comes from the first place that sets it:
 
-- **REST**: request body (or query parameters: `company`, `team`, `unit`, and `function` on `GET /api/v1/facts` and `GET /api/v1/facts/attention`; only `company` on `GET /api/v1/facts/tree`, `GET /api/v1/proposals`, and requests for one fact or proposal by ID), then `X-Punk-*` headers.
+- **REST**: request body (or query parameters: `company`, `team`, `unit`, and `function` on `GET /api/v1/facts` and `GET /api/v1/facts/attention`; only `company` on `GET /api/v1/facts/tree`, `GET /api/v1/facts/versions`, `GET /api/v1/proposals`, and requests for one fact or proposal by ID), then `X-Punk-*` headers.
 - **MCP over `/mcp`**: tool arguments, then the session's `X-Punk-*` headers, then `punkd`'s `PUNK_*` environment defaults.
 - **MCP over stdio**: tool arguments, then `punk-mcp`'s `PUNK_*` environment defaults.
 
@@ -295,6 +295,39 @@ Return a company and a short form of its active facts in every scope (`200 OK`).
   }
   ```
   `summary` and `content` have at most 200 characters each. `repo` is the repository of the first file among the sources. `replaced` says that the fact took the place of an older one. Fields that are empty or false are left out.
+
+#### `GET /api/v1/facts/versions`
+Tell whether a copy of a company's facts is out of date, and in which scopes (`200 OK`). [`punk pull`](cli.md#pull) uses it.
+- Query param: `company`, which wins over `X-Punk-Company`. A member or maintainer key needs neither.
+- Response:
+  ```json
+  {
+    "company": "acme",
+    "version": "f594b3c42fe573761318c90598131efe",
+    "scopes": [
+      {"scope_type": "company", "scope_slug": "acme", "version": "e3b0c44298fc1c149afbf4c8996fb924", "facts": 0},
+      {"scope_type": "team", "scope_slug": "checkout", "version": "0f343b0931126a20f133d67c2b018a3b", "facts": 12}
+    ]
+  }
+  ```
+  A scope's `version` changes when one of its facts is added, approved, replaced, or archived, expires, or gets a summary. It doesn't when one is verified, used, or embedded again. `facts` counts its active facts. The `version` at the top covers all scopes, and also changes when a scope is added.
+- That `version` is also the `ETag`. Send it as `If-None-Match`, and the answer is `304 Not Modified` without a body if nothing changed. `punkd` still queries its database for that.
+- Read the versions before the facts. If a fact changes in between, the next check then finds a difference.
+- Compare versions only for equality. A new release of `punkd` may calculate them in another way, and a copy then has to be read again once.
+
+#### `POST /api/v1/facts/check`
+Tell what became of facts you have the IDs of (`200 OK`). The text of a fact never changes, so one that is `current` still says what it did.
+- Body: `ids`, 1 to 500 of them, and optionally `context` with the `company`.
+- Response, in the order of `ids`:
+  ```json
+  {
+    "facts": [
+      {"id": "3e0d5cc6-ffa9-44b1-a109-8de882c59f96", "state": "superseded", "replaced_by": "8574beca-6677-4d15-9267-03dd8dce3cfa"},
+      {"id": "8574beca-6677-4d15-9267-03dd8dce3cfa", "state": "current"}
+    ]
+  }
+  ```
+  `state` is `current`, `proposed`, `superseded`, `archived`, `expired`, or `missing`, which is also that of another company's fact. `replaced_by` is the current fact at the end of the chain of replacements, and left out if that one has been retired too.
 
 #### `GET /api/v1/facts/{id}`
 Fetch a single fact of the caller's company by UUID (`200 OK`).

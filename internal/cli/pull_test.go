@@ -1,0 +1,144 @@
+package cli
+
+import (
+	"net/http"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+func TestPull(t *testing.T) {
+	env := map[string]string{"PUNK_COMPANY": "acme", "PUNK_TEAM": "checkout"}
+	app, stdout, stderr := newTestApp(t, "", env)
+	var sent []string
+	server := app.HTTPClient.Transport
+	app.HTTPClient.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		sent = append(sent, r.URL.Path+" "+r.URL.Query().Get("scope_type"))
+		return server.RoundTrip(r)
+	})
+	run := func(wantCode int, args ...string) string {
+		t.Helper()
+		code, out, errOut := runCLI(app, stdout, stderr, "", args...)
+		if code != wantCode {
+			t.Fatalf("punk %q: code %d, want %d\n%s%s", args, code, wantCode, out, errOut)
+		}
+		return out + errOut
+	}
+	storedID := regexp.MustCompile(`[0-9a-f-]{36}`)
+	store := func(args ...string) string { return storedID.FindString(run(0, append([]string{"store"}, args...)...)) }
+
+	manifest := filepath.Join(t.TempDir(), "org.yaml")
+	if err := os.WriteFile(manifest, []byte("company: {slug: acme, name: Acme}\nunits: [{slug: payments, name: P, teams: [{slug: checkout, name: C}]}]\nfunctions: [{slug: eng, name: E}]\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	run(0, "org", "apply", "-f", manifest)
+	pool := store("Pool size is 10 <per pod> & no more", "--summary", "Pool size")
+	freeze := store("Deploys freeze on Friday afternoons", "--scope", "company")
+	logs := store("Logs are kept for ninety days", "--scope", "unit")
+
+	path := filepath.Join(t.TempDir(), "facts.jsonl")
+	pull := func(wantCode int, more ...string) string {
+		t.Helper()
+		sent = nil
+		return run(wantCode, append([]string{"pull", "--file", path}, more...)...)
+	}
+	read := func() string {
+		t.Helper()
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	wants := func(got string, want ...string) {
+		t.Helper()
+		for _, w := range want {
+			if !strings.Contains(got, w) {
+				t.Errorf("missing %q in\n%s", w, got)
+			}
+		}
+	}
+
+	wants(pull(1, "--check"), "error: there is no copy at "+path+" yet")
+	wants(pull(0), "Copied 3 fact(s) of acme to "+path)
+	wants(read(), pool, freeze, logs, "Pool size is 10 <per pod> & no more")
+
+	// While nothing changes, one request is enough.
+	for _, args := range [][]string{nil, {"--check"}} {
+		wants(pull(0, args...), "Up to date: 3 fact(s) of acme in "+path)
+		if len(sent) != 1 {
+			t.Errorf("sent %q, want one request", sent)
+		}
+	}
+
+	step2 := store("Pool size is 20", "--supersedes", pool)
+	step3 := store("Pool size is 30", "--summary", "New pool size", "--supersedes", step2)
+	run(0, "archive", logs)
+	added := store("Certificates rotate every quarter")
+	before := read()
+	report := "Replaced: 1\n- [team:checkout] Pool size\n   id=" + pool + "\n   now: New pool size\n   id=" + step3 + "\n" +
+		"Archived: 1\n- [unit:payments] Logs are kept for ninety days\n   id=" + logs + "\n" +
+		"Added: 1\n- [team:checkout] Certificates rotate every quarter\n   id=" + added + "\n"
+	if got, want := pull(1, "--check"), report+"error: "+path+" is out of date; run punk pull to update it\n"; got != want {
+		t.Errorf("printed\n%s\nwant\n%s", got, want)
+	}
+	if read() != before {
+		t.Error("--check changed the copy")
+	}
+	if got, want := pull(0), "Updated "+path+": 3 fact(s) of acme\n"+report; got != want {
+		t.Errorf("printed\n%s\nwant\n%s", got, want)
+	}
+	// The unit has no facts left, and the company's haven't changed.
+	if got := strings.Join(sent, ","); got != "/api/v1/facts/versions ,/api/v1/facts team,/api/v1/facts/check " {
+		t.Errorf("sent %s, want only the team's facts to be read", got)
+	}
+	if now := read(); strings.Contains(now, pool) || strings.Contains(now, logs) {
+		t.Errorf("the copy still has retired facts:\n%s", now)
+	}
+	wants(read(), freeze, step3, added)
+	wants(pull(0, "--check"), "Up to date: 3 fact(s)")
+
+	// A new team is no change to any fact.
+	run(0, "org", "apply", "-f", manifest)
+	if err := os.WriteFile(manifest, []byte("company: {slug: acme, name: Acme}\nunits: [{slug: growth, name: G}]\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	run(0, "org", "apply", "-f", manifest)
+	wants(pull(0, "--check"), "Up to date: 3 fact(s)")
+
+	// A lost line is noticed, though the versions still match.
+	lines := strings.SplitAfter(strings.TrimSuffix(read(), "\n"), "\n")
+	if err := os.WriteFile(path, []byte(strings.Join(lines[:len(lines)-1], "")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	wants(pull(0), "Updated ", "Added: 1\n")
+	wants(read(), freeze, step3, added)
+
+	wants(pull(1, "--company", "globex"), "has the facts of company acme, not globex")
+	for content, want := range map[string]string{
+		"":                       "is not a copy made by punk pull",
+		"my notes":               "is not a copy made by punk pull",
+		`{"content":"exported"}`: "is not a copy made by punk pull",
+		`{"punk_copy":2}`:        "was made by another version of punk",
+		strings.Replace(read(), `"id":"`, `"id":"x`, 1): "is damaged",
+	} {
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		wants(pull(1), want)
+		if read() != content || len(sent) != 0 {
+			t.Errorf("%q: the file was changed, or something was sent: %q", content, sent)
+		}
+	}
+}
+
+func TestPullFromAnOldServer(t *testing.T) {
+	run, _ := stubPunkd(t, map[string]string{"PUNK_COMPANY": "acme"}, func(request) (int, string) {
+		return http.StatusBadRequest, `{"error":"invalid input"}`
+	})
+	if code, _, errOut := run("", "pull", "--file", filepath.Join(t.TempDir(), "x")); code != 1 || !strings.Contains(errOut, "needs punkd v0.10.0 or later") {
+		t.Errorf("code %d, %q", code, errOut)
+	}
+}

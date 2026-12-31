@@ -80,6 +80,7 @@ var commands = map[string][]string{
 	"review reject":  {"review", "reject", someID},
 	"verify":         {"verify", someID},
 	"export":         {"export"},
+	"pull":           {"pull", "--file", "no-such-directory/facts.jsonl"},
 	"import":         {"import", "-f", "-"},
 	"reembed":        {"reembed"},
 }
@@ -124,7 +125,7 @@ func TestConnectionFlagsWorkOnEveryCommand(t *testing.T) {
 func TestEveryCommandReportsAServerError(t *testing.T) {
 	for name, args := range commands {
 		for _, extra := range [][]string{nil, {"--json"}} {
-			if extra != nil && slices.Contains([]string{"doctor", "org show", "export"}, name) {
+			if extra != nil && slices.Contains([]string{"doctor", "org show", "export", "pull"}, name) {
 				continue // these have no --json
 			}
 			run, _ := stubPunkd(t, map[string]string{"PUNK_COMPANY": "globex"}, func(request) (int, string) {
@@ -212,6 +213,7 @@ func TestUsageMistakes(t *testing.T) {
 	mistake("invalid --supersedes UUID", "", "store", "x", "--supersedes", "nope")
 	mistake("company slug is required", "", "org", "show")
 	mistake("company slug is required", "", "export")
+	mistake("company slug is required", "", "pull")
 	mistake("-f <file> is required", "", "org", "apply")
 	mistake("-f <file> is required", "", "import")
 	mistake("read missing.yaml", "", "org", "apply", "-f", "missing.yaml")

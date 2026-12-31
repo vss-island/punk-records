@@ -9,6 +9,7 @@ go_library(
         "postgres.go",
         "similar.go",
         "uses.go",
+        "versions.go",
     ],
     visibility = ["//cmd/punkd:all"],
     deps = [

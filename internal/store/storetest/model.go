@@ -308,6 +308,28 @@ func runModel(t *rapid.T, st store.Store) {
 				t.Fatalf("ListProposals of another company: got %v, %v", ids(got), err)
 			}
 		},
+		"list current": func(t *rapid.T) {
+			got, err := st.ListCurrent(ctx, o.company.ID)
+			if err != nil {
+				t.Fatalf("ListCurrent: %v", err)
+			}
+			scopes := map[uuid.UUID]domain.Scope{}
+			for _, f := range got {
+				scopes[f.ID] = f.Scope
+			}
+			now, want := time.Now(), 0
+			for _, f := range m.facts {
+				if !unexpiredWith(f.fact, domain.StatusActive, now) {
+					continue
+				}
+				if want++; scopes[f.fact.ID] != f.fact.Scope {
+					t.Fatalf("ListCurrent = %+v, want %s in %s", got, f.fact.ID, f.fact.Scope)
+				}
+			}
+			if len(got) != want {
+				t.Fatalf("ListCurrent returned %d facts, want %d", len(got), want)
+			}
+		},
 		"list": func(t *rapid.T) {
 			filter := store.ListFilter{
 				CompanyID: o.company.ID,

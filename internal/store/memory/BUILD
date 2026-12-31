@@ -8,6 +8,7 @@ go_library(
         "org.go",
         "similar.go",
         "uses.go",
+        "versions.go",
     ],
     visibility = [
         "//cmd/punkd:all",

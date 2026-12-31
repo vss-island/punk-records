@@ -75,45 +75,71 @@ func (a *App) runExport(ctx context.Context, args []string) error {
 func everyScope(org *domain.OrgHierarchy) []domain.ListFactsInput {
 	company := org.Company.Slug
 	queries := make([]domain.ListFactsInput, 0, 1+len(org.Units)+len(org.Teams)+len(org.Functions))
-	add := func(t domain.ScopeType, caller domain.CallerContext) {
-		queries = append(queries, domain.ListFactsInput{Context: caller, ScopeType: t})
-	}
-	add(domain.ScopeCompany, domain.CallerContext{CompanySlug: company})
+	add := func(t domain.ScopeType, slug string) { queries = append(queries, scopeListing(company, t, slug)) }
+	add(domain.ScopeCompany, company)
 	for _, u := range org.Units {
-		add(domain.ScopeUnit, domain.CallerContext{CompanySlug: company, UnitSlug: u.Slug})
+		add(domain.ScopeUnit, u.Slug)
 	}
 	for _, t := range org.Teams {
-		add(domain.ScopeTeam, domain.CallerContext{CompanySlug: company, TeamSlug: t.Slug})
+		add(domain.ScopeTeam, t.Slug)
 	}
 	for _, fn := range org.Functions {
-		add(domain.ScopeFunction, domain.CallerContext{CompanySlug: company, FunctionSlug: fn.Slug})
+		add(domain.ScopeFunction, fn.Slug)
 	}
 	return queries
 }
 
+// scopeListing returns a listing of one scope of company.
+func scopeListing(company string, t domain.ScopeType, slug string) domain.ListFactsInput {
+	in := domain.ListFactsInput{Context: domain.CallerContext{CompanySlug: company}, ScopeType: t}
+	switch t {
+	case domain.ScopeUnit:
+		in.Context.UnitSlug = slug
+	case domain.ScopeTeam:
+		in.Context.TeamSlug = slug
+	case domain.ScopeFunction:
+		in.Context.FunctionSlug = slug
+	case domain.ScopeCompany:
+	}
+	return in
+}
+
+// eachFact calls do with every fact that q lists, page by page.
+func eachFact(ctx context.Context, client *api.Client, q domain.ListFactsInput, do func(domain.Fact) error) error {
+	const pageSize = 200
+	q.Limit = pageSize
+	for {
+		page, err := client.ListFacts(ctx, q)
+		if err != nil {
+			return err
+		}
+		for _, f := range page {
+			if err := do(f); err != nil {
+				return err
+			}
+		}
+		if len(page) < pageSize {
+			return nil
+		}
+		q.Offset += pageSize
+	}
+}
+
 // exportFacts writes every fact that queries list to w as JSONL, and returns how many.
 func exportFacts(ctx context.Context, client *api.Client, w io.Writer, company string, queries []domain.ListFactsInput) (int, error) {
-	const pageSize = 200
 	now := time.Now().UTC()
 	enc := json.NewEncoder(w)
 	exported := 0
 	for _, q := range queries {
-		q.Limit = pageSize
-		for {
-			page, err := client.ListFacts(ctx, q)
-			if err != nil {
-				return exported, err
+		err := eachFact(ctx, client, q, func(f domain.Fact) error {
+			if err := enc.Encode(factToRecord(f, company, now)); err != nil {
+				return err
 			}
-			for _, f := range page {
-				if err := enc.Encode(factToRecord(f, company, now)); err != nil {
-					return exported, err
-				}
-				exported++
-			}
-			if len(page) < pageSize {
-				break
-			}
-			q.Offset += pageSize
+			exported++
+			return nil
+		})
+		if err != nil {
+			return exported, err
 		}
 	}
 	return exported, nil
