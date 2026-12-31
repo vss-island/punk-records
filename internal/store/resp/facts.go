@@ -343,18 +343,19 @@ func (s *Store) VerifyFact(ctx context.Context, companyID, id uuid.UUID, v store
 }
 
 // SetSummary implements store.Store.
-func (s *Store) SetSummary(ctx context.Context, companyID, id uuid.UUID, summary string) (*domain.Fact, error) {
+func (s *Store) SetSummary(ctx context.Context, companyID, id uuid.UUID, summary, byKey string) (*domain.Fact, error) {
 	var stored *record
 	err := s.update(ctx, func(tx *redis.Tx) (change, error) {
 		r, err := watchedFact(ctx, tx, companyID, id)
 		if err != nil {
 			return nil, err
 		}
+		now := time.Now().UTC()
 		f := &r.Fact
-		if err := store.CheckSummarizable(id, f.Status, expired(f.ExpiresAt, time.Now().UTC()), f.Summary); err != nil {
+		if err := store.CheckSummarizable(id, f.Status, expired(f.ExpiresAt, now), f.Summary); err != nil {
 			return nil, err
 		}
-		f.Summary = summary
+		f.Summary, f.SummaryAddedAt, f.SummaryAddedByKey = summary, &now, byKey
 		if err := checkSize(*r); err != nil {
 			return nil, err
 		}

@@ -432,7 +432,7 @@ func (s *Service) SetSummary(ctx context.Context, id uuid.UUID, input domain.Set
 	if err := s.checkFact(ctx, companyID, id, s.principal.CheckChange); err != nil {
 		return nil, err
 	}
-	return s.store.SetSummary(ctx, companyID, id, summary)
+	return s.store.SetSummary(ctx, companyID, id, summary, s.principal.KeyName)
 }
 
 // ListFacts lists active facts for a resolved caller context and optional scope filter.

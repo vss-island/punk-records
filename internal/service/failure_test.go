@@ -88,8 +88,8 @@ func (s faultyStore) VerifyFact(ctx context.Context, company, id uuid.UUID, v st
 	return attempt(s.faults, func() (*domain.Fact, error) { return s.Store.VerifyFact(ctx, company, id, v) })
 }
 
-func (s faultyStore) SetSummary(ctx context.Context, company, id uuid.UUID, summary string) (*domain.Fact, error) {
-	return attempt(s.faults, func() (*domain.Fact, error) { return s.Store.SetSummary(ctx, company, id, summary) })
+func (s faultyStore) SetSummary(ctx context.Context, company, id uuid.UUID, summary, byKey string) (*domain.Fact, error) {
+	return attempt(s.faults, func() (*domain.Fact, error) { return s.Store.SetSummary(ctx, company, id, summary, byKey) })
 }
 
 func (s faultyStore) ListFacts(ctx context.Context, f store.ListFilter) ([]domain.Fact, error) {

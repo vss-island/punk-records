@@ -22,8 +22,8 @@ func TestSetSummary(t *testing.T) {
 			t.Errorf("%q: want ErrInvalidInput, got %v", bad, err)
 		}
 	}
-	f, err := svc.SetSummary(ctx, res.Fact.ID, domain.SetSummaryInput{Context: caller, Summary: " Pool limit "})
-	if err != nil || f.Summary != "Pool limit" || f.ID != res.Fact.ID {
+	f, err := svc.As(domain.Principal{Role: domain.RoleAdmin, KeyName: "titler"}).SetSummary(ctx, res.Fact.ID, domain.SetSummaryInput{Context: caller, Summary: " Pool limit "})
+	if err != nil || f.Summary != "Pool limit" || f.ID != res.Fact.ID || f.SummaryAddedByKey != "titler" || f.SummaryAddedAt == nil {
 		t.Errorf("got %+v, %v", f, err)
 	}
 }

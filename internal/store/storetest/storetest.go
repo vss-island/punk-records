@@ -412,15 +412,18 @@ func testSetSummary(t *testing.T, st store.Store) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.SetSummary(ctx, other.company.ID, f.ID, "eve"); !errors.Is(err, domain.ErrNotFound) {
+	if _, err := st.SetSummary(ctx, other.company.ID, f.ID, "eve", "titler"); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("from another company: want ErrNotFound, got %v", err)
 	}
-	set, err := st.SetSummary(ctx, o.company.ID, f.ID, "Pool limit")
+	set, err := st.SetSummary(ctx, o.company.ID, f.ID, "Pool limit", "titler")
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := *before
-	want.Summary = "Pool limit"
+	want.Summary, want.SummaryAddedAt, want.SummaryAddedByKey = "Pool limit", set.SummaryAddedAt, "titler"
+	if set.SummaryAddedAt == nil || set.SummaryAddedAt.Before(before.CreatedAt) {
+		t.Errorf("summary added at %v, want a time after %v", set.SummaryAddedAt, before.CreatedAt)
+	}
 	got, err := st.GetFact(ctx, o.company.ID, f.ID)
 	if err != nil || !reflect.DeepEqual(*got, want) || !reflect.DeepEqual(*set, want) {
 		t.Errorf("got %+v and %+v, %v; want only the summary of %+v changed", set, got, err, before)
@@ -438,11 +441,53 @@ func testSetSummary(t *testing.T, st store.Store) {
 		"superseded":     superseded.ID,
 		"expired":        add("expired", func(nf *domain.NewFact) { nf.ExpiresAt = &past }, nil).ID,
 	} {
-		if _, err := st.SetSummary(ctx, o.company.ID, id, "again"); !errors.Is(err, domain.ErrConflict) {
+		if _, err := st.SetSummary(ctx, o.company.ID, id, "again", "titler"); !errors.Is(err, domain.ErrConflict) {
 			t.Errorf("%s: want ErrConflict, got %v", name, err)
 		}
 	}
-	if _, err := st.SetSummary(ctx, o.company.ID, uuid.New(), "x"); !errors.Is(err, domain.ErrNotFound) {
+	proposed := newFact(o, domain.CompanyScope(), "proposed", emb)
+	proposed.Summary = ""
+	waiting, err := st.ProposeFact(ctx, proposed, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.SetSummary(ctx, o.company.ID, waiting.ID, "early", "titler"); !errors.Is(err, domain.ErrConflict) {
+		t.Errorf("proposed: want ErrConflict, got %v", err)
+	}
+
+	// Of several callers at once exactly one adds its summary, and the fact names
+	// the key of that one.
+	contended := add("contended", nil, nil)
+	const callers = 8
+	errs := make([]error, callers)
+	var wg sync.WaitGroup
+	for i := range callers {
+		wg.Go(func() {
+			_, errs[i] = st.SetSummary(ctx, o.company.ID, contended.ID, fmt.Sprint("title ", i), fmt.Sprint("key ", i))
+		})
+	}
+	wg.Wait()
+	after, err := st.GetFact(ctx, o.company.ID, contended.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	won := 0
+	for i, err := range errs {
+		switch {
+		case err == nil:
+			won++
+			if after.Summary != fmt.Sprint("title ", i) || after.SummaryAddedByKey != fmt.Sprint("key ", i) {
+				t.Errorf("caller %d succeeded, but the fact has %q by %q", i, after.Summary, after.SummaryAddedByKey)
+			}
+		case !errors.Is(err, domain.ErrConflict):
+			t.Errorf("caller %d: want ErrConflict, got %v", i, err)
+		}
+	}
+	if won != 1 {
+		t.Errorf("%d of %d concurrent callers added a summary, want 1", won, callers)
+	}
+
+	if _, err := st.SetSummary(ctx, o.company.ID, uuid.New(), "x", "titler"); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("missing: want ErrNotFound, got %v", err)
 	}
 }

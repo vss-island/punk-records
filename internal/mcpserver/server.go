@@ -96,6 +96,9 @@ type factDTO struct {
 	ReviewedAt    *time.Time `json:"reviewed_at,omitempty"`
 	ReviewedByKey string     `json:"reviewed_by_key,omitempty"`
 
+	SummaryAddedAt    *time.Time `json:"summary_added_at,omitempty"`
+	SummaryAddedByKey string     `json:"summary_added_by_key,omitempty"`
+
 	Sources             []sourceDTO       `json:"sources,omitempty"`
 	LastVerifiedAt      *time.Time        `json:"last_verified_at,omitempty"`
 	LastVerifiedBy      string            `json:"last_verified_by,omitempty"`
@@ -189,6 +192,9 @@ func toFactDTO(f domain.Fact) factDTO {
 		Supersedes:    uuidPtrString(f.Supersedes),
 		ReviewedAt:    f.ReviewedAt,
 		ReviewedByKey: f.ReviewedByKey,
+
+		SummaryAddedAt:    f.SummaryAddedAt,
+		SummaryAddedByKey: f.SummaryAddedByKey,
 
 		Sources:             sources,
 		LastVerifiedAt:      f.LastVerifiedAt,

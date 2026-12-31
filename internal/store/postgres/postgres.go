@@ -189,7 +189,8 @@ const factColumns = `f.id, f.company_id, f.scope_type, f.team_id, f.unit_id, f.f
 		f.confidence, f.status, f.superseded_by, f.expires_at,
 		f.embedding_model, f.embedding_dim, f.created_at, f.updated_at,
 		f.sources, f.last_verified_at, f.last_verified_by, f.last_verified_agent, f.last_verified_commits,
-		f.supersedes_fact_id, f.reviewed_at, f.reviewed_by_key, f.scope_wide`
+		f.supersedes_fact_id, f.reviewed_at, f.reviewed_by_key, f.scope_wide,
+		f.summary_added_at, f.summary_added_by_key`
 
 // factJoins resolves the scope slug for factColumns.
 const factJoins = `JOIN companies co ON co.id = f.company_id
@@ -556,7 +557,7 @@ func (s *Store) VerifyFact(ctx context.Context, companyID, id uuid.UUID, v store
 	return &f, nil
 }
 
-func (s *Store) SetSummary(ctx context.Context, companyID, id uuid.UUID, summary string) (*domain.Fact, error) {
+func (s *Store) SetSummary(ctx context.Context, companyID, id uuid.UUID, summary, byKey string) (*domain.Fact, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return nil, err
@@ -581,7 +582,11 @@ func (s *Store) SetSummary(ctx context.Context, companyID, id uuid.UUID, summary
 	if err := store.CheckSummarizable(id, status, isExpired, current); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `UPDATE facts SET summary = $1 WHERE id = $2`, summary, id); err != nil {
+	if _, err := tx.Exec(ctx, `
+		UPDATE facts
+		SET summary = $1, summary_added_at = clock_timestamp(), summary_added_by_key = $2
+		WHERE id = $3
+	`, summary, byKey, id); err != nil {
 		return nil, mapPGError(err)
 	}
 	f, err := scanFact(tx.QueryRow(ctx, `SELECT `+factColumns+` FROM facts f `+factJoins+` WHERE f.id = $1`, id))
@@ -912,6 +917,7 @@ func scanFactInto(row rowScanner, f *domain.Fact, extra ...any) error {
 		&f.EmbeddingModel, &f.EmbeddingDim, &f.CreatedAt, &f.UpdatedAt,
 		&rawSources, &f.LastVerifiedAt, &f.LastVerifiedBy, &f.LastVerifiedAgent, &rawCommits,
 		&f.Supersedes, &f.ReviewedAt, &f.ReviewedByKey, &f.ScopeWide,
+		&f.SummaryAddedAt, &f.SummaryAddedByKey,
 	}
 	if err := row.Scan(append(dest, extra...)...); err != nil {
 		return err

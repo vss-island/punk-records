@@ -176,6 +176,12 @@ type Fact struct {
 	ReviewedAt    *time.Time
 	ReviewedByKey string
 
+	// SummaryAddedAt is when a summary was added to a fact stored without one,
+	// and SummaryAddedByKey the named key that did, or empty for PUNK_API_KEY.
+	// It is nil if the author of the fact wrote the summary.
+	SummaryAddedAt    *time.Time
+	SummaryAddedByKey string
+
 	// Sources are the evidence the author gave. They never change.
 	Sources []Source
 	// LastVerifiedAt is nil until an agent verifies the fact (ADR-0017).
@@ -224,6 +230,9 @@ type factJSON struct {
 	ReviewedAt    *time.Time `json:"reviewed_at,omitempty"`
 	ReviewedByKey string     `json:"reviewed_by_key,omitempty"`
 
+	SummaryAddedAt    *time.Time `json:"summary_added_at,omitempty"`
+	SummaryAddedByKey string     `json:"summary_added_by_key,omitempty"`
+
 	Sources             []Source          `json:"sources,omitempty"`
 	LastVerifiedAt      *time.Time        `json:"last_verified_at,omitempty"`
 	LastVerifiedBy      string            `json:"last_verified_by,omitempty"`
@@ -266,6 +275,9 @@ func (f Fact) MarshalJSON() ([]byte, error) {
 		Supersedes:    f.Supersedes,
 		ReviewedAt:    f.ReviewedAt,
 		ReviewedByKey: f.ReviewedByKey,
+
+		SummaryAddedAt:    f.SummaryAddedAt,
+		SummaryAddedByKey: f.SummaryAddedByKey,
 
 		Sources:             f.Sources,
 		LastVerifiedAt:      f.LastVerifiedAt,
@@ -314,6 +326,9 @@ func (f *Fact) UnmarshalJSON(data []byte) error {
 		Supersedes:    w.Supersedes,
 		ReviewedAt:    w.ReviewedAt,
 		ReviewedByKey: w.ReviewedByKey,
+
+		SummaryAddedAt:    w.SummaryAddedAt,
+		SummaryAddedByKey: w.SummaryAddedByKey,
 
 		Sources:             w.Sources,
 		LastVerifiedAt:      w.LastVerifiedAt,

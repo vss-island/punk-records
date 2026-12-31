@@ -106,9 +106,9 @@ If you change the embedding model, you don't need this: [`punk reembed`](cli.md#
 | | Member | Maintainer | Admin, or `PUNK_API_KEY` |
 | --- | --- | --- | --- |
 | Read every team's facts in the company | Yes | Yes | Yes |
-| Add, supersede, or archive the key's own team's facts | Yes | Yes | Yes |
+| Add, supersede, or archive the key's own team's facts, or add a missing summary to them | Yes | Yes | Yes |
 | Add or supersede unit, function, and company facts | [Proposes it](#review-wider-facts) | Yes | Yes |
-| Archive those, and review proposed ones | No | Yes | Yes |
+| Archive those, add a missing summary to them, and review proposed ones | No | Yes | Yes |
 | Change another team's facts | No | No | Yes |
 | Verify facts | Own team's and wider ones | Own team's and wider ones | Yes |
 | Change the org, manage keys, reach other companies | No | No | Yes |
