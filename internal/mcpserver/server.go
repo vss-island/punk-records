@@ -37,6 +37,7 @@ type Backend interface {
 	GetFact(ctx context.Context, caller domain.CallerContext, id uuid.UUID) (*domain.Fact, error)
 	ArchiveFact(ctx context.Context, caller domain.CallerContext, id uuid.UUID) error
 	VerifyFact(ctx context.Context, id uuid.UUID, input domain.VerifyFactInput) (*domain.Fact, error)
+	SetSummary(ctx context.Context, id uuid.UUID, input domain.SetSummaryInput) (*domain.Fact, error)
 	GetOrgHierarchy(ctx context.Context, companySlug string) (*domain.OrgHierarchy, error)
 }
 
@@ -57,6 +58,7 @@ func NewServer(backend Backend, defaults domain.CallerContext) *mcp.Server {
 	registerGetFact(server, backend, defaults)
 	registerArchiveFact(server, backend, defaults)
 	registerVerifyFact(server, backend, defaults)
+	registerSetSummary(server, backend, defaults)
 	registerGetOrgHierarchy(server, backend, defaults)
 
 	return server
@@ -93,6 +95,9 @@ type factDTO struct {
 	Supersedes    string     `json:"supersedes_fact_id,omitempty"`
 	ReviewedAt    *time.Time `json:"reviewed_at,omitempty"`
 	ReviewedByKey string     `json:"reviewed_by_key,omitempty"`
+
+	SummaryAddedAt    *time.Time `json:"summary_added_at,omitempty"`
+	SummaryAddedByKey string     `json:"summary_added_by_key,omitempty"`
 
 	Sources             []sourceDTO       `json:"sources,omitempty"`
 	LastVerifiedAt      *time.Time        `json:"last_verified_at,omitempty"`
@@ -187,6 +192,9 @@ func toFactDTO(f domain.Fact) factDTO {
 		Supersedes:    uuidPtrString(f.Supersedes),
 		ReviewedAt:    f.ReviewedAt,
 		ReviewedByKey: f.ReviewedByKey,
+
+		SummaryAddedAt:    f.SummaryAddedAt,
+		SummaryAddedByKey: f.SummaryAddedByKey,
 
 		Sources:             sources,
 		LastVerifiedAt:      f.LastVerifiedAt,
@@ -428,7 +436,7 @@ const maxTitleRunes = 100
 func checkTitle(summary string) error {
 	n := utf8.RuneCountInString(strings.TrimSpace(summary))
 	if n == 0 || n > maxTitleRunes {
-		return fmt.Errorf("summary must be a title of at most eight words and %d characters, got %d characters; the fact was not stored: %w", maxTitleRunes, n, domain.ErrInvalidInput)
+		return fmt.Errorf("summary must be a title of at most eight words and %d characters, got %d characters; nothing was stored: %w", maxTitleRunes, n, domain.ErrInvalidInput)
 	}
 	return nil
 }
@@ -677,6 +685,49 @@ func registerVerifyFact(server *mcp.Server, backend Backend, defaults domain.Cal
 		return &mcp.CallToolResult{
 			Content: []mcp.Content{&mcp.TextContent{Text: "Verified fact. " + factsNotice + "\n" + factEntry(*fact, "")}},
 		}, verifyFactOut{Fact: toFactDTO(*fact)}, nil
+	})
+}
+
+type setSummaryArgs struct {
+	ID      string `json:"id" jsonschema:"UUID of a fact without a summary"`
+	Summary string `json:"summary" jsonschema:"A title for the fact, in at most eight words"`
+	Company string `json:"company,omitempty" jsonschema:"Company slug override"`
+}
+
+type setSummaryOut struct {
+	Fact factDTO `json:"fact"`
+}
+
+func registerSetSummary(server *mcp.Server, backend Backend, defaults domain.CallerContext) {
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "set_summary",
+		Title:       "Set Summary",
+		Description: "Give an active fact that has no summary one, without replacing the fact. A fact that has a summary is a conflict.",
+		Annotations: &mcp.ToolAnnotations{
+			Title:           "Set Summary",
+			ReadOnlyHint:    false,
+			DestructiveHint: boolPtr(false),
+			IdempotentHint:  false,
+			OpenWorldHint:   boolPtr(false),
+		},
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, args setSummaryArgs) (*mcp.CallToolResult, setSummaryOut, error) {
+		id, err := uuid.Parse(strings.TrimSpace(args.ID))
+		if err != nil {
+			return nil, setSummaryOut{}, fmt.Errorf("invalid fact id: %w", err)
+		}
+		if err := checkTitle(args.Summary); err != nil {
+			return nil, setSummaryOut{}, err
+		}
+		fact, err := backend.SetSummary(ctx, id, domain.SetSummaryInput{
+			Context: defaults.Merge(domain.CallerContext{CompanySlug: args.Company}),
+			Summary: args.Summary,
+		})
+		if err != nil {
+			return nil, setSummaryOut{}, err
+		}
+		return &mcp.CallToolResult{
+			Content: []mcp.Content{&mcp.TextContent{Text: "Set the summary. " + factsNotice + "\n" + factEntry(*fact, "")}},
+		}, setSummaryOut{Fact: toFactDTO(*fact)}, nil
 	})
 }
 

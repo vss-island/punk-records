@@ -149,6 +149,13 @@ func TestClientRequests(t *testing.T) {
 			},
 			request: "POST /api/v1/facts/" + id + "/verify", body: `{"context":` + wireContext + `,"commits":{"r":"c"}}`,
 		},
+		"SetSummary": {
+			call: func(c *Client) error {
+				_, err := c.SetSummary(ctx, wireID, domain.SetSummaryInput{Context: wireCaller, Summary: "s"})
+				return err
+			},
+			request: "POST /api/v1/facts/" + id + "/summary", body: `{"context":` + wireContext + `,"summary":"s"}`,
+		},
 		"ListProposals": {
 			call: func(c *Client) error {
 				_, err := c.ListProposals(ctx, domain.ListProposalsInput{Context: wireCaller, Limit: 3, Offset: 6})
@@ -342,10 +349,10 @@ func TestMalformedRequests(t *testing.T) {
 	for _, target := range []string{
 		"POST /api/v1/companies", "POST /api/v1/companies/acme/units", "POST /api/v1/companies/acme/teams", "POST /api/v1/companies/acme/functions",
 		"POST /api/v1/facts", "POST /api/v1/facts/batch", "POST /api/v1/facts/search", "POST /api/v1/reembed",
-		"POST /api/v1/facts/" + id + "/verify", "POST /api/v1/keys",
+		"POST /api/v1/facts/" + id + "/verify", "POST /api/v1/facts/" + id + "/summary", "POST /api/v1/keys",
 		"GET /api/v1/facts?limit=ten", "GET /api/v1/facts?offset=1.5", "GET /api/v1/proposals?limit=ten",
 		"GET /api/v1/facts/attention?limit=ten", "GET /api/v1/facts/attention?reason=boring", "GET /api/v1/facts/attention?min_similarity=high", "GET /api/v1/facts/attention?scope_type=planet",
-		"GET /api/v1/facts/nope", "POST /api/v1/facts/nope/archive", "POST /api/v1/facts/nope/verify",
+		"GET /api/v1/facts/nope", "POST /api/v1/facts/nope/archive", "POST /api/v1/facts/nope/verify", "POST /api/v1/facts/nope/summary",
 		"POST /api/v1/proposals/nope/approve", "POST /api/v1/proposals/nope/reject",
 	} {
 		method, url, _ := strings.Cut(target, " ")
@@ -377,6 +384,7 @@ func TestUnknownCompanyIs404Everywhere(t *testing.T) {
 		"GET /api/v1/facts/" + id + "?company=nowhere":             "",
 		"POST /api/v1/facts/" + id + "/archive?company=nowhere":    "",
 		"POST /api/v1/facts/" + id + "/verify?company=nowhere":     "",
+		"POST /api/v1/facts/" + id + "/summary?company=nowhere":    `{"summary":"x"}`,
 		"POST /api/v1/proposals/" + id + "/reject?company=nowhere": "",
 		"POST /api/v1/reembed":                                     `{"context":{"company":"nowhere"}}`,
 	} {

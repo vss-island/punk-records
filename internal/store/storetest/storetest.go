@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -51,6 +52,7 @@ func Run(t *testing.T, st store.Store) {
 	t.Run("RetiringUpdatesFacts", func(t *testing.T) { testUpdatedAt(t, st) })
 	t.Run("ArchiveAndMissingFacts", func(t *testing.T) { testArchive(t, st) })
 	t.Run("SourcesAndVerification", func(t *testing.T) { testVerify(t, st) })
+	t.Run("Summary", func(t *testing.T) { testSetSummary(t, st) })
 	t.Run("VerifyRacesRetirement", func(t *testing.T) { testVerifyRace(t, st) })
 	t.Run("ConcurrentReviewsHaveOneWinner", func(t *testing.T) { testConcurrentReviews(t, st) })
 	t.Run("Invites", func(t *testing.T) { testInvites(t, st) })
@@ -385,6 +387,108 @@ func testSupersede(t *testing.T, st store.Store) {
 	foreignScope := domain.TeamScope(other.teams[0].ID)
 	if _, err := st.InsertFact(ctx, newFact(o, foreignScope, "wrong team", emb), &old.ID); !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("supersede with another company's team as scope: want ErrNotFound for the scope, got %v", err)
+	}
+}
+
+func testSetSummary(t *testing.T, st store.Store) {
+	ctx := context.Background()
+	o, other := newOrg(t, st), newOrg(t, st)
+	emb := embedding(t, mainModel, 1, 0, 0, 0)
+	scope := domain.TeamScope(o.teams[0].ID)
+	add := func(content string, change func(*domain.NewFact), supersedes *uuid.UUID) domain.Fact {
+		nf := newFact(o, scope, content, emb)
+		nf.Summary = ""
+		if change != nil {
+			change(&nf)
+		}
+		return insert(t, st, nf, supersedes)
+	}
+
+	f := add("pool limit", nil, nil)
+	if _, err := st.VerifyFact(ctx, o.company.ID, f.ID, store.Verification{By: "alice"}); err != nil {
+		t.Fatal(err)
+	}
+	before, err := st.GetFact(ctx, o.company.ID, f.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.SetSummary(ctx, other.company.ID, f.ID, "eve", "titler"); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("from another company: want ErrNotFound, got %v", err)
+	}
+	set, err := st.SetSummary(ctx, o.company.ID, f.ID, "Pool limit", "titler")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := *before
+	want.Summary, want.SummaryAddedAt, want.SummaryAddedByKey = "Pool limit", set.SummaryAddedAt, "titler"
+	if set.SummaryAddedAt == nil || set.SummaryAddedAt.Before(before.CreatedAt) {
+		t.Errorf("summary added at %v, want a time after %v", set.SummaryAddedAt, before.CreatedAt)
+	}
+	got, err := st.GetFact(ctx, o.company.ID, f.ID)
+	if err != nil || !reflect.DeepEqual(*got, want) || !reflect.DeepEqual(*set, want) {
+		t.Errorf("got %+v and %+v, %v; want only the summary of %+v changed", set, got, err, before)
+	}
+
+	past := time.Now().Add(-time.Hour)
+	archived, superseded := add("archived", nil, nil), add("superseded", nil, nil)
+	if err := st.ArchiveFact(ctx, o.company.ID, archived.ID); err != nil {
+		t.Fatal(err)
+	}
+	add("replacement", nil, &superseded.ID)
+	for name, id := range map[string]uuid.UUID{
+		"with a summary": f.ID,
+		"archived":       archived.ID,
+		"superseded":     superseded.ID,
+		"expired":        add("expired", func(nf *domain.NewFact) { nf.ExpiresAt = &past }, nil).ID,
+	} {
+		if _, err := st.SetSummary(ctx, o.company.ID, id, "again", "titler"); !errors.Is(err, domain.ErrConflict) {
+			t.Errorf("%s: want ErrConflict, got %v", name, err)
+		}
+	}
+	proposed := newFact(o, domain.CompanyScope(), "proposed", emb)
+	proposed.Summary = ""
+	waiting, err := st.ProposeFact(ctx, proposed, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.SetSummary(ctx, o.company.ID, waiting.ID, "early", "titler"); !errors.Is(err, domain.ErrConflict) {
+		t.Errorf("proposed: want ErrConflict, got %v", err)
+	}
+
+	// Of several callers at once exactly one adds its summary, and the fact names
+	// the key of that one.
+	contended := add("contended", nil, nil)
+	const callers = 8
+	errs := make([]error, callers)
+	var wg sync.WaitGroup
+	for i := range callers {
+		wg.Go(func() {
+			_, errs[i] = st.SetSummary(ctx, o.company.ID, contended.ID, fmt.Sprint("title ", i), fmt.Sprint("key ", i))
+		})
+	}
+	wg.Wait()
+	after, err := st.GetFact(ctx, o.company.ID, contended.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	won := 0
+	for i, err := range errs {
+		switch {
+		case err == nil:
+			won++
+			if after.Summary != fmt.Sprint("title ", i) || after.SummaryAddedByKey != fmt.Sprint("key ", i) {
+				t.Errorf("caller %d succeeded, but the fact has %q by %q", i, after.Summary, after.SummaryAddedByKey)
+			}
+		case !errors.Is(err, domain.ErrConflict):
+			t.Errorf("caller %d: want ErrConflict, got %v", i, err)
+		}
+	}
+	if won != 1 {
+		t.Errorf("%d of %d concurrent callers added a summary, want 1", won, callers)
+	}
+
+	if _, err := st.SetSummary(ctx, o.company.ID, uuid.New(), "x", "titler"); !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("missing: want ErrNotFound, got %v", err)
 	}
 }
 

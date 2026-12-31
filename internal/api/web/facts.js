@@ -397,6 +397,7 @@ function showFact(f) {
   add("Belongs to", place(f));
   if (f.scope_wide) add("Applies to", "Everything in it, not one service");
   add("Stored", by(day(f.created_at), f));
+  if (f.summary_added_at) add("Title added", day(f.summary_added_at) + (f.summary_added_by_key ? ` by ${f.summary_added_by_key}` : ""));
   if (f.last_verified_at) {
     const commits = Object.entries(f.last_verified_commits ?? {}).map(([repo, commit]) => el("div", {}, `${lastPart(repo)} at `, el("code", { textContent: commit.slice(0, 7) })));
     add("Verified", el("div", { textContent: day(f.last_verified_at) + (f.last_verified_by || f.last_verified_agent ? ` by ${f.last_verified_by || f.last_verified_agent}` : "") }), ...commits);

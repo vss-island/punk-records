@@ -170,6 +170,10 @@ func factDetail(f domain.Fact) string {
 	add("tags", tagList(f.Tags))
 	if f.Summary != "" {
 		add("summary", quote(f.Summary))
+		if f.SummaryAddedAt != nil { // not by the fact's author
+			add("summary_added", f.SummaryAddedAt.UTC().Format(minuteLayout))
+			add("summary_added_by_key", token(f.SummaryAddedByKey))
+		}
 	}
 	if len(f.Metadata) > 0 {
 		add("metadata", metadataJSON(f.Metadata))

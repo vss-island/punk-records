@@ -249,6 +249,11 @@ func (c *Client) VerifyFact(ctx context.Context, id uuid.UUID, input domain.Veri
 	return call[domain.Fact](ctx, c, http.MethodPost, "/api/v1/facts/"+id.String()+"/verify", input, nil)
 }
 
+// SetSummary gives a fact of the caller's company that has no summary one.
+func (c *Client) SetSummary(ctx context.Context, id uuid.UUID, input domain.SetSummaryInput) (*domain.Fact, error) {
+	return call[domain.Fact](ctx, c, http.MethodPost, "/api/v1/facts/"+id.String()+"/summary", input, nil)
+}
+
 // ListProposals lists the facts of the caller's company that wait for review.
 func (c *Client) ListProposals(ctx context.Context, input domain.ListProposalsInput) ([]domain.Fact, error) {
 	q := url.Values{}

@@ -59,6 +59,11 @@ func (b *recordingBackend) VerifyFact(_ context.Context, id uuid.UUID, in domain
 	return &b.fact, nil
 }
 
+func (b *recordingBackend) SetSummary(_ context.Context, id uuid.UUID, in domain.SetSummaryInput) (*domain.Fact, error) {
+	b.calls = append(b.calls, "SetSummary", id, in)
+	return &b.fact, nil
+}
+
 func (b *recordingBackend) GetOrgHierarchy(_ context.Context, company string) (*domain.OrgHierarchy, error) {
 	b.calls = append(b.calls, "GetOrgHierarchy", company)
 	return &domain.OrgHierarchy{}, nil
@@ -127,6 +132,8 @@ func TestToolArgumentsReachTheBackend(t *testing.T) {
 		{"archive_fact", map[string]any{"id": " " + id.String() + " ", "company": "globex"}, []any{"ArchiveFact", inCompany, id}},
 		{"verify_fact", map[string]any{"id": " " + id.String() + " ", "company": "globex", "commits": map[string]string{"r": commit}},
 			[]any{"VerifyFact", id, domain.VerifyFactInput{Context: inCompany, Commits: map[string]string{"r": commit}}}},
+		{"set_summary", map[string]any{"id": " " + id.String() + " ", "summary": "A title", "company": "globex"},
+			[]any{"SetSummary", id, domain.SetSummaryInput{Context: inCompany, Summary: "A title"}}},
 		{"get_org_hierarchy", nil, []any{"GetOrgHierarchy", "acme"}},
 		{"get_org_hierarchy", map[string]any{"company": " globex "}, []any{"GetOrgHierarchy", "globex"}},
 	} {
@@ -192,7 +199,7 @@ func TestGetOrgHierarchy(t *testing.T) {
 }
 
 // A maintainer who reads a fact can see what it replaced, who approved it and
-// with which key.
+// with which key, and that somebody else added its summary.
 func TestGetFactShowsItsReview(t *testing.T) {
 	id := uuid.MustParse("0190a5b0-0000-7000-8000-000000000001")
 	old := uuid.MustParse("0190a5b0-0000-7000-8000-000000000002")
@@ -200,6 +207,7 @@ func TestGetFactShowsItsReview(t *testing.T) {
 	backend := &recordingBackend{fact: domain.Fact{
 		ID: id, Scope: domain.CompanyScope(), Content: "x", Status: domain.StatusActive,
 		Supersedes: &old, ReviewedAt: &at, ReviewedByKey: "lead", CreatedByKey: "agents",
+		Summary: "T", SummaryAddedAt: &at, SummaryAddedByKey: "titler",
 	}}
 	var out struct {
 		Fact struct {
@@ -207,15 +215,17 @@ func TestGetFactShowsItsReview(t *testing.T) {
 			ReviewedAt    time.Time `json:"reviewed_at"`
 			ReviewedByKey string    `json:"reviewed_by_key"`
 			CreatedByKey  string    `json:"created_by_key"`
+			SummaryAt     time.Time `json:"summary_added_at"`
+			SummaryByKey  string    `json:"summary_added_by_key"`
 		}
 	}
 	text := callOK(t, newSession(t, backend, domain.CallerContext{}), "get_fact", map[string]any{"id": id.String()}, &out)
-	for _, line := range []string{"supersedes: " + old.String(), "reviewed: 2026-12-21T09:00Z", "reviewed_by_key: lead", "key: agents"} {
+	for _, line := range []string{"supersedes: " + old.String(), "reviewed: 2026-12-21T09:00Z", "reviewed_by_key: lead", "key: agents", "summary_added: 2026-12-21T09:00Z", "summary_added_by_key: titler"} {
 		if !strings.Contains(text, "\n"+line+"\n") {
 			t.Errorf("text lacks the line %q:\n%s", line, text)
 		}
 	}
-	if f := out.Fact; f.Supersedes != old.String() || !f.ReviewedAt.Equal(at) || f.ReviewedByKey != "lead" || f.CreatedByKey != "agents" {
+	if f := out.Fact; f.Supersedes != old.String() || !f.ReviewedAt.Equal(at) || f.ReviewedByKey != "lead" || f.CreatedByKey != "agents" || !f.SummaryAt.Equal(at) || f.SummaryByKey != "titler" {
 		t.Errorf("structured output: %+v", f)
 	}
 }

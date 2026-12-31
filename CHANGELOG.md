@@ -4,22 +4,30 @@ Each release has a section here, headed by its tag. [The release workflow](https
 
 ## v0.9.0
 
+There is no v0.8.1; its changes are in this release.
+
+### Added
+
+- **Facts stored without a summary can get one**, with the MCP tool `set_summary` or `POST /api/v1/facts/{id}/summary`. The fact keeps its ID, its date, and its verification, and shows when the summary was added and with which key. A summary that is already there can't be changed. See [ADR-0037](https://github.com/vss-island/punk-records/blob/main/docs/adr/0037-set-a-missing-summary.md).
+
 ### Changed
 
-- **`/facts` shows much less at once.** Each fact in the tree is one line: its summary and a short ID. An open fact starts with its summary and first sentence, and the rest is behind **Show more** and **Details**, where a button copies the full ID. Filters that no fact matches are left out. A fact without a summary shows the start of its first sentence.
 - **Agents must give each new fact a short title.** The MCP tool `store_fact` now requires `summary`, and asks for at most eight words. A blank one, or one over 100 characters, is refused. REST and `punk store` still take facts without one.
-- **The summary is no longer part of what is embedded**, so the same fact under another title is still found to be a duplicate. Agents' searches match the content only.
+- **`/facts` shows much less at once.** Each fact in the tree is one line: its summary and a short ID. An open fact starts with its summary and first sentence, and the rest is behind **Show more** and **Details**, where a button copies the full ID. Filters that no fact matches are left out. A fact without a summary shows the start of its first sentence.
+- **The summary is no longer part of what is embedded**, so the same fact under another title is still found to be a duplicate. Agents' searches match the content only. See [ADR-0036](https://github.com/vss-island/punk-records/blob/main/docs/adr/0036-titles-for-facts.md).
 - **Find a fact at `/facts` by its summary or the start of its ID** too. `GET /api/v1/facts/tree` returns the `summary`.
-
-## v0.8.1
-
-### Changed
-
 - **Facts are easier to read at `/facts`.** An open fact leads with its first sentence, and each other sentence has a line of its own, in smaller text. Paths, names from code, commands in backticks, lists, and web addresses are laid out as such. The tree shows only the first sentence of a fact, without what is in parentheses.
 
 ### Fixed
 
 - **A fact clicked twice at `/facts` stays open.** If only the first of the two requests failed, the fact closed with an error.
+
+### Upgrading from v0.8.0
+
+- **Anything that calls the MCP tool `store_fact` must now send `summary`**, or the call fails with an error that names the field. Agents read this from the tool's description, so reconnect sessions that were open during the upgrade. Add it yourself where a script, or a prompt you wrote, spells out the call. REST, `punk store`, and `punk import` need no change.
+- **Upgrade `punkd` before `punk-mcp`.** An older `punkd` has no address for `set_summary`, so the tool fails there.
+- `punkd` adds two columns to the `facts` table when it starts. Redis and Tortoise need no change.
+- Facts already stored keep their embedding, so one stored with a summary may still be missed as a duplicate of the same text without it. `punk reembed` doesn't change that, since it only covers facts of another model.
 
 ## v0.8.0
 

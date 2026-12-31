@@ -95,6 +95,8 @@ func TestRolesLimitChanges(t *testing.T) {
 
 				_, err = who.svc.VerifyFact(ctx, ids[0], domain.VerifyFactInput{Context: caller})
 				check("verify", who.may.verify, err)
+				_, err = who.svc.SetSummary(ctx, ids[0], domain.SetSummaryInput{Context: caller, Summary: "x"})
+				check("set summary", who.may.change, err)
 				res, err := store(who.svc, "added", nil)
 				checkStore("store", res, err)
 				res, err = store(who.svc, "replacement", &ids[1])
@@ -159,6 +161,7 @@ func TestKeysStayInTheirCompany(t *testing.T) {
 		_, errs["get"] = s.GetFact(ctx, caller, res.Fact.ID)
 		errs["archive"] = s.ArchiveFact(ctx, caller, res.Fact.ID)
 		_, errs["verify"] = s.VerifyFact(ctx, res.Fact.ID, domain.VerifyFactInput{Context: caller})
+		_, errs["set summary"] = s.SetSummary(ctx, res.Fact.ID, domain.SetSummaryInput{Context: caller, Summary: "x"})
 		_, errs["org"] = s.GetOrgHierarchy(ctx, company)
 		_, errs["units"] = s.ListUnits(ctx, company)
 		_, errs["teams"] = s.ListTeams(ctx, company)

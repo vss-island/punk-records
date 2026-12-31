@@ -68,7 +68,11 @@ function blocks(text) {
 // layOutText returns the elements for a whole text. The first is the part that
 // says what the fact is about.
 export function layOutText(text) {
-  if (text.length > LONG) return [el("p", { className: "long", textContent: text })];
+  if (text.length > LONG) {
+    let cut = text.slice(0, 300).replace(/\S*$/, "").length; // after a whole word
+    if (cut < 200) cut = /[\uDC00-\uDFFF]/.test(text[300]) ? 301 : 300; // or in a long one, but not in an emoji
+    return [text.slice(0, cut), text.slice(cut)].map((part) => el("p", { className: "long", textContent: part }));
+  }
   const out = blocks(text).flatMap(({ type, lines }) => {
     if (type === "code") return [el("pre", {}, el("code", { textContent: lines.join("\n") }))];
     if (type === "list" || type === "steps") return [el("ul", { className: type }, ...lines.map((line) => el("li", {}, ...inline(line))))];

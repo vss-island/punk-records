@@ -222,6 +222,11 @@ type Store interface {
 	// an active, unexpired fact can be verified, and only at commits of
 	// repositories it cites (see CheckVerifiable).
 	VerifyFact(ctx context.Context, companyID, id uuid.UUID, v Verification) (*domain.Fact, error)
+	// SetSummary gives a fact of companyID that has no summary one, records
+	// when and with which key (empty for PUNK_API_KEY), and returns the fact (see
+	// CheckSummarizable). Nothing else changes, the embedding and UpdatedAt
+	// included.
+	SetSummary(ctx context.Context, companyID, id uuid.UUID, summary, byKey string) (*domain.Fact, error)
 	ListFacts(ctx context.Context, filter ListFilter) ([]domain.Fact, error)
 	Search(ctx context.Context, query SearchQuery) ([]domain.ScoredFact, error)
 	// SearchWithScopeWide returns what Search does and, if that fills a limit

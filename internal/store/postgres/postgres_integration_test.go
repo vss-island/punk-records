@@ -515,6 +515,49 @@ func TestVerifyWaitsForAConcurrentSupersede(t *testing.T) {
 	}
 }
 
+// TestSetSummaryChecksExpiryAfterItsLock has a fact expire while SetSummary waits
+// for it. The one that held the row leaves it unchanged, so PostgreSQL doesn't
+// evaluate the locking query again.
+func TestSetSummaryChecksExpiryAfterItsLock(t *testing.T) {
+	st := openTestStore(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	co, team := newTeam(t, st)
+	emb, err := domain.NewEmbedding("lock-check", []float32{1, 0, 0, 0}, storetest.Dim)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expires := time.Now().Add(time.Second)
+	f, err := st.InsertFact(ctx, domain.NewFact{CompanyID: co.ID, Scope: team, Content: "expires soon",
+		Confidence: domain.DefaultConfidence, Embedding: emb, ExpiresAt: &expires}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tx, err := st.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, "SELECT 1 FROM facts WHERE id = $1 FOR UPDATE", f.ID); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := st.SetSummary(ctx, co.ID, f.ID, "late", "titler")
+		done <- err
+	}()
+	waitUntilBlocking(ctx, t, st, tx, done)
+	if _, err := tx.Exec(ctx, "SELECT pg_sleep_until($1::timestamptz + interval '50 ms')", expires); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("a summary for a fact that expired meanwhile: want ErrConflict, got %v", err)
+	}
+}
+
 // waitUntilBlocking returns once another connection waits for a lock tx holds.
 // It fails the test if the operation reporting to done finishes first.
 func waitUntilBlocking(ctx context.Context, t *testing.T, st *Store, tx pgx.Tx, done <-chan error) {

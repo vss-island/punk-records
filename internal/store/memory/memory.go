@@ -283,6 +283,23 @@ func (s *Store) VerifyFact(_ context.Context, companyID, id uuid.UUID, v store.V
 	return &out, nil
 }
 
+func (s *Store) SetSummary(_ context.Context, companyID, id uuid.UUID, summary, byKey string) (*domain.Fact, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rec, ok := s.facts[id]
+	if !ok || rec.fact.CompanyID != companyID {
+		return nil, fmt.Errorf("fact %s: %w", id, domain.ErrNotFound)
+	}
+	now := time.Now().UTC()
+	if err := store.CheckSummarizable(id, rec.fact.Status, expired(rec.fact, now), rec.fact.Summary); err != nil {
+		return nil, err
+	}
+	rec.fact.Summary, rec.fact.SummaryAddedAt, rec.fact.SummaryAddedByKey = summary, &now, byKey
+	s.facts[id] = rec
+	out := s.readLocked(rec.fact)
+	return &out, nil
+}
+
 func (s *Store) ListFacts(_ context.Context, filter store.ListFilter) ([]domain.Fact, error) {
 	if filter.Scope.IsZero() {
 		return nil, fmt.Errorf("query needs a scope: %w", domain.ErrInvalidInput)
@@ -540,6 +557,10 @@ func cloneFact(f domain.Fact) domain.Fact {
 	if f.ReviewedAt != nil {
 		at := *f.ReviewedAt
 		out.ReviewedAt = &at
+	}
+	if f.SummaryAddedAt != nil {
+		at := *f.SummaryAddedAt
+		out.SummaryAddedAt = &at
 	}
 	if len(f.Sources) > 0 {
 		out.Sources = slices.Clone(f.Sources)

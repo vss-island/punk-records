@@ -77,24 +77,25 @@ func genTime() *rapid.Generator[time.Time] {
 func genFact() *rapid.Generator[Fact] {
 	return rapid.Custom(func(t *rapid.T) Fact {
 		f := Fact{
-			ID:              genUUID().Draw(t, "id"),
-			CompanyID:       genUUID().Draw(t, "company id"),
-			Scope:           genScope().Draw(t, "scope"),
-			ScopeSlug:       rapid.String().Draw(t, "scope slug"),
-			Content:         rapid.String().Draw(t, "content"),
-			Summary:         rapid.String().Draw(t, "summary"),
-			SourceSessionID: rapid.String().Draw(t, "session"),
-			SourceAgent:     rapid.String().Draw(t, "agent"),
-			CreatedBy:       rapid.String().Draw(t, "user"),
-			CreatedByKey:    rapid.String().Draw(t, "key"),
-			ReviewedByKey:   rapid.String().Draw(t, "reviewer"),
-			Confidence:      Confidence(rapid.Float32Range(0.01, 1).Draw(t, "confidence")),
-			ScopeWide:       rapid.Bool().Draw(t, "scope wide"),
-			Status:          rapid.SampledFrom([]FactStatus{StatusActive, StatusSuperseded, StatusArchived, StatusProposed}).Draw(t, "status"),
-			EmbeddingModel:  rapid.String().Draw(t, "model"),
-			EmbeddingDim:    rapid.IntRange(1, 4096).Draw(t, "dim"),
-			CreatedAt:       genTime().Draw(t, "created"),
-			UpdatedAt:       genTime().Draw(t, "updated"),
+			ID:                genUUID().Draw(t, "id"),
+			CompanyID:         genUUID().Draw(t, "company id"),
+			Scope:             genScope().Draw(t, "scope"),
+			ScopeSlug:         rapid.String().Draw(t, "scope slug"),
+			Content:           rapid.String().Draw(t, "content"),
+			Summary:           rapid.String().Draw(t, "summary"),
+			SourceSessionID:   rapid.String().Draw(t, "session"),
+			SourceAgent:       rapid.String().Draw(t, "agent"),
+			CreatedBy:         rapid.String().Draw(t, "user"),
+			CreatedByKey:      rapid.String().Draw(t, "key"),
+			ReviewedByKey:     rapid.String().Draw(t, "reviewer"),
+			SummaryAddedByKey: rapid.String().Draw(t, "summary key"),
+			Confidence:        Confidence(rapid.Float32Range(0.01, 1).Draw(t, "confidence")),
+			ScopeWide:         rapid.Bool().Draw(t, "scope wide"),
+			Status:            rapid.SampledFrom([]FactStatus{StatusActive, StatusSuperseded, StatusArchived, StatusProposed}).Draw(t, "status"),
+			EmbeddingModel:    rapid.String().Draw(t, "model"),
+			EmbeddingDim:      rapid.IntRange(1, 4096).Draw(t, "dim"),
+			CreatedAt:         genTime().Draw(t, "created"),
+			UpdatedAt:         genTime().Draw(t, "updated"),
 		}
 		if tags := rapid.SliceOfN(rapid.String(), 0, 4).Draw(t, "tags"); len(tags) > 0 {
 			f.Tags = tags
@@ -108,6 +109,7 @@ func genFact() *rapid.Generator[Fact] {
 		f.SupersededBy = rapid.Ptr(genUUID(), true).Draw(t, "superseded by")
 		f.Supersedes = rapid.Ptr(genUUID(), true).Draw(t, "supersedes")
 		f.ReviewedAt = rapid.Ptr(genTime(), true).Draw(t, "reviewed at")
+		f.SummaryAddedAt = rapid.Ptr(genTime(), true).Draw(t, "summary added at")
 		f.ExpiresAt = rapid.Ptr(genTime(), true).Draw(t, "expires at")
 		if n := rapid.IntRange(0, 2).Draw(t, "versions"); n > 0 {
 			f.HistoryOmitted = rapid.IntRange(0, 9).Draw(t, "omitted versions")
