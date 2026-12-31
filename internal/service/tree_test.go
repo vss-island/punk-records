@@ -46,6 +46,7 @@ func TestFactTree(t *testing.T) {
 	old := add("acme", domain.ScopeTeam, "quantum lock", nil)
 	long := add("acme", domain.ScopeTeam, strings.Repeat("é", 200)+" LAST", func(in *domain.StoreFactInput) {
 		in.SupersedesFactID = &old.ID
+		in.Summary = "Front gate"
 		in.Tags = []string{"doors", "keys"}
 		in.Sources = []domain.Source{{URL: "https://example.com/a"}, {Repo: "github.com/acme/doors", Path: "a.go", Commit: strings.Repeat("a", 40)}}
 	})
@@ -76,13 +77,13 @@ func TestFactTree(t *testing.T) {
 	}
 	for _, f := range tree.Facts {
 		isLong := f.ID == long.ID
-		if f.Replaced != isLong || f.Verified != isLong || f.ContentTruncated != isLong || (f.Repo == "github.com/acme/doors") != isLong {
+		if f.Replaced != isLong || f.Verified != isLong || f.ContentTruncated != isLong || (f.Repo == "github.com/acme/doors") != isLong || (f.Summary == "Front gate") != isLong {
 			t.Errorf("got %+v", f)
 		}
 	}
 
-	// Words may be in any order and case, in the tags, and in what was cut off.
-	for query, want := range map[string]int{"last DOORS": 1, "pie apple": 1, "last pie": 0, " ": 4, "velvet": 0, "quantum": 0} {
+	// Words may be in any order and case, in the summary, the tags, the ID, and in what was cut off.
+	for query, want := range map[string]int{"last DOORS": 1, "front last": 1, long.ID.String()[:8]: 1, "pie apple": 1, "last pie": 0, " ": 4, "velvet": 0, "quantum": 0} {
 		tree, err := member.FactTree(ctx, domain.FactTreeInput{Query: query})
 		if err != nil || tree.Facts == nil || len(tree.Facts) != want {
 			t.Errorf("%q: got %+v, %v, want %d facts", query, tree, err, want)

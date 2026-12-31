@@ -1,4 +1,4 @@
-import { $, busy, call, el, showError } from "./shared.js";
+import { $, busy, call, copyable, el, showError } from "./shared.js";
 import { headline, inline, layOutText, link } from "./format.js";
 
 let key = ""; // only here, never in a cookie or in browser storage
@@ -37,6 +37,9 @@ function stateOf(f) {
   if (expiring(f)) return { dot: "expiring", text: "Expires soon" };
   return f.verified ? { dot: "verified", text: "Verified" } : { dot: "unverified", text: "Not verified yet" };
 }
+
+// shortID is enough of an ID to tell facts apart, and to find one.
+const shortID = (id) => id.slice(0, 8);
 
 const dot = (name) => el("span", { className: `dot ${name}`, ariaHidden: "true" });
 
@@ -207,7 +210,7 @@ function draw() {
 // is in it. On a phone the same branches and facts are a list with steps.
 function layOut(canvas, root, small) {
   const phone = PHONE.matches;
-  const row = small ? 48 : 36;
+  const row = 36;
   const page = small ? Infinity : PAGE;
   const isOpen = (b) => flipped.get(b.id) ?? (small || b.scope && b.branches.length === 1 || b === root);
   const onPath = new Set();
@@ -303,9 +306,11 @@ function layOut(canvas, root, small) {
 
 function factButton(f) {
   const state = stateOf(f);
-  const text = headline(f.content, f.content_truncated);
-  const button = el("button", { type: "button", className: "fact", ariaPressed: String(f.id === selected) }, dot(state.dot), el("span", { textContent: text }));
-  button.setAttribute("aria-label", `${state.text}: ${text}`);
+  const text = f.summary || headline(f.content, f.content_truncated);
+  const button = el("button", { type: "button", className: "fact", ariaPressed: String(f.id === selected) }, dot(state.dot),
+    el("span", { className: "name", textContent: text }), el("code", { textContent: shortID(f.id) }));
+  button.title = text;
+  button.setAttribute("aria-label", `${state.text}: ${text}, ${shortID(f.id)}`);
   button.dataset.id = f.id;
   button.addEventListener("click", () => open(f.id));
   return button;
@@ -347,7 +352,8 @@ function drawChoices() {
     }));
   };
   fill("groups", ["Topic", "Repository"].map((name) => ({ name, on: group === name, pick: () => { group = name; } })));
-  fill("filters", filters.map((f, i) => ({ name: f.name, size: facts.filter(f.test).length, mark: f.dot, on: filter === i, pick: () => { filter = i; } })));
+  fill("filters", filters.map((f, i) => ({ name: f.name, size: facts.filter(f.test).length, mark: f.dot, on: filter === i, pick: () => { filter = i; } }))
+    .filter((choice) => choice.size || choice.on));
 }
 
 // One fact in full.
@@ -399,16 +405,19 @@ function showFact(f) {
   add("Confidence", `${Math.round(f.confidence * 100)}%`);
   add("Sources", ...(f.sources?.length ? f.sources.map(sourceLink) : ["None given"]));
   if (f.tags?.length) add("Tags", ...f.tags.map(tagButton));
-  add("ID", el("code", { textContent: f.id }));
+  const [start, ...rest] = layOutText(f.content);
   $("fact").replaceChildren(
-    el("div", { className: "title" }, el("h2", {}, dot(state.dot), state.text), closeButton),
-    el("div", { className: "content" }, ...layOutText(f.content)),
-    rows,
-    ...history(f),
+    el("div", { className: "title" }, el("span", { className: "state" }, dot(state.dot), state.text), el("code", { textContent: shortID(f.id) }), closeButton),
+    ...(f.summary ? [el("h2", { textContent: f.summary })] : []),
+    el("div", { className: "content" }, start ?? "", ...(rest.length ? [fold("Show more", ...rest)] : [])),
+    fold("Details", rows, copyable("ID", f.id), ...history(f)),
   );
   $("fact").hidden = false;
   $("fact").scrollTop = 0;
 }
+
+// fold hides what not everyone needs behind its name.
+const fold = (name, ...children) => el("details", {}, el("summary", { textContent: name }), ...children);
 
 function place(f) {
   if (f.scope_type === "company") return `${org.company.name}, the whole company`;

@@ -2,6 +2,14 @@
 
 Each release has a section here, headed by its tag. [The release workflow](https://github.com/vss-island/punk-records/blob/main/.github/workflows/release-binaries.yml) copies that section into the GitHub Release, so links must be absolute.
 
+## v0.9.0
+
+### Changed
+
+- **`/facts` shows much less at once.** Each fact in the tree is one line: its summary and a short ID. An open fact starts with its summary and first sentence, and the rest is behind **Show more** and **Details**, where a button copies the full ID. Filters that no fact matches are left out. A fact without a summary shows the start of its first sentence.
+- **Agents must give each new fact a short title.** The MCP tool `store_fact` now requires `summary`, and asks for at most eight words. REST and `punk store` still take facts without one.
+- **Find a fact at `/facts` by its summary or ID** too. `GET /api/v1/facts/tree` returns the `summary`.
+
 ## v0.8.1
 
 ### Changed

@@ -15,7 +15,7 @@ const maxOutlineRunes = 200
 type FactTreeInput struct {
 	Context CallerContext
 	// Query keeps only facts that have each of its words somewhere in their
-	// content or tags, in any case. Empty keeps all.
+	// summary, content, tags, or ID, in any case. Empty keeps all.
 	Query string
 }
 
@@ -25,6 +25,7 @@ type FactOutline struct {
 	ID        uuid.UUID `json:"id"`
 	ScopeType ScopeType `json:"scope_type"`
 	ScopeSlug string    `json:"scope_slug,omitempty"`
+	Summary   string    `json:"summary,omitempty"`
 	Content   string    `json:"content"`
 	// ContentTruncated says that Content is only the start of the fact's.
 	ContentTruncated bool     `json:"content_truncated,omitempty"`
@@ -55,6 +56,7 @@ func (f Fact) Outline(replaced bool) FactOutline {
 		ExpiresAt: f.ExpiresAt,
 		Replaced:  replaced,
 	}
+	out.Summary, _ = cutRunes(f.Summary, maxOutlineRunes)
 	out.Content, out.ContentTruncated = cutRunes(f.Content, maxOutlineRunes)
 	if i := slices.IndexFunc(f.Sources, Source.IsFile); i >= 0 {
 		out.Repo = f.Sources[i].Repo
@@ -63,8 +65,8 @@ func (f Fact) Outline(replaced bool) FactOutline {
 }
 
 // HasWords reports whether f has each of words, which are lowercase, somewhere
-// in its content or tags.
+// in its summary, content, tags, or ID.
 func (f Fact) HasWords(words []string) bool {
-	text := strings.ToLower(f.Content + "\n" + strings.Join(f.Tags, "\n"))
+	text := strings.ToLower(strings.Join(append([]string{f.ID.String(), f.Summary, f.Content}, f.Tags...), "\n"))
 	return !slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(text, w) })
 }

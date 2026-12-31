@@ -39,6 +39,7 @@ This directory documents the key architectural decisions made when designing **P
 | [0033](0033-near-duplicate-facts.md) | Near-Duplicate Facts | Accepted (amends 0032) | 2026-12-30 | `punk attention` also lists facts that are at least 0.90 similar to an older one in their scope. They are looked for on request, in parts, and nothing is stored. |
 | [0034](0034-invites-and-key-pages.md) | Invites and Pages to Create Keys | Accepted (amends 0021) | 2026-12-31 | An admin sends a link that works once within 3 days, and whoever opens it generates one key with a name, team, and role chosen beforehand. `punkd` serves the two pages itself. |
 | [0035](0035-facts-tree-page.md) | A Page That Shows Facts as a Tree | Accepted (amends 0034) | 2026-12-31 | `punkd` serves `/facts`, where any key shows its company's facts by unit, team, and first tag, from one request that returns all of them shortened. It only reads. |
+| [0036](0036-titles-for-facts.md) | A Title for Every New Fact | Accepted (amends 0035) | 2026-12-31 | `store_fact` over MCP requires a short `summary`, and `/facts` shows it with a short ID in one line, with most of an open fact folded away. |
 
 ## Convention
 

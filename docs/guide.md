@@ -29,7 +29,7 @@ The text, in MCP and in `punk search` and `punk list`, also shows when the fact 
 
 With a member key, anything wider than your team is only proposed: nobody finds it until a maintainer [approves it](run-punkd.md#review-wider-facts), so don't store it again.
 
-Write each fact so it stands alone. A future reader sees only the fact, not your conversation. "Checkout service requires pgxpool max 20 connections per pod" is useful; "we bumped it to 20" is not. Add a `summary` for long facts and `tags` for filtering.
+Write each fact so it stands alone. A future reader sees only the fact, not your conversation. "Checkout service requires pgxpool max 20 connections per pod" is useful; "we bumped it to 20" is not. Give it a `summary`, a title of at most eight words such as "Checkout's Postgres pool limit", which is what people see at [`/facts`](run-punkd.md#browse-facts-in-a-web-page). MCP requires one. Add `tags` for filtering.
 
 Never store a secret. Facts are shared across the org, may be sent to an external embedding provider, and are never hard-deleted. Store where the secret lives instead: "the checkout Stripe key is in Vault at `kv/checkout/stripe`". `punkd` rejects facts that contain recognisable tokens, private keys, or URL passwords ([full list](api.md#secrets)), but it can't recognise every secret.
 
@@ -117,7 +117,7 @@ Before you change anything, even a single value, call search_facts with a short 
 it may go against a recorded decision or limit. If nothing fits, search again in other words.
 Search too before you answer a question about how or why something is done here.
 When you learn something a future session would need (a limit, a convention, a gotcha, a decision and its reason),
-call store_fact with a self-contained sentence. Use scope_type "unit" or "company" only when it applies beyond this team.
+call store_fact with a self-contained sentence, and a title of at most eight words as its summary. Use scope_type "unit" or "company" only when it applies beyond this team.
 Set scope_wide for a rule, default, or limit that answers general questions about the scope, not for a fact about one service in it.
 If you check a fact and it still holds, call verify_fact with its id.
 If a fact you found is wrong, store the correction with supersedes_fact_id set to that fact's id and scope_type set to that fact's scope_type.

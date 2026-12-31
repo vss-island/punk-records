@@ -65,6 +65,7 @@ func TestMCPToolsEndToEnd(t *testing.T) {
 	storeRes, err := session.CallTool(ctx, &mcp.CallToolParams{
 		Name: "store_fact",
 		Arguments: map[string]any{
+			"summary": "Checkout pool limit",
 			"content": "Checkout service uses pgxpool max 20 connections",
 			"tags":    []string{"postgres"},
 		},
@@ -230,7 +231,7 @@ func TestStoreFactTextNamesNearDuplicates(t *testing.T) {
 
 	store := func(extra map[string]any) (string, storeFactOut) {
 		t.Helper()
-		args := map[string]any{"content": "Checkout uses pgxpool max 20 connections", "scope_type": "company", "confidence": 0.6}
+		args := map[string]any{"summary": "Checkout pool limit", "content": "Checkout uses pgxpool max 20 connections", "scope_type": "company", "confidence": 0.6}
 		for k, v := range extra {
 			args[k] = v
 		}

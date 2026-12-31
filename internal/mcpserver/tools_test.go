@@ -107,7 +107,7 @@ func TestToolArgumentsReachTheBackend(t *testing.T) {
 			[]any{"SearchFacts", domain.SearchFactsInput{Context: defaults, Query: "x", Scopes: []domain.ScopeType{}}}},
 		{"search_facts", with(map[string]any{"query": "x", "team_only": true, "scopes": []string{"team", " unit "}, "tags": []string{"db"}, "limit": 3, "min_similarity": similarity}),
 			[]any{"SearchFacts", domain.SearchFactsInput{Context: inOrg, Query: "x", TeamOnly: true, Scopes: []domain.ScopeType{"team", "unit"}, Tags: []string{"db"}, Limit: 3, MinSimilarity: &similarity}}},
-		{"store_fact", map[string]any{"content": "x"}, []any{"StoreFact", domain.StoreFactInput{Context: defaults, Content: "x"}}},
+		{"store_fact", map[string]any{"summary": "A title", "content": "x"}, []any{"StoreFact", domain.StoreFactInput{Context: defaults, Content: "x", Summary: "A title"}}},
 		{"store_fact", with(map[string]any{
 			"content": "x", "scope_type": " unit ", "summary": "s", "tags": []string{"db"}, "metadata": map[string]any{"k": "v"},
 			"sources":    []map[string]any{{"repo": "github.com/acme/app", "path": "a.go", "commit": commit}, {"url": "https://wiki.test"}},
