@@ -157,7 +157,7 @@ Each person can use their own key in Claude Code, and in the Claude app if their
 Open `/facts` on your `punkd`, and enter any key of your company. The page draws its facts as a tree: company, unit or function, team, and then topic, which is the first tag of a fact. It changes nothing.
 
 - Click a branch to open or close it, and a fact to read all of it, with its sources and what it replaced.
-- **Branch by Repository** groups facts by the repository of their first source instead.
+- **Branch by Repository** groups facts by the repository of the first file among their sources instead.
 - **Show** keeps only facts that are verified, not verified, about to expire within 14 days, or that replaced an older one.
 - **Find a fact** matches words in the content and tags, not meaning as an agent's search does.
 - An admin key and `PUNK_API_KEY` show every company, one at a time.

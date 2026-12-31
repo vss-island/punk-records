@@ -10,7 +10,7 @@ Facts can be searched and listed, but only by an agent or in a terminal, and one
 ## Decision
 
 1. **`punkd` serves a third page, `/facts`**, which draws the facts of a company as a tree and shows one of them in full. It only reads. Any key opens it, since everyone in a company may read all its facts ([ADR-0021](0021-team-keys-and-fact-review.md)).
-2. **The branches are the company, its units and functions, their teams, and then the first tag of each fact.** A topic with more than 24 facts branches again by the second tag. The other choice is the repository of the first file among a fact's sources. Nothing new is stored for this.
+2. **The branches are the company, its units and functions, their teams, and then the first tag of each fact.** A topic with more than 24 facts branches again by the second tag, unless that would make only one branch. The other choice is the repository of the first file among a fact's sources. Nothing new is stored for this.
 3. **`GET /api/v1/facts/tree` returns the organization and a short form of every active fact in one answer**: up to 200 characters of content, and what the page groups and filters by. The page reads a fact by ID when someone opens it.
 4. **Search in the page matches words, on the server**, in the whole content and the tags. It isn't the search that agents use, because a tree has to show every match rather than the best ones.
 5. **The page follows the rules of the pages for keys**: the key stays in its memory, it runs only `punkd`'s own files, and text from the API is never put into HTML. Unlike those, it works without `PUNK_API_KEY`, and then asks for no key.

@@ -4,7 +4,7 @@ let key = ""; // only here, never in a cookie or in browser storage
 let company = "";
 let org = null;
 let facts = []; // of the whole company, or those that match the search
-let total = 0; // how many facts there are without a search
+let total = null; // how many facts there are without a search, once known
 let selected = null; // the ID of the fact that is open
 let group = "Topic";
 let filter = 0;
@@ -107,6 +107,7 @@ $("company").addEventListener("change", () => {
   company = $("company").value;
   org = null;
   facts = [];
+  total = null;
   $("find").value = "";
   close();
   draw();
@@ -128,16 +129,17 @@ function groupBy(list, nameOf, none) {
 }
 
 // topics are the branches below one scope: the first tag of a fact, and the
-// second one too if a topic is large. Agents write the main tag first.
+// second one too if a topic is large. Agents write the main tag first. In the ID
+// of a branch, a tag is encoded, so that a slash in it isn't taken for a step.
 function topics(id, list) {
   const branches = group === "Topic"
     ? groupBy(list, (f) => f.tags?.[0], "No topic")
     : groupBy(list, (f) => f.repo, "No repository");
   return branches.map((b) => {
-    const branch = { id: `${id}/${b.id}`, name: group === "Topic" ? b.name : lastPart(b.name), title: b.name, column: 3, count: b.facts.length };
+    const branch = { id: `${id}/${encodeURIComponent(b.id)}`, name: group === "Topic" ? b.name : lastPart(b.name), title: b.name, column: 3, count: b.facts.length };
     const parts = group === "Topic" && b.facts.length > SPLIT ? groupBy(b.facts, (f) => f.tags?.[1], "No second tag") : [];
     if (parts.length < 2) return { ...branch, facts: b.facts };
-    return { ...branch, branches: parts.map((p) => ({ id: `${branch.id}/${p.id}`, name: p.name, title: p.name, column: 4, count: p.facts.length, facts: p.facts })) };
+    return { ...branch, branches: parts.map((p) => ({ id: `${branch.id}/${encodeURIComponent(p.id)}`, name: p.name, title: p.name, column: 4, count: p.facts.length, facts: p.facts })) };
   });
 }
 
@@ -158,7 +160,7 @@ function build(list) {
     const ownTopics = topics(id, own);
     // Facts of the scope itself get a branch of their own beside the scopes below.
     const branches = below.length && own.length
-      ? [{ id: `${id}/`, name: ownName, title: ownName, column: column + 1, count: own.length, branches: ownTopics }, ...below]
+      ? [{ id: `${id}#own`, name: ownName, title: ownName, column: column + 1, count: own.length, branches: ownTopics }, ...below]
       : [...below, ...ownTopics];
     return { id, name: item.name, title: `${item.name} (${type})`, column, count: size, scope: true, branches };
   };
@@ -169,10 +171,11 @@ function build(list) {
 }
 
 function draw() {
-  $("bar").hidden = $("view").hidden = !org || total === 0;
+  const empty = total === 0 && !facts.length;
+  $("bar").hidden = $("view").hidden = !org || empty;
   $("status").textContent = "";
   if (!org) return;
-  if (total === 0 && !$("find").value.trim()) {
+  if (empty) {
     $("status").textContent = "No facts are stored yet. Agents store them as they work.";
     return;
   }
@@ -260,7 +263,7 @@ function layOut(canvas, root, small) {
       const rest = (b.facts?.length ?? 0) - listed.length;
       if (rest > 0) {
         const more = el("button", { type: "button", className: "more", textContent: `Show ${Math.min(rest, 3 * PAGE)} more of ${b.facts.length.toLocaleString()}` });
-        more.dataset.id = `${b.id}/more`;
+        more.dataset.id = `${b.id}#more`;
         more.addEventListener("click", () => {
           shown.set(b.id, limit + 3 * PAGE);
           draw();

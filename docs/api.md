@@ -279,11 +279,16 @@ List the active facts of one scope that someone should verify, replace, or archi
 
 #### `GET /api/v1/facts/tree`
 Return a company and a short form of its active facts in every scope (`200 OK`). Any key may. The [`/facts` page](run-punkd.md#browse-facts-in-a-web-page) uses it.
-- Query params: `company`, and `q`, words that each have to be somewhere in the content or tags of a fact, in any case.
+- Query params: `company`, else the company comes from `X-Punk-Company` or the key, and `q`, words that each have to be somewhere in the content or tags of a fact, in any case.
 - Response:
   ```json
   {
-    "org": {"company": {"slug": "acme"}, "units": [], "teams": [], "functions": []},
+    "org": {
+      "company": {"id": "...", "slug": "acme", "name": "Acme", "created_at": "2026-12-01T09:00:00Z"},
+      "units": [{"id": "...", "company_id": "...", "slug": "payments", "name": "Payments", "created_at": "2026-12-01T09:00:00Z"}],
+      "teams": [{"id": "...", "company_id": "...", "unit_id": "...", "unit_slug": "payments", "slug": "checkout", "name": "Checkout", "created_at": "2026-12-01T09:00:00Z"}],
+      "functions": []
+    },
     "facts": [
       {"id": "...", "scope_type": "team", "scope_slug": "checkout", "content": "Checkout service requires...", "content_truncated": true, "tags": ["postgres"], "repo": "github.com/acme/checkout", "verified": true, "expires_at": "2027-04-02T09:00:00Z", "replaced": true}
     ]
