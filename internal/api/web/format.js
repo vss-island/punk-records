@@ -135,9 +135,9 @@ export function link(text, href) {
 // headline is a fact in one line for the tree: the first sentence, without marks
 // and what is in parentheses. cut says that text is only the start of the fact's.
 export function headline(text, cut) {
-  const [block, ...others] = blocks(text);
+  const [block, ...others] = blocks(text).filter((b) => b.lines.some((l) => l.trim()));
   const lines = block?.lines.filter((l) => l.trim()) ?? [];
-  const start = block?.type === "text" ? lines.splice(0).join(" ") : lines.shift() ?? "";
+  const start = block?.type === "text" ? lines.splice(0).join(" ") : (lines.shift() ?? "").replace(LIST_ITEM, "");
   const more = others.length + lines.length > 0;
   const all = sentences(start.replace(/\s+/g, " ").trim());
   const first = all[0] ?? "";
