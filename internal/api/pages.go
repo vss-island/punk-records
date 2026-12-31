@@ -23,6 +23,7 @@ func (s *Server) pageRoutes() {
 		"GET /facts":               "facts.html",
 		"GET /pages/facts.js":      "facts.js",
 		"GET /pages/facts.css":     "facts.css",
+		"GET /pages/format.js":     "format.js",
 		"GET /pages/shared.js":     "shared.js",
 		"GET /pages/style.css":     "style.css",
 		"GET /pages/anybody.woff2": "anybody.woff2",
