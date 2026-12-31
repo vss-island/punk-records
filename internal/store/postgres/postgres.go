@@ -556,6 +556,44 @@ func (s *Store) VerifyFact(ctx context.Context, companyID, id uuid.UUID, v store
 	return &f, nil
 }
 
+func (s *Store) SetSummary(ctx context.Context, companyID, id uuid.UUID, summary string) (*domain.Fact, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	var (
+		status    domain.FactStatus
+		current   string
+		isExpired bool
+	)
+	err = tx.QueryRow(ctx, `
+		SELECT status, summary, COALESCE(expires_at <= clock_timestamp(), false)
+		FROM facts WHERE id = $1 AND company_id = $2 FOR UPDATE
+	`, id, companyID).Scan(&status, &current, &isExpired)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, fmt.Errorf("fact %s: %w", id, domain.ErrNotFound)
+	}
+	if err != nil {
+		return nil, mapPGError(err)
+	}
+	if err := store.CheckSummarizable(id, status, isExpired, current); err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE facts SET summary = $1 WHERE id = $2`, summary, id); err != nil {
+		return nil, mapPGError(err)
+	}
+	f, err := scanFact(tx.QueryRow(ctx, `SELECT `+factColumns+` FROM facts f `+factJoins+` WHERE f.id = $1`, id))
+	if err != nil {
+		return nil, mapPGError(err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return &f, nil
+}
+
 func (s *Store) ListFacts(ctx context.Context, filter store.ListFilter) ([]domain.Fact, error) {
 	status := filter.Status
 	if status == "" {

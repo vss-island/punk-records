@@ -94,6 +94,7 @@ Agents without `punk` compare the files themselves and call `verify_fact`, with 
 
 - To correct a fact, store the corrected version with `supersedes_fact_id`. The old one is marked `superseded` and points at the new one. Give the correction the original's `scope_type` (and its team, unit, or function, if your context differs). Otherwise it would land in your team by default, and everyone else who relied on the original would lose it without seeing the correction, so `punkd` rejects it with `400`. To move a fact to another scope, store it there and archive the original.
 - To retire a fact that is simply wrong or obsolete, use `archive_fact` with its `id`. A fact that was already superseded can't be archived (`409`); it is out of searches anyway, so archive its replacement if that is obsolete too.
+- To title a fact stored without a `summary`, ask an agent to call `set_summary` with its `id`. The fact keeps its ID and its verification. A summary that is already there can't be changed this way.
 - `list_facts` shows the active facts in a scope (your team by default), newest first.
 - `get_fact` shows one fact by `id`, even a superseded, archived, or expired one, with its status. If it replaced another fact or was replaced, it also shows every version, oldest first, so you can see what changed. `punk get` shows the same.
 

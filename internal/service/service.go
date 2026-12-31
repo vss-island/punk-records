@@ -418,6 +418,23 @@ func (s *Service) VerifyFact(ctx context.Context, id uuid.UUID, input domain.Ver
 	})
 }
 
+// SetSummary gives a fact of the caller's company that has no summary one
+// (ADR-0037).
+func (s *Service) SetSummary(ctx context.Context, id uuid.UUID, input domain.SetSummaryInput) (*domain.Fact, error) {
+	summary, err := input.Parse()
+	if err != nil {
+		return nil, err
+	}
+	companyID, err := s.resolveCompany(ctx, input.Context)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.checkFact(ctx, companyID, id, s.principal.CheckChange); err != nil {
+		return nil, err
+	}
+	return s.store.SetSummary(ctx, companyID, id, summary)
+}
+
 // ListFacts lists active facts for a resolved caller context and optional scope filter.
 func (s *Service) ListFacts(ctx context.Context, input domain.ListFactsInput) ([]domain.Fact, error) {
 	req, err := parseListFacts(input)

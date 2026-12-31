@@ -88,6 +88,10 @@ func (s faultyStore) VerifyFact(ctx context.Context, company, id uuid.UUID, v st
 	return attempt(s.faults, func() (*domain.Fact, error) { return s.Store.VerifyFact(ctx, company, id, v) })
 }
 
+func (s faultyStore) SetSummary(ctx context.Context, company, id uuid.UUID, summary string) (*domain.Fact, error) {
+	return attempt(s.faults, func() (*domain.Fact, error) { return s.Store.SetSummary(ctx, company, id, summary) })
+}
+
 func (s faultyStore) ListFacts(ctx context.Context, f store.ListFilter) ([]domain.Fact, error) {
 	return attempt(s.faults, func() ([]domain.Fact, error) { return s.Store.ListFacts(ctx, f) })
 }
@@ -201,9 +205,13 @@ func TestEveryFailureReachesTheCaller(t *testing.T) {
 			_, err := w.root.ListFacts(ctx, domain.ListFactsInput{Context: acme})
 			return err
 		},
-		"GetFact":       func(w *world) error { _, err := w.root.GetFact(ctx, acme, w.ours); return err },
-		"ArchiveFact":   func(w *world) error { return w.member.ArchiveFact(ctx, acme, w.ours) },
-		"VerifyFact":    func(w *world) error { _, err := w.member.VerifyFact(ctx, w.ours, domain.VerifyFactInput{}); return err },
+		"GetFact":     func(w *world) error { _, err := w.root.GetFact(ctx, acme, w.ours); return err },
+		"ArchiveFact": func(w *world) error { return w.member.ArchiveFact(ctx, acme, w.ours) },
+		"VerifyFact":  func(w *world) error { _, err := w.member.VerifyFact(ctx, w.ours, domain.VerifyFactInput{}); return err },
+		"SetSummary": func(w *world) error {
+			_, err := w.member.SetSummary(ctx, w.ours, domain.SetSummaryInput{Summary: "x"})
+			return err
+		},
 		"ApproveFact":   func(w *world) error { _, err := w.lead.ApproveFact(ctx, acme, w.waits); return err },
 		"RejectFact":    func(w *world) error { _, err := w.lead.RejectFact(ctx, acme, w.waits); return err },
 		"ListProposals": func(w *world) error { _, err := w.member.ListProposals(ctx, domain.ListProposalsInput{}); return err },

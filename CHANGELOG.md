@@ -11,6 +11,10 @@ Each release has a section here, headed by its tag. [The release workflow](https
 - **The summary is no longer part of what is embedded**, so the same fact under another title is still found to be a duplicate. Agents' searches match the content only.
 - **Find a fact at `/facts` by its summary or the start of its ID** too. `GET /api/v1/facts/tree` returns the `summary`.
 
+### Added
+
+- **Facts stored without a summary can get one**, with the MCP tool `set_summary` or `POST /api/v1/facts/{id}/summary`. The fact keeps its ID, its date, and its verification. A summary that is already there can't be changed.
+
 ## v0.8.1
 
 ### Changed

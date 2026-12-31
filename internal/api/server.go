@@ -109,6 +109,7 @@ func (s *Server) routes() {
 	s.route("GET /api/v1/facts/{id}", s.handleGetFact)
 	s.route("POST /api/v1/facts/{id}/archive", s.handleArchiveFact)
 	s.route("POST /api/v1/facts/{id}/verify", s.handleVerifyFact)
+	s.route("POST /api/v1/facts/{id}/summary", s.handleSetSummary)
 
 	s.route("GET /api/v1/proposals", s.handleListProposals)
 	s.route("POST /api/v1/proposals/{id}/approve", s.handleReview((*service.Service).ApproveFact))
@@ -403,6 +404,24 @@ func (s *Server) handleVerifyFact(w http.ResponseWriter, r *http.Request) error 
 	}
 	req.Context = factCaller(r).Merge(req.Context)
 	fact, err := s.as(r).VerifyFact(r.Context(), id, req)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, fact)
+	return nil
+}
+
+func (s *Server) handleSetSummary(w http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r)
+	if err != nil {
+		return err
+	}
+	var req domain.SetSummaryInput
+	if err := decodeJSON(w, r, &req); err != nil {
+		return err
+	}
+	req.Context = factCaller(r).Merge(req.Context)
+	fact, err := s.as(r).SetSummary(r.Context(), id, req)
 	if err != nil {
 		return err
 	}

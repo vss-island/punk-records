@@ -163,7 +163,7 @@ Open `/facts` on your `punkd`, and enter any key of your company. The page draws
 - A fact can use a little Markdown: `code`, **bold**, lists, and code blocks. Web addresses become links.
 - **Branch by Repository** groups facts by the repository of the first file among their sources instead.
 - **Show** keeps only facts that are verified, not verified, about to expire within 14 days, or that replaced an older one. A choice that no fact matches is left out.
-- **Find a fact** matches words in the summary, content, and tags, and the start of an ID, not meaning as an agent's search does.
+- **Find a fact** matches words in the summary, content, and tags, and the start of an ID (at least 4 characters), not meaning as an agent's search does.
 - An admin key and `PUNK_API_KEY` show every company, one at a time.
 - The page keeps the key only until you reload or close it. Without `PUNK_API_KEY` on `punkd`, it asks for none.
 

@@ -107,6 +107,7 @@ punk init --client claude   # or: cursor, vscode, codex, http
 - `get_fact` *(read-only)*: Fetch one fact by UUID, with its full content, provenance, status, and history of replacements.
 - `archive_fact`: Archive an outdated fact by UUID.
 - `verify_fact`: Record that you checked a fact and it still holds.
+- `set_summary`: Give a fact that has no summary one.
 - `get_org_hierarchy` *(read-only)*: Inspect available units, teams, functions, and session defaults.
 
 ## Development & Tests

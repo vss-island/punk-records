@@ -342,6 +342,31 @@ func (s *Store) VerifyFact(ctx context.Context, companyID, id uuid.UUID, v store
 	return &stored.Fact, nil
 }
 
+// SetSummary implements store.Store.
+func (s *Store) SetSummary(ctx context.Context, companyID, id uuid.UUID, summary string) (*domain.Fact, error) {
+	var stored *record
+	err := s.update(ctx, func(tx *redis.Tx) (change, error) {
+		r, err := watchedFact(ctx, tx, companyID, id)
+		if err != nil {
+			return nil, err
+		}
+		f := &r.Fact
+		if err := store.CheckSummarizable(id, f.Status, expired(f.ExpiresAt, time.Now().UTC()), f.Summary); err != nil {
+			return nil, err
+		}
+		f.Summary = summary
+		if err := checkSize(*r); err != nil {
+			return nil, err
+		}
+		stored = r
+		return func(p redis.Pipeliner) { putRecord(ctx, p, *r) }, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &stored.Fact, nil
+}
+
 // SetEmbedding implements store.Store.
 func (s *Store) SetEmbedding(ctx context.Context, companyID, id uuid.UUID, emb domain.Embedding) error {
 	if emb.IsZero() {

@@ -329,6 +329,17 @@ Request body, all of it optional:
 - A superseded, archived, proposed, or expired fact is `409`.
 - `updated_at` doesn't change.
 
+#### `POST /api/v1/facts/{id}/summary`
+Give a fact that has no summary one, without replacing it (`200 OK`, the updated fact).
+
+```json
+{"context": {"company": "acme"}, "summary": "Checkout's Postgres pool limit"}
+```
+- `summary` is required, and the [secret check](#secrets) applies.
+- The company is named as for `GET /api/v1/facts/{id}`, or in the body; a fact of another company is `404`.
+- A fact that has a summary is `409`, and so is a superseded, archived, proposed, or expired one. To change a summary, store the fact again with `supersedes_fact_id`.
+- It needs a key that may archive the fact. Nothing else about the fact changes, `updated_at` included.
+
 ### Proposals
 
 Facts that member keys proposed for more than their own team. See [Review wider facts](run-punkd.md#review-wider-facts). The company is named as for `GET /api/v1/facts/{id}`.
@@ -353,6 +364,7 @@ Available both over **Streamable HTTP** (`POST/GET /mcp` on `punkd`) and **stdio
 | `get_fact` | Fetch one fact of the session's company in full, whatever its status, with its history. A fact of another company is not found. | `id` (required UUID), `company` (optional override) |
 | `archive_fact` | Archive an outdated or incorrect fact of the session's company. | `id` (required UUID), `company` (optional override) |
 | `verify_fact` | Record that you checked a fact of the session's company and it still holds. | `id` (required UUID), `commits`, `company` (optional override) |
+| `set_summary` | Give a fact of the session's company that has no summary one. | `id` (required UUID), `summary` (required), `company` (optional override) |
 | `get_org_hierarchy` | Inspect available units, teams, functions, and active session defaults. | `company` (optional override) |
 
 Note: All MCP tool responses populate both human-readable `TextContent` and schema-validated `StructuredContent` using string-encoded UUIDs.

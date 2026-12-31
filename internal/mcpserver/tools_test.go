@@ -59,6 +59,11 @@ func (b *recordingBackend) VerifyFact(_ context.Context, id uuid.UUID, in domain
 	return &b.fact, nil
 }
 
+func (b *recordingBackend) SetSummary(_ context.Context, id uuid.UUID, in domain.SetSummaryInput) (*domain.Fact, error) {
+	b.calls = append(b.calls, "SetSummary", id, in)
+	return &b.fact, nil
+}
+
 func (b *recordingBackend) GetOrgHierarchy(_ context.Context, company string) (*domain.OrgHierarchy, error) {
 	b.calls = append(b.calls, "GetOrgHierarchy", company)
 	return &domain.OrgHierarchy{}, nil
@@ -127,6 +132,8 @@ func TestToolArgumentsReachTheBackend(t *testing.T) {
 		{"archive_fact", map[string]any{"id": " " + id.String() + " ", "company": "globex"}, []any{"ArchiveFact", inCompany, id}},
 		{"verify_fact", map[string]any{"id": " " + id.String() + " ", "company": "globex", "commits": map[string]string{"r": commit}},
 			[]any{"VerifyFact", id, domain.VerifyFactInput{Context: inCompany, Commits: map[string]string{"r": commit}}}},
+		{"set_summary", map[string]any{"id": " " + id.String() + " ", "summary": "A title", "company": "globex"},
+			[]any{"SetSummary", id, domain.SetSummaryInput{Context: inCompany, Summary: "A title"}}},
 		{"get_org_hierarchy", nil, []any{"GetOrgHierarchy", "acme"}},
 		{"get_org_hierarchy", map[string]any{"company": " globex "}, []any{"GetOrgHierarchy", "globex"}},
 	} {

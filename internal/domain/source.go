@@ -186,6 +186,22 @@ type VerifyFactInput struct {
 	Commits map[string]string `json:"commits,omitempty"`
 }
 
+// SetSummaryInput gives a fact that has no summary one.
+type SetSummaryInput struct {
+	Context CallerContext `json:"context"`
+	Summary string        `json:"summary"`
+}
+
+// Parse returns the trimmed summary, or ErrInvalidInput if it is blank or holds
+// a recognisable credential.
+func (in SetSummaryInput) Parse() (string, error) {
+	summary := strings.TrimSpace(in.Summary)
+	if summary == "" {
+		return "", fmt.Errorf("summary is required: %w", ErrInvalidInput)
+	}
+	return summary, rejectSecret("summary", summary)
+}
+
 // ParseCommits normalises the repositories and commits of a verification. Like
 // ParseSources, its errors don't repeat values.
 func ParseCommits(raw map[string]string) (map[string]string, error) {

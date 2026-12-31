@@ -160,7 +160,7 @@ func runScenario(t *testing.T, storageEnv []string) {
 		names = append(names, tool.Name)
 	}
 	slices.Sort(names)
-	if got := strings.Join(names, ","); got != "archive_fact,get_fact,get_org_hierarchy,list_facts,search_facts,store_fact,verify_fact" {
+	if got := strings.Join(names, ","); got != "archive_fact,get_fact,get_org_hierarchy,list_facts,search_facts,set_summary,store_fact,verify_fact" {
 		t.Fatalf("tools = %s", got)
 	}
 

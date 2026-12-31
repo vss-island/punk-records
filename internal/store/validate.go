@@ -113,6 +113,20 @@ func CheckSupersedable(id uuid.UUID, scope domain.Scope, status domain.FactStatu
 	return nil
 }
 
+// CheckSummarizable reports why SetSummary may not give the fact id a summary: it
+// has one, or it is retired or expired. Each is ErrConflict.
+func CheckSummarizable(id uuid.UUID, status domain.FactStatus, expired bool, summary string) error {
+	switch {
+	case status != domain.StatusActive:
+		return fmt.Errorf("fact %s is %s, not active, so it cannot get a summary: %w", id, status, domain.ErrConflict)
+	case expired:
+		return fmt.Errorf("fact %s has expired, so it cannot get a summary: %w", id, domain.ErrConflict)
+	case summary != "":
+		return fmt.Errorf("fact %s already has a summary; store a corrected fact with supersedes_fact_id to change it: %w", id, domain.ErrConflict)
+	}
+	return nil
+}
+
 // CheckVerifiable reports why VerifyFact may not verify the fact id. A retired
 // or expired fact is ErrConflict. A commit for a repository that none of its
 // file sources names is ErrInvalidInput: nothing would ever compare with it.

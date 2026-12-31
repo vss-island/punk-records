@@ -177,6 +177,7 @@ func TestMCPServerInstructionsAndToolAnnotations(t *testing.T) {
 		"store_fact":        {readOnly: false, idempotent: false, destructive: boolPtr(true)},
 		"archive_fact":      {readOnly: false, idempotent: true, destructive: boolPtr(true)},
 		"verify_fact":       {readOnly: false, idempotent: true, destructive: boolPtr(false)},
+		"set_summary":       {readOnly: false, idempotent: false, destructive: boolPtr(false)},
 	}
 
 	if len(listed.Tools) != len(expected) {

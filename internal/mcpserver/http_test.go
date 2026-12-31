@@ -246,6 +246,8 @@ func TestHTTPToolErrorsExplainTheCallersMistake(t *testing.T) {
 		"bad ID to get":      {"get_fact", map[string]any{"id": "nope"}, "invalid fact id"},
 		"bad ID to archive":  {"archive_fact", map[string]any{"id": "nope"}, "invalid fact id"},
 		"bad ID to verify":   {"verify_fact", map[string]any{"id": "nope"}, "invalid fact id"},
+		"bad ID to title":    {"set_summary", map[string]any{"id": "nope", "summary": "x"}, "invalid fact id"},
+		"long new title":     {"set_summary", map[string]any{"id": id, "summary": strings.Repeat("x", 101)}, "at most eight words"},
 		"fact doesn't exist": {"get_fact", map[string]any{"id": id}, "not found"},
 	} {
 		t.Run(name, func(t *testing.T) {

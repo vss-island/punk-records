@@ -88,6 +88,11 @@ func (b publicErrors) VerifyFact(ctx context.Context, id uuid.UUID, input domain
 	return res, publicError(ctx, err)
 }
 
+func (b publicErrors) SetSummary(ctx context.Context, id uuid.UUID, input domain.SetSummaryInput) (*domain.Fact, error) {
+	res, err := b.inner.SetSummary(ctx, id, input)
+	return res, publicError(ctx, err)
+}
+
 func (b publicErrors) GetOrgHierarchy(ctx context.Context, companySlug string) (*domain.OrgHierarchy, error) {
 	res, err := b.inner.GetOrgHierarchy(ctx, companySlug)
 	return res, publicError(ctx, err)
