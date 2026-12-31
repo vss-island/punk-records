@@ -34,6 +34,7 @@ go_test(
     name = "cli_test",
     srcs = [
         "cli_test.go",
+        "export_test.go",
         "import_test.go",
         "keys_test.go",
         "output_test.go",

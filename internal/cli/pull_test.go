@@ -215,13 +215,13 @@ func TestPullNoticesAFactMissedBetweenPages(t *testing.T) {
 	})
 }
 
-// changingFacts has a company with 450 facts, and can change them during a pull.
+// changingFacts has a company with 450 facts, and can change them during a pull or an export.
 type changingFacts struct {
 	t              *testing.T
 	app            *App
 	stdout, stderr *bytes.Buffer
 	path           string
-	// beforePage is called before each page of facts that a pull reads.
+	// beforePage is called before each page of facts that is read.
 	beforePage func(page int)
 }
 
@@ -257,6 +257,19 @@ func (f *changingFacts) store(content string) string {
 	return regexp.MustCompile(`[0-9a-f-]{36}`).FindString(f.run(0, "store", content, "--scope", "company"))
 }
 
+// idOf returns the ID of the fact whose content is quoted, from a pulled copy.
+func (f *changingFacts) idOf(quoted string) string {
+	f.t.Helper()
+	f.pull(0)
+	for line := range strings.Lines(f.read()) {
+		if strings.Contains(line, quoted) {
+			return regexp.MustCompile(`[0-9a-f-]{36}`).FindString(line)
+		}
+	}
+	f.t.Fatalf("no fact has the content %s", quoted)
+	return ""
+}
+
 func (f *changingFacts) read() string {
 	f.t.Helper()
 	raw, err := os.ReadFile(f.path)
@@ -266,8 +279,13 @@ func (f *changingFacts) read() string {
 	return string(raw)
 }
 
-// pull calls beforePage, if it is set, during this pull only.
 func (f *changingFacts) pull(wantCode int, more ...string) string {
+	f.t.Helper()
+	return f.runChanging(wantCode, append([]string{"pull", "--file", f.path}, more...)...)
+}
+
+// runChanging calls beforePage, if it is set, during this command only.
+func (f *changingFacts) runChanging(wantCode int, args ...string) string {
 	f.t.Helper()
 	server, page := f.app.HTTPClient.Transport, 0
 	f.app.HTTPClient.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
@@ -279,5 +297,5 @@ func (f *changingFacts) pull(wantCode int, more ...string) string {
 		return server.RoundTrip(r)
 	})
 	defer func() { f.app.HTTPClient.Transport, f.beforePage = server, nil }()
-	return f.run(wantCode, append([]string{"pull", "--file", f.path}, more...)...)
+	return f.run(wantCode, args...)
 }

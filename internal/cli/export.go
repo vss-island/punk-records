@@ -9,6 +9,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -104,45 +105,55 @@ func scopeListing(company string, t domain.ScopeType, slug string) domain.ListFa
 	return in
 }
 
-// eachFact calls do with every fact that q lists, page by page.
-func eachFact(ctx context.Context, client *api.Client, q domain.ListFactsInput, do func(domain.Fact) error) error {
-	const pageSize = 200
-	q.Limit = pageSize
-	for {
-		page, err := client.ListFacts(ctx, q)
-		if err != nil {
-			return err
-		}
-		for _, f := range page {
-			if err := do(f); err != nil {
-				return err
-			}
-		}
-		if len(page) < pageSize {
-			return nil
-		}
-		q.Offset += pageSize
-	}
-}
-
 // exportFacts writes every fact that queries list to w as JSONL, and returns how many.
 func exportFacts(ctx context.Context, client *api.Client, w io.Writer, company string, queries []domain.ListFactsInput) (int, error) {
 	now := time.Now().UTC()
 	enc := json.NewEncoder(w)
 	exported := 0
 	for _, q := range queries {
-		err := eachFact(ctx, client, q, func(f domain.Fact) error {
-			if err := enc.Encode(factToRecord(f, company, now)); err != nil {
-				return err
-			}
-			exported++
-			return nil
-		})
+		facts, err := listSettled(ctx, client, q)
 		if err != nil {
 			return exported, err
 		}
+		for _, f := range facts {
+			if err := enc.Encode(factToRecord(f, company, now)); err != nil {
+				return exported, err
+			}
+			exported++
+		}
 	}
 	return exported, nil
+}
+
+// maxListings is how often listSettled reads a list that keeps changing.
+const maxListings = 10
+
+// listSettled returns every fact that q lists. A list of more than one page is
+// read until two listings in a row are the same. Those are the facts that were
+// current when the last listing began.
+//
+// One listing isn't enough, even if listScope calls it whole. If a fact on a
+// later page is replaced, and one on an earlier page is archived, no page moves.
+// The replacement is then on the first page, which was already read, so the
+// listing has neither it nor the fact it replaced.
+func listSettled(ctx context.Context, client *api.Client, q domain.ListFactsInput) ([]domain.Fact, error) {
+	sameID := func(a, b domain.Fact) bool { return a.ID == b.ID }
+	var before []domain.Fact
+	for range maxListings {
+		facts, whole, err := listScope(ctx, client, q)
+		if err != nil {
+			return nil, err
+		}
+		if !whole {
+			before = nil
+			continue
+		}
+		if len(facts) < listPageSize || slices.EqualFunc(before, facts, sameID) {
+			return facts, nil
+		}
+		before = facts
+	}
+	return nil, errors.New("facts kept changing while they were read, so the export could lack some; run it again")
 }
 
 // factToRecord returns f as `punk export` writes it, with the time it has left at now.

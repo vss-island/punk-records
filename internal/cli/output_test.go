@@ -316,10 +316,12 @@ func TestDoctorFindings(t *testing.T) {
 }
 
 func TestExportFollowsEveryPage(t *testing.T) {
-	for _, n := range []int{0, 199, 200, 401} {
+	// Each page starts with the last fact of the one before, and more than one
+	// page is read twice, to see that nothing changed.
+	for n, wantRequests := range map[int]int{0: 1, 199: 1, 200: 4, 401: 6} {
 		run, requests := stubPunkd(t, map[string]string{"PUNK_COMPANY": "acme"}, pages(n, ""))
 		code, out, errOut := run("", "export", "--scope", "company")
-		if got := strings.Count(out, "\n"); code != 0 || got != n || len(*requests) != n/200+1 {
+		if got := strings.Count(out, "\n"); code != 0 || got != n || len(*requests) != wantRequests {
 			t.Errorf("%d facts: code %d, %q, exported %d in %d requests", n, code, errOut, got, len(*requests))
 		}
 		if n > 0 && !strings.HasSuffix(out, fmt.Sprintf("\"content\":\"fact %d\"}\n", n-1)) {
@@ -357,7 +359,7 @@ func TestFailedExportLeavesTheFileAlone(t *testing.T) {
 	}
 	fail := true
 	run, _ := stubPunkd(t, map[string]string{"PUNK_COMPANY": "acme"}, func(r request) (int, string) {
-		if fail && strings.Contains(r.uri, "offset=200") {
+		if fail && strings.Contains(r.uri, "offset=199") {
 			return http.StatusInternalServerError, `{"error":"gone"}`
 		}
 		return pages(201, "")(r)

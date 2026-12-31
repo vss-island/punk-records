@@ -237,12 +237,14 @@ Facts are listed as replaced, archived, expired, no longer on this server, added
 ## import and export
 
 ```bash
-punk export --all-scopes > backup.jsonl
+punk export --all-scopes --output backup.jsonl
 punk import -f backup.jsonl --dry-run   # validate only
 punk import -f backup.jsonl
 ```
 
 `export` writes the active facts of one scope (your team, or `--scope`), or of the whole company with `--all-scopes`. `import` reads JSONL, JSON, or YAML, from a file or from stdin with `-f -`.
+
+You can export while others store and archive facts. `export` reads a scope of 200 facts or more until two listings in a row are the same, so that a change to one fact can't cost the file another. The file has the facts of each scope that were current at one moment during the export; it can lack later changes. If the facts of a scope keep changing, it stops with an error, and a file named with `--output` stays as it was. Run it again then.
 
 With a member key, unit, function, and company facts wait for [review](#review); the summary counts them separately.
 
