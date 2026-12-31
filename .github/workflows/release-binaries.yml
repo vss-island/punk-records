@@ -110,6 +110,10 @@ jobs:
     if: github.ref_type == 'tag' && !contains(github.ref_name, '-')
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # Two releases close together would write the same lines, so the second waits.
+    concurrency:
+      group: homebrew-formula
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:

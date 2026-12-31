@@ -18,7 +18,7 @@ curl -fsSL https://vss-island.github.io/punk-records/install.sh | sh
 [The script](../scripts/install.sh) downloads the latest release, checks it against the release's checksums, and puts both programs in `~/.local/bin`. It says so if that isn't on your `PATH`. To choose the directory or the release:
 
 ```bash
-curl -fsSL https://vss-island.github.io/punk-records/install.sh | PUNK_INSTALL_DIR=/opt/punk/bin PUNK_VERSION=v0.5.0 sh
+curl -fsSL https://vss-island.github.io/punk-records/install.sh | PUNK_INSTALL_DIR="$HOME/bin" PUNK_VERSION=v0.5.0 sh
 ```
 
 On Windows, download the `.zip` from [Releases](https://github.com/vss-island/punk-records/releases/latest).
@@ -29,6 +29,8 @@ With Go:
 go install github.com/vss-island/punk-records/cmd/punk@latest
 go install github.com/vss-island/punk-records/cmd/punk-mcp@latest
 ```
+
+Go puts them in `$(go env GOPATH)/bin`, or in `GOBIN` if you set it. If your shell can't find `punk` afterwards, add that directory to your `PATH`.
 
 Then check it with `punk version`.
 
