@@ -1,0 +1,15 @@
+# The documentation as a website, made by https://github.com/vss-island/kozuki
+title = "Punk Records"
+repo = "https://github.com/vss-island/punk-records"
+source = "docs"
+out = "dist/docs"
+base = "/punk-records/"
+anchors = "vitepress"
+
+[[action]]
+label = "Get started"
+page = "getting-started.md"
+
+[[action]]
+label = "How it works"
+page = "concepts.md"

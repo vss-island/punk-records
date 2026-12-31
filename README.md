@@ -139,7 +139,7 @@ Before tagging, add a `## v1.2.3` section to [the changelog](CHANGELOG.md); it b
 
 ## Documentation & ADRs
 
-The user docs are published at <https://vss-island.github.io/punk-records/>. To preview the site, with Node.js 22 or newer: `cd website && npm ci && npm run build && npm run preview`.
+The user docs are published at <https://vss-island.github.io/punk-records/>. The site is made with [Kozuki](https://github.com/vss-island/kozuki): `kozuki build` writes it to `dist/docs`, and `kozuki check` only looks for broken links.
 
 **Using Punk Records**
 

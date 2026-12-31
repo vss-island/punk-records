@@ -7,7 +7,7 @@ on:
       # Not published on the site.
       - '!docs/adr/**'
       - '!docs/testing.md'
-      - 'website/**'
+      - 'kozuki.toml'
       - 'scripts/install.sh'
       - '.github/workflows/pages.yml'
   push:
@@ -33,24 +33,22 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24.24.0
-          cache: npm
-          cache-dependency-path: website/package-lock.json
-
       # Fails on broken links, anchors, and assets.
       - name: Build site and check links
-        working-directory: website
-        run: |
-          npm ci --ignore-scripts
-          npm run build
+        id: docs
+        uses: vss-island/kozuki@0357d64b6a6ed580037dc84b268f868c5904e32d
+
+      # The address in `curl ... | sh`.
+      - name: Add the install script
+        run: cp scripts/install.sh "$SITE/install.sh"
+        env:
+          SITE: ${{ steps.docs.outputs.path }}
 
       - name: Upload Pages artifact
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v5
         with:
-          path: website/.vitepress/dist
+          path: ${{ steps.docs.outputs.path }}
 
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

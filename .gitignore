@@ -9,10 +9,8 @@ coverage.out
 # rapid writes failing-case files here; reproduce with -rapid.seed instead
 **/testdata/rapid/
 
-# Docs site dependencies and build output
+# Dependencies of JavaScript tools
 node_modules/
-website/.vitepress/cache/
-website/.vitepress/dist/
 
 # Please build outputs and local overrides
 plz-out/
