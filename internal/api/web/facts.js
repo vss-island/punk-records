@@ -352,18 +352,20 @@ function drawChoices() {
 
 // One fact in full.
 
+let opens = 0; // of several facts opened at once, only the last one counts
 async function open(id) {
+  const turn = ++opens;
   selected = id;
   let fact;
   try {
     fact = await api(`facts/${id}?${new URLSearchParams({ company })}`);
   } catch (error) {
-    if (selected !== id) return;
+    if (turn !== opens) return;
     close();
     showError(error);
     return;
   }
-  if (selected !== id) return; // another one was opened meanwhile
+  if (turn !== opens) return;
   showError(null);
   showFact(fact);
   draw();
@@ -372,6 +374,7 @@ async function open(id) {
 
 function close() {
   const id = selected;
+  opens++;
   selected = null;
   $("fact").hidden = true;
   $("fact").replaceChildren();
