@@ -69,7 +69,8 @@ function blocks(text) {
 // says what the fact is about.
 export function layOutText(text) {
   if (text.length > LONG) {
-    const cut = text.slice(0, 300).replace(/\S*$/, "").length || 300; // after a whole word
+    let cut = text.slice(0, 300).replace(/\S*$/, "").length; // after a whole word
+    if (cut < 200) cut = /[\uDC00-\uDFFF]/.test(text[300]) ? 301 : 300; // or in a long one, but not in an emoji
     return [text.slice(0, cut), text.slice(cut)].map((part) => el("p", { className: "long", textContent: part }));
   }
   const out = blocks(text).flatMap(({ type, lines }) => {

@@ -338,7 +338,7 @@ Give a fact that has no summary one, without replacing it (`200 OK`, the updated
 - `summary` is required, and the [secret check](#secrets) applies.
 - The company is named as for `GET /api/v1/facts/{id}`, or in the body; a fact of another company is `404`.
 - A fact that has a summary is `409`, and so is a superseded, archived, proposed, or expired one. To change a summary, store the fact again with `supersedes_fact_id`.
-- It needs a key that may archive the fact. The fact then has `summary_added_at`, and `summary_added_by_key` unless it was added with `PUNK_API_KEY`. Nothing else about the fact changes, `updated_at` included.
+- It needs a key that may archive the fact. The fact then has `summary_added_at`, and `summary_added_by_key` unless it was added with `PUNK_API_KEY` or `punkd` runs without one. Nothing else about the fact changes, `updated_at` included.
 
 ### Proposals
 

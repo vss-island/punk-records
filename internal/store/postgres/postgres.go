@@ -569,14 +569,15 @@ func (s *Store) SetSummary(ctx context.Context, companyID, id uuid.UUID, summary
 		current   string
 		isExpired bool
 	)
-	err = tx.QueryRow(ctx, `
-		SELECT status, summary, COALESCE(expires_at <= clock_timestamp(), false)
-		FROM facts WHERE id = $1 AND company_id = $2 FOR UPDATE
-	`, id, companyID).Scan(&status, &current, &isExpired)
+	err = tx.QueryRow(ctx, `SELECT status, summary FROM facts WHERE id = $1 AND company_id = $2 FOR UPDATE`, id, companyID).Scan(&status, &current)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, fmt.Errorf("fact %s: %w", id, domain.ErrNotFound)
 	}
 	if err != nil {
+		return nil, mapPGError(err)
+	}
+	// Read after any wait for the lock, as in VerifyFact.
+	if err := tx.QueryRow(ctx, `SELECT COALESCE(expires_at <= clock_timestamp(), false) FROM facts WHERE id = $1`, id).Scan(&isExpired); err != nil {
 		return nil, mapPGError(err)
 	}
 	if err := store.CheckSummarizable(id, status, isExpired, current); err != nil {
