@@ -55,7 +55,7 @@ type copiedFact struct {
 // factsCopy is a local copy of the current facts of a company.
 type factsCopy struct {
 	header copyHeader
-	facts  []copiedFact // grouped by scope, in the order of the header
+	facts  []copiedFact
 }
 
 type scopeName struct {
@@ -233,6 +233,17 @@ func copyFact(f domain.Fact, s domain.ScopeVersion) copiedFact {
 	}
 }
 
+// keep adds a fact of an older copy, and makes the next pull read its scope again.
+func (c *factsCopy) keep(f copiedFact) {
+	c.facts = append(c.facts, f)
+	c.header.Version = ""
+	for i, s := range c.header.Scopes {
+		if s.ScopeType == f.ScopeType && s.ScopeSlug == f.ScopeSlug {
+			c.header.Scopes[i].Version = ""
+		}
+	}
+}
+
 // change is a fact that differs between two copies.
 type change struct {
 	kind string
@@ -252,7 +263,7 @@ const (
 )
 
 // findChanges compares two copies, and asks punkd what became of the facts that
-// only the old one has.
+// only the old one has. Those that are still current are added to latest.
 func findChanges(ctx context.Context, client *api.Client, company string, old, latest *factsCopy) ([]change, error) {
 	before, after := map[uuid.UUID]copiedFact{}, map[uuid.UUID]copiedFact{}
 	for _, f := range old.facts {
@@ -291,7 +302,10 @@ func findChanges(ctx context.Context, client *api.Client, company string, old, l
 			case domain.StateExpired:
 				ch.kind = changeExpired
 			case domain.StateCurrent, domain.StateProposed:
-				continue // missed because the list changed while it was read; the next pull finds it
+				// Missed because the list changed while it was read. Without it, the
+				// next pull would call it new, or not tell that it was retired.
+				latest.keep(ch.fact)
+				continue
 			default:
 				ch.kind = changeMissing
 			}

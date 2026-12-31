@@ -149,6 +149,11 @@ func TestPullFromAnOldServer(t *testing.T) {
 // Facts that come and go while the pages are read must not hide that the copy
 // lacks another one, though their number and the version are right.
 func TestPullNoticesAFactMissedBetweenPages(t *testing.T) {
+	t.Run("in a new copy", func(t *testing.T) { testMissedFact(t, false) })
+	t.Run("in an old copy", func(t *testing.T) { testMissedFact(t, true) })
+}
+
+func testMissedFact(t *testing.T, hadCopy bool) {
 	app, stdout, stderr := newTestApp(t, "", map[string]string{"PUNK_COMPANY": "acme"})
 	run := func(args ...string) string {
 		t.Helper()
@@ -169,6 +174,13 @@ func TestPullNoticesAFactMissedBetweenPages(t *testing.T) {
 	}
 	run("org", "apply", "-f", manifest)
 	run("import", "-f", facts)
+
+	want := 450
+	if hadCopy {
+		run("pull", "--file", path)
+		run("store", "a lasting fact", "--scope", "company")
+		want++
+	}
 
 	id := regexp.MustCompile(`[0-9a-f-]{36}`)
 	server, pages, passing := app.HTTPClient.Transport, 0, []string(nil)
@@ -197,13 +209,18 @@ func TestPullNoticesAFactMissedBetweenPages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if copied := strings.Count(string(raw), "\n") - 1; len(passing) != 2 || !strings.Contains(string(raw), passing[0]) || copied != 450 {
-		t.Fatalf("the copy has %d facts, and should have 450 with one of %q, or this tests nothing", copied, passing)
+	// The passing fact takes the place of a missing one, which only an old copy can fill in.
+	copied := strings.Count(string(raw), "\n") - 1
+	if hadCopy {
+		copied--
 	}
-	if out := run("pull", "--file", path); !strings.Contains(out, "Archived: 1\n") || !strings.Contains(out, "Added: 1\n") {
-		t.Errorf("the copy wasn't repaired:\n%s", out)
+	if len(passing) != 2 || !strings.Contains(string(raw), passing[0]) || copied != want {
+		t.Fatalf("the copy has %d facts more or less than expected, with %q", copied-want, passing)
 	}
-	if out := run("pull", "--check", "--file", path); !strings.Contains(out, "Up to date: 450 fact(s)") {
+	if out := run("pull", "--file", path); !strings.Contains(out, "Archived: 1\n") || strings.Contains(out, "Added: 1\n") == hadCopy {
+		t.Errorf("the copy wasn't repaired, or the report is wrong:\n%s", out)
+	}
+	if out := run("pull", "--check", "--file", path); !strings.Contains(out, fmt.Sprintf("Up to date: %d fact(s)", want)) {
 		t.Errorf("got %s", out)
 	}
 }
