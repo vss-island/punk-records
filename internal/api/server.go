@@ -105,6 +105,7 @@ func (s *Server) routes() {
 	s.route("POST /api/v1/facts/search", s.handleSearchFacts)
 	s.route("GET /api/v1/facts", s.handleListFacts)
 	s.route("GET /api/v1/facts/attention", s.handleAttention)
+	s.route("GET /api/v1/facts/tree", s.handleFactTree)
 	s.route("GET /api/v1/facts/{id}", s.handleGetFact)
 	s.route("POST /api/v1/facts/{id}/archive", s.handleArchiveFact)
 	s.route("POST /api/v1/facts/{id}/verify", s.handleVerifyFact)

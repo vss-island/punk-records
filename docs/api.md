@@ -2,7 +2,7 @@
 
 ## Authentication & Context Headers
 
-- **Auth**: Set `PUNK_API_KEY` on `punkd` to require `Authorization: Bearer <token>` on all `/api/v1/*` endpoints and `/mcp`. The token is that key or a [named one](#api-keys), whose role limits [what it may do](run-punkd.md#who-can-do-what). `GET /healthz` and `GET /readyz` are always unauthenticated. So are the pages at `/keys` and `/join`, which hold no data, and the two calls that take an [invite](#invites) code.
+- **Auth**: Set `PUNK_API_KEY` on `punkd` to require `Authorization: Bearer <token>` on all `/api/v1/*` endpoints and `/mcp`. The token is that key or a [named one](#api-keys), whose role limits [what it may do](run-punkd.md#who-can-do-what). `GET /healthz` and `GET /readyz` are always unauthenticated. So are the pages at `/facts`, `/keys`, and `/join`, which hold no data, and the two calls that take an [invite](#invites) code.
 - **Org Context Headers**: `punkd` accepts optional `X-Punk-*` headers on REST fact endpoints and `/mcp` sessions:
   - `X-Punk-Company`
   - `X-Punk-Team`
@@ -276,6 +276,25 @@ List the active facts of one scope that someone should verify, replace, or archi
   `total` counts every fact with that reason. `last_used` is a day in UTC, and missing if no use was recorded. `unused` stays empty until 90 days after `uses_recorded_since`.
 - `similar_to` is the older fact in the scope that a near-duplicate resembles most, without those that were verified together with it since the newer one was stored.
 - `next` is there if `punkd` hasn't compared all facts of a large scope yet. `total` and `facts` then cover only a part. Ask again for the same scope, `limit`, and `min_similarity` with `reason=duplicate` and `after` set to `next`, until there is no `next`. Then add up the totals and sort the facts of all parts by `similarity`: the first `limit` of them are the most similar. `punk attention` does that by itself.
+
+#### `GET /api/v1/facts/tree`
+Return a company and a short form of its active facts in every scope (`200 OK`). Any key may. The [`/facts` page](run-punkd.md#browse-facts-in-a-web-page) uses it.
+- Query params: `company`, which wins over `X-Punk-Company`, and `q`, words that each have to be somewhere in the content or tags of a fact, in any case. A member or maintainer key needs no `company`; with an admin key and neither, the request is `400`.
+- Response:
+  ```json
+  {
+    "org": {
+      "company": {"id": "...", "slug": "acme", "name": "Acme", "created_at": "2026-12-01T09:00:00Z"},
+      "units": [{"id": "...", "company_id": "...", "slug": "payments", "name": "Payments", "created_at": "2026-12-01T09:00:00Z"}],
+      "teams": [{"id": "...", "company_id": "...", "unit_id": "...", "unit_slug": "payments", "slug": "checkout", "name": "Checkout", "created_at": "2026-12-01T09:00:00Z"}],
+      "functions": []
+    },
+    "facts": [
+      {"id": "...", "scope_type": "team", "scope_slug": "checkout", "content": "Checkout service requires...", "content_truncated": true, "tags": ["postgres"], "repo": "github.com/acme/checkout", "verified": true, "expires_at": "2027-04-02T09:00:00Z", "replaced": true}
+    ]
+  }
+  ```
+  `content` has at most 200 characters. `repo` is the repository of the first file among the sources. `replaced` says that the fact took the place of an older one. Fields that are empty or false are left out.
 
 #### `GET /api/v1/facts/{id}`
 Fetch a single fact of the caller's company by UUID (`200 OK`).

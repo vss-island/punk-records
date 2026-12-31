@@ -9,6 +9,7 @@ go_library(
         "pages.go",
         "review.go",
         "server.go",
+        "tree.go",
     ],
     resources = glob(["web/*"]),
     visibility = [

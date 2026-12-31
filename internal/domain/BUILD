@@ -13,6 +13,7 @@ go_library(
         "scope.go",
         "secret.go",
         "source.go",
+        "tree.go",
     ],
     visibility = [
         "//e2e:all",

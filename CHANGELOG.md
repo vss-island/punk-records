@@ -2,6 +2,16 @@
 
 Each release has a section here, headed by its tag. [The release workflow](https://github.com/vss-island/punk-records/blob/main/.github/workflows/release-binaries.yml) copies that section into the GitHub Release, so links must be absolute.
 
+## v0.8.0
+
+### Added
+
+- **See your facts as a tree in a web page.** Open `/facts` on your `punkd` with any key. Facts branch by unit, team, and topic, which is their first tag, or by repository. You can filter them, find words, and read each one with its sources and what it replaced. The page only reads. It gets its data from the new `GET /api/v1/facts/tree`. See [Browse facts in a web page](https://vss-island.github.io/punk-records/run-punkd#browse-facts-in-a-web-page) and [ADR-0035](https://github.com/vss-island/punk-records/blob/main/docs/adr/0035-facts-tree-page.md).
+
+### Changed
+
+- The pages at `/keys` and `/join` have the colors and fonts of the docs site.
+
 ## v0.7.0
 
 ### Added
