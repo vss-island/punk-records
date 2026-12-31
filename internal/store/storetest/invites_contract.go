@@ -151,6 +151,25 @@ func testInvites(t *testing.T, st store.Store) {
 		t.Errorf("refused invite: got %+v, %v; want it unused", found, err)
 	}
 
+	// Many invites for one name at once, of which one is created.
+	var openErrs [8]error
+	for i := range openErrs {
+		ni := newInvite("crowded")
+		wg.Go(func() { _, openErrs[i] = st.CreateInvite(ctx, ni) })
+	}
+	wg.Wait()
+	created = 0
+	for _, err := range openErrs {
+		if err == nil {
+			created++
+			continue
+		}
+		wantConflict("an invite for a name invited at the same time", err)
+	}
+	if created != 1 {
+		t.Errorf("%d open invites for one key name", created)
+	}
+
 	unknownTeam, unknownCompany := newInvite("x"), newInvite("y")
 	unknownTeam.TeamSlug, unknownCompany.CompanySlug = "no-such-team", prefix+"-nobody"
 	for name, ni := range map[string]domain.NewInvite{"team": unknownTeam, "company": unknownCompany} {

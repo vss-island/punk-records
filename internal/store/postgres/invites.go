@@ -31,9 +31,14 @@ func (s *Store) CreateInvite(ctx context.Context, ni domain.NewInvite) (*domain.
 	if resolved.Team == nil {
 		return nil, fmt.Errorf("an invite needs a team: %w", domain.ErrInvalidInput)
 	}
-	// Two at once may get past these checks. UseInvite then lets only one of
-	// the invites create the key.
-	inv, err := scanInvite(s.pool.QueryRow(ctx, `
+	var inv domain.Invite
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		// A second invite for the name waits here, and then sees the first. The
+		// lock has its own statement, since one sees only what was there when it began.
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('invite ' || $1, 0))`, ni.KeyName); err != nil {
+			return err
+		}
+		inv, err = scanInvite(tx.QueryRow(ctx, `
 		WITH i AS (
 			INSERT INTO invites (key_name, role, company_id, team_id, code_hash, expires_at)
 			SELECT $1, $2, $3, $4, $5, $6
@@ -42,7 +47,9 @@ func (s *Store) CreateInvite(ctx context.Context, ni domain.NewInvite) (*domain.
 			RETURNING *
 		)
 		SELECT `+inviteColumns+` FROM i `+inviteJoins,
-		ni.KeyName, string(ni.Role), resolved.CompanyID, resolved.Team.ID, ni.CodeHash[:], ni.ExpiresAt))
+			ni.KeyName, string(ni.Role), resolved.CompanyID, resolved.Team.ID, ni.CodeHash[:], ni.ExpiresAt))
+		return err
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, fmt.Errorf("key name %q is already used, or has an open invite: %w", ni.KeyName, domain.ErrConflict)
 	}

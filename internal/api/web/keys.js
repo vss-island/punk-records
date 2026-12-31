@@ -19,8 +19,8 @@ $("open").addEventListener("submit", (event) => {
       if (error.status === 403) error.message = "This isn't an admin key. Member and maintainer keys can't create keys.";
       throw error;
     }
-    $("admin-key").value = "";
     await loadTeams();
+    $("admin-key").value = "";
     $("open").hidden = true;
     $("manage").hidden = false;
     $("name").focus();

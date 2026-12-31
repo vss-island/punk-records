@@ -89,7 +89,7 @@ export function showKey({ key, secret }) {
     copyable("API key", secret),
     el("h3", { textContent: "Claude Code" }),
     el("p", { textContent: "Run this once in a terminal:" }),
-    copyable("Command", `claude mcp add --transport http --scope user punk-records ${url} --header "Authorization: ${header}"`),
+    copyable("Command", `claude mcp add --transport http --scope user punk-records "${url}" --header "Authorization: ${header}"`),
     el("h3", { textContent: "Claude app" }),
     el("p", { textContent: "Add a custom connector with this URL. Choose No sign-in, and add a request header named authorization with this value:" }),
     copyable("Server URL", url),

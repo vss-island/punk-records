@@ -39,31 +39,37 @@ func (s *Store) CreateInvite(ctx context.Context, ni domain.NewInvite) (*domain.
 	if err != nil {
 		return nil, err
 	}
-	// Two at once may get past these checks. UseInvite then lets only one of
-	// the invites create the key.
-	key, err := load[apiKey](ctx, s.rdb, apiKeyKey(ni.KeyName))
-	if err != nil {
-		return nil, err
-	}
-	if key != nil {
-		return nil, fmt.Errorf("key name %q is already used: %w", ni.KeyName, domain.ErrConflict)
-	}
-	open, err := s.ListOpenInvites(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if slices.ContainsFunc(open, func(i domain.Invite) bool { return i.KeyName == ni.KeyName }) {
-		return nil, fmt.Errorf("there is already an open invite for key name %q: %w", ni.KeyName, domain.ErrConflict)
-	}
 	inv := invite{
 		ID: uuid.New(), KeyName: ni.KeyName, Role: ni.Role,
 		CompanyID: co.ID, CompanySlug: co.Slug, TeamID: team.ID, TeamSlug: team.Slug,
 		CreatedAt: time.Now().UTC(), ExpiresAt: ni.ExpiresAt.UTC(),
 	}
-	err = s.update(ctx, func(*redis.Tx) (change, error) {
+	nameKey := inviteNameKey(ni.KeyName)
+	err = s.update(ctx, func(tx *redis.Tx) (change, error) {
+		key, err := watched[apiKey](ctx, tx, apiKeyKey(ni.KeyName))
+		if err != nil {
+			return nil, err
+		}
+		if key != nil {
+			return nil, fmt.Errorf("key name %q is already used: %w", ni.KeyName, domain.ErrConflict)
+		}
+		lastID, err := watched[uuid.UUID](ctx, tx, nameKey)
+		if err != nil {
+			return nil, err
+		}
+		if lastID != nil {
+			last, err := watched[invite](ctx, tx, invitePrefix+lastID.String())
+			if err != nil {
+				return nil, err
+			}
+			if last != nil && last.CheckOpen(time.Now()) == nil {
+				return nil, fmt.Errorf("there is already an open invite for key name %q: %w", ni.KeyName, domain.ErrConflict)
+			}
+		}
 		return func(p redis.Pipeliner) {
 			s.putInvite(ctx, p, inv)
 			p.Set(ctx, inviteCodeKey(ni.CodeHash), encode(inv.ID), 0)
+			p.Set(ctx, nameKey, encode(inv.ID), 0)
 		}, nil
 	})
 	if err != nil {

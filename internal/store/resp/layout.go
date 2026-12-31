@@ -29,6 +29,7 @@ import (
 //	punk/api-key-hash/<hash>                        its name
 //	punk/invite/<invite>                            invite
 //	punk/invite-code/<hash>                         its ID
+//	punk/invite-name/<name>                         the ID of the newest invite for a key with that name
 //	punk/fact/<company>/<fact>                      record
 //	punk/used/<company>/<fact>                      the last day it was used
 //	punk/used-since                                 when punkd began to record that
@@ -90,6 +91,8 @@ func apiKeyHashKey(hash domain.SecretHash) string {
 func inviteCodeKey(hash domain.SecretHash) string {
 	return "punk/invite-code/" + hex.EncodeToString(hash[:])
 }
+
+func inviteNameKey(name string) string { return "punk/invite-name/" + name }
 
 func orgPrefix(company uuid.UUID, kind string) string {
 	return "punk/org/" + company.String() + "/" + kind + "/"
