@@ -233,7 +233,7 @@ function layOut(canvas, root, small) {
   const factLeft = left[names.length];
   const factWidth = Math.max(260, $("tree").clientWidth - factLeft - 24);
 
-  canvas.className = `${phone ? "rows" : "drawn"}${small ? "" : " dense"}`;
+  canvas.className = `${phone ? "rows" : "drawn"}${factWidth < 340 ? " tight" : ""}`;
   const lines = [];
   const nodes = [];
   let y = 48;

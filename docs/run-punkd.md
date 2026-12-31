@@ -156,7 +156,9 @@ Each person can use their own key in Claude Code, and in the Claude app if their
 
 Open `/facts` on your `punkd`, and enter any key of your company. The page draws its facts as a tree: company, unit or function, team, and then topic, which is the first tag of a fact. It changes nothing.
 
-- Click a branch to open or close it, and a fact to read it. The tree shows the summary of each fact, or the start of its first sentence if it has none, and the first 8 characters of its ID.
+![The facts of a company as a tree, with one of them open beside it](facts.png)
+
+- Click a branch to open or close it, and a fact to read it. The tree shows the summary of each fact, or the start of its first sentence if it has none, and the first 8 characters of its ID if there is room.
 - An open fact starts with its summary and first sentence. **Show more** has the rest, and **Details** its sources, tags, full ID, and what it replaced.
 - A fact can use a little Markdown: `code`, **bold**, lists, and code blocks. Web addresses become links.
 - **Branch by Repository** groups facts by the repository of the first file among their sources instead.

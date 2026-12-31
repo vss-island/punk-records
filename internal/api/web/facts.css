@@ -56,6 +56,7 @@ header :focus-visible { outline-color: #ffeeb0; }
 .drawn .fact:hover { background: var(--card); }
 #tree .fact[aria-pressed="true"] { background: var(--pick); color: var(--on-pick); }
 .fact .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drawn.tight .fact code { display: none; } /* the open fact shows it */
 .fact code { flex: none; margin-left: auto; color: var(--muted); font-size: 12px; }
 #tree .fact[aria-pressed="true"] code { color: inherit; }
 #tree .more { color: var(--accent); font-weight: 600; }
@@ -96,6 +97,7 @@ header :focus-visible { outline-color: #ffeeb0; }
 .tag { min-height: 30px; margin: 0 6px 6px 0; padding: 0 9px; border: 0; border-radius: 7px; background: var(--line); color: var(--text); font-weight: 400; }
 .version { margin: 0; padding: 12px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 
+@media (max-width: 1399px) { #fact { width: 340px; } }
 @media (max-width: 759px) {
   header, #bar { padding-inline: 16px; }
   #tools { order: 1; width: 100%; }
