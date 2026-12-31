@@ -25,7 +25,7 @@ Only `punk keys create` makes keys. Whoever runs a server has to install `punk`,
   - If the answer with the new key is lost, the invite is used up. The key has to be revoked, and its name can't be used again.
   - A key created this way has the same limits as any other: on a Team or Enterprise plan, the Claude app sends one key for the whole organization.
   - Revoking an admin key leaves the invites it created open, as it leaves the keys.
-  - An unknown code costs a database lookup, as an unknown key does. There is no rate limit. Codes can't be guessed.
+  - An unknown code costs a database lookup, as an unknown key does. There is no rate limit. Codes can't be guessed. The two calls that need no key read at most 1 KiB, for at most 10 seconds.
 
 ## Alternatives Considered
 

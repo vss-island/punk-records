@@ -93,6 +93,13 @@ func TestInvitesOverHTTP(t *testing.T) {
 		}
 	}
 
+	long := map[string]string{"code": strings.Repeat("x", maxInviteCodeBytes)}
+	for _, path := range []string{"/api/v1/invites/look-up", "/api/v1/invites/use"} {
+		if rec := request(t, h, "POST", path, "", long, nil); rec.Code != http.StatusRequestEntityTooLarge {
+			t.Errorf("%s with a long body: got %d, want 413", path, rec.Code)
+		}
+	}
+
 	in.Name = "sam"
 	request(t, h, "POST", "/api/v1/invites", rootKey, in, &created)
 	if rec := request(t, h, "POST", "/api/v1/invites/"+created.Invite.ID.String()+"/cancel", rootKey, nil, nil); rec.Code != http.StatusOK {

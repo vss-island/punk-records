@@ -30,7 +30,7 @@ async function start() {
 // explain says what to do about an invite that doesn't work.
 function explain(error) {
   if (!error.status || error.status >= 500) return;
-  error.message += / used/.test(error.message)
+  error.message += /invite has already been used/.test(error.message)
     ? " If that wasn't you, tell the person who sent it, because someone else has the key."
     : " Ask the person who sent it for a new one.";
 }

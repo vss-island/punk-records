@@ -37,6 +37,7 @@ go_test(
         "transport_property_test.go",
         "wire_test.go",
     ],
+    resources = glob(["web/*"]),
     deps = [
         ":api",
         "///third_party/go/github.com_google_uuid//:uuid",
