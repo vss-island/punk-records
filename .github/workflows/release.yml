@@ -102,7 +102,12 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           # Image tags leave out build metadata (+...), and appVersion has to name the image.
           helm package charts/punk-records --version "$version" --app-version "${version%%+*}" --destination "$RUNNER_TEMP"
-          helm push "$RUNNER_TEMP/punk-records-$version.tgz" "oci://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts"
+          # GHCR sometimes answers "not found" for what was pushed a moment ago.
+          for attempt in 1 2 3; do
+            helm push "$RUNNER_TEMP/punk-records-$version.tgz" "oci://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts" && exit 0
+            sleep $((attempt * 10))
+          done
+          exit 1
 
   # Only stable releases, and only where Render is set up (docs/free-hosting.md).
   render:
