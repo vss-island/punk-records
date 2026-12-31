@@ -149,7 +149,7 @@ punk review reject <fact-id>    # archive it
 
 `punkd` serves plain HTTP. Anywhere other than your own machine, put it behind a TLS-terminating reverse proxy and give clients the `https://` address, so the API key isn't sent in the clear.
 
-Set `PUNK_API_KEY` as well. Without it, `/mcp` answers `403 Forbidden: invalid Host header` to requests that a proxy on the same machine passes on with a public `Host`. That keeps web pages from reaching a `punkd` on your laptop through a DNS name of their own.
+Set `PUNK_API_KEY` as well. Without it, `/mcp` answers `403 Forbidden: invalid Host header` to requests that a proxy on the same machine passes on with a public `Host`. That keeps a web page from using `/mcp` on your laptop through a DNS name of its own. The REST API has no such check, so only a key protects it.
 
 ## Configuration
 
