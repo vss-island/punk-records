@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -360,22 +361,29 @@ const maxAnswer = 4 << 20
 // caller context pass nil, since the server prefers the body's fields anyway
 // and headers cannot carry every value the body can.
 func (c *Client) doJSON(ctx context.Context, method, path string, body any, caller *domain.CallerContext, out any) error {
+	_, err := c.send(ctx, method, path, body, caller, nil, out)
+	return err
+}
+
+// send is doJSON with more headers, and returns the status too.
+func (c *Client) send(ctx context.Context, method, path string, body any, caller *domain.CallerContext, header http.Header, out any) (int, error) {
 	var bodyReader io.Reader
 	if body != nil {
 		b, err := json.Marshal(body)
 		if err != nil {
-			return err
+			return 0, err
 		}
 		bodyReader = bytes.NewReader(b)
 	}
 
 	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, bodyReader)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
+	maps.Copy(req.Header, header)
 	if caller != nil {
 		SetContextHeaders(req.Header, *caller)
 	}
@@ -385,13 +393,13 @@ func (c *Client) doJSON(ctx context.Context, method, path string, body any, call
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxAnswer+1))
 	if err != nil {
-		return err
+		return 0, err
 	}
 
 	if resp.StatusCode >= 400 {
@@ -403,18 +411,18 @@ func (c *Client) doJSON(ctx context.Context, method, path string, body any, call
 		if msg == "" {
 			msg = strings.TrimSpace(string(raw))
 		}
-		return statusError(resp.StatusCode, msg)
+		return resp.StatusCode, statusError(resp.StatusCode, msg)
 	}
 	if len(raw) > maxAnswer {
-		return fmt.Errorf("the answer from punkd is over %d MiB; if you can set a limit, try a lower one", maxAnswer>>20)
+		return resp.StatusCode, fmt.Errorf("the answer from punkd is over %d MiB; if you can set a limit, try a lower one", maxAnswer>>20)
 	}
 
 	if out != nil && len(raw) > 0 {
 		if err := json.Unmarshal(raw, out); err != nil {
-			return fmt.Errorf("decode response: %w", err)
+			return resp.StatusCode, fmt.Errorf("decode response: %w", err)
 		}
 	}
-	return nil
+	return resp.StatusCode, nil
 }
 
 // statusError is the error for a failed response, matching the domain error that caused it.

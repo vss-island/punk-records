@@ -72,6 +72,16 @@ type Verification struct {
 	Commits map[string]string
 }
 
+// Lifecycle is what became of a fact since it was stored.
+type Lifecycle struct {
+	Status       domain.FactStatus
+	SupersededBy *uuid.UUID
+	Expired      bool
+}
+
+// State is what l means to someone who has a copy of the fact.
+func (l Lifecycle) State() domain.FactState { return domain.StateOf(l.Status, l.Expired) }
+
 // FactRef names a fact of a company.
 type FactRef struct {
 	CompanyID, ID uuid.UUID
@@ -228,6 +238,13 @@ type Store interface {
 	// included.
 	SetSummary(ctx context.Context, companyID, id uuid.UUID, summary, byKey string) (*domain.Fact, error)
 	ListFacts(ctx context.Context, filter ListFilter) ([]domain.Fact, error)
+	// ListCurrent returns every active, unexpired fact of companyID, in any
+	// scope and order. A fact that changes during the call may be left out, as
+	// long as a later call returns something else.
+	ListCurrent(ctx context.Context, companyID uuid.UUID) ([]domain.CurrentFact, error)
+	// Lifecycles returns what became of these facts of companyID, without those
+	// it doesn't have.
+	Lifecycles(ctx context.Context, companyID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]Lifecycle, error)
 	Search(ctx context.Context, query SearchQuery) ([]domain.ScoredFact, error)
 	// SearchWithScopeWide returns what Search does and, if that fills a limit
 	// of at least 2, what it does with ScopeWideOnly. Both see one state of the

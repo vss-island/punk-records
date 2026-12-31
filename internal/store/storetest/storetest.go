@@ -60,6 +60,7 @@ func Run(t *testing.T, st store.Store) {
 	t.Run("ReplaceEmbeddings", func(t *testing.T) { testReplaceEmbeddings(t, st) })
 	t.Run("SimilarOlder", func(t *testing.T) { testSimilarOlder(t, st) })
 	t.Run("Uses", func(t *testing.T) { testUses(t, st) })
+	t.Run("CurrentFacts", func(t *testing.T) { testCurrentFacts(t, st) })
 	t.Run("EqualScoresRankNewestFirst", func(t *testing.T) { testTieBreak(t, st) })
 	t.Run("InvalidAndExtremeQueries", func(t *testing.T) { testQueryEdgeCases(t, st) })
 	t.Run("BroadScopesDoNotCrowdOutNarrowOnes", func(t *testing.T) { testNoCrowding(t, st) })

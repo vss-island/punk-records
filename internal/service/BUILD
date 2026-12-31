@@ -10,6 +10,7 @@ go_library(
         "service.go",
         "tree.go",
         "uses.go",
+        "versions.go",
     ],
     visibility = [
         "//cmd/punkd:all",
@@ -42,6 +43,7 @@ go_test(
         "summary_test.go",
         "tree_test.go",
         "uses_test.go",
+        "versions_test.go",
     ],
     deps = [
         ":service",

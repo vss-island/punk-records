@@ -93,6 +93,8 @@ func (a *App) Run(ctx context.Context, args []string) int {
 		err = a.runVerify(ctx, args[1:])
 	case "export":
 		err = a.runExport(ctx, args[1:])
+	case "pull":
+		err = a.runPull(ctx, args[1:])
 	case "import":
 		err = a.runImport(ctx, args[1:])
 	case "reembed":
@@ -132,6 +134,7 @@ Commands:
   archive     Archive a fact by UUID
   review      List, approve, and reject facts that wait for review
   verify      Compare a fact's sources with a local checkout, and record that it still holds
+  pull        Keep a local copy of the facts, and see what changed since the last time
   export      Export active facts to JSONL
   import      Import facts from JSONL, JSON, or YAML
   reembed     Make facts searchable again after punkd's embedding model changed

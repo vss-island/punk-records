@@ -11,6 +11,7 @@ go_library(
         "search.go",
         "similar.go",
         "uses.go",
+        "versions.go",
     ],
     visibility = ["//cmd/punkd:all"],
     deps = [

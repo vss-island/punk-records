@@ -2,6 +2,17 @@
 
 Each release has a section here, headed by its tag. [The release workflow](https://github.com/vss-island/punk-records/blob/main/.github/workflows/release-binaries.yml) copies that section into the GitHub Release, so links must be absolute.
 
+## v0.10.0
+
+### Added
+
+- **Keep a local copy of your facts, and see what changed since.** `punk pull` copies the active facts of your company to a file. Run it again, and it reads only the scopes in which something changed, and lists the facts that were replaced, archived, expired, added, or given a title. `punk pull --check` only reports, and exits with `1` if the copy is out of date. See [the CLI reference](https://vss-island.github.io/punk-records/cli#pull) and [ADR-0039](https://github.com/vss-island/punk-records/blob/main/docs/adr/0039-detect-changed-facts.md).
+- **Two REST calls for clients with a copy of their own.** `GET /api/v1/facts/versions` returns a version for each scope and one for the whole company, which is also an `ETag`. `POST /api/v1/facts/check` says which of up to 500 facts are still current, and what replaced the others.
+
+### Upgrading from v0.9.0
+
+- `punk pull` needs both `punk` and `punkd` from this release. The database doesn't change.
+
 ## v0.9.1
 
 ### Changed

@@ -18,6 +18,7 @@
 | [`punk get`](#get) | Show one fact |
 | [`punk archive`](#list-and-archive) | Archive a fact |
 | [`punk verify`](#verify) | Compare a fact's sources with your clone, and record that it still holds |
+| [`punk pull`](#pull) | Keep a local copy of the facts, and see what changed |
 | [`punk import`, `punk export`](#import-and-export) | Load or save facts in bulk |
 | [`punk reembed`](#reembed) | Make facts searchable again after changing the embedding model |
 | `punk version` | Print the version |
@@ -196,6 +197,42 @@ This compares each file the fact cites with your clone of its repository, at the
 | `--json` | Print JSON |
 
 It never fetches, so run `git fetch` first if your clone is old. Differences alone don't make the command fail: it exits with `0` even if a file changed or is missing, unless `--confirm` is refused.
+
+## pull
+
+```bash
+punk pull           # copy your company's facts to punk-facts.jsonl, or update that copy
+punk pull --check   # only report what changed since then
+```
+
+The copy has the active facts of every scope of your company, one per line, with their IDs. The first line says which facts it has. Run `punk pull` again to update it: `punk` asks `punkd` whether anything changed, and reads only the scopes in which something did. Then it lists what changed:
+
+```text
+Updated punk-facts.jsonl: 212 fact(s) of acme
+Replaced: 1
+- [team:checkout] Checkout's Postgres pool limit
+   id=3e0d5cc6-ffa9-44b1-a109-8de882c59f96
+   now: Checkout's new Postgres pool limit
+   id=8574beca-6677-4d15-9267-03dd8dce3cfa
+Archived: 1
+- [unit:payments] Friday deploy freeze
+   id=b352dd15-8efd-40dc-9f7a-c33a7fdcfe48
+```
+
+Facts are listed as replaced, archived, expired, no longer on this server, added, or given a title, with up to 20 of each kind.
+
+| Flag | Meaning |
+| --- | --- |
+| `--file` | Where the copy is (default `punk-facts.jsonl`). A file that isn't such a copy, or has another company's facts, is never overwritten. |
+| `--check` | Change nothing, and exit with `1` if the copy is out of date. It also exits with `1` if the check itself fails. |
+
+- **Check when you need the copy**, such as at the start of a session, not every few minutes. Each check queries the database, so frequent ones keep a [free database](free-hosting.md) awake and use up its hours.
+- The copy has no verifications, since verifying a fact doesn't change it. `punk get` shows them.
+- A copy is only as fresh as the last pull. Agents should still search the server before a change.
+- Keep the file out of Git, unless everyone who can read the repository may read your facts.
+- `punk import` doesn't take this file. Use [`punk export`](#import-and-export) for backups, or to move facts to another server.
+
+`punk pull` needs `punkd` v0.10.0 or later.
 
 ## import and export
 
