@@ -38,6 +38,7 @@ header :focus-visible { outline-color: #ffeeb0; }
 .dot { flex: none; width: 12px; height: 12px; border: 2px solid currentColor; border-radius: 50%; }
 .dot.verified { background: currentColor; }
 .dot.expiring { border: 3px dotted currentColor; }
+.dot.expiring.verified { background-clip: content-box; }
 
 #view { position: relative; display: flex; flex: 1; min-height: 0; }
 #tree { flex: 1; min-width: 0; max-width: none; margin: 0; padding: 0; overflow: auto; }

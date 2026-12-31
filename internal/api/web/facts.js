@@ -36,7 +36,7 @@ const filters = [
 
 // stateOf is what the dot of a fact says.
 function stateOf(f) {
-  if (expiring(f)) return { dot: "expiring", text: `Expires soon, ${f.verified ? "verified" : "not verified yet"}` };
+  if (expiring(f)) return { dot: `expiring${f.verified ? " verified" : ""}`, text: `Expires soon, ${f.verified ? "verified" : "not verified yet"}` };
   return f.verified ? { dot: "verified", text: "Verified" } : { dot: "unverified", text: "Not verified yet" };
 }
 
@@ -188,7 +188,8 @@ function trim(root) {
     above.push(top.name);
     [top] = top.branches;
   }
-  return above.length ? { ...top, note: above.join(" / ") } : top;
+  const names = above.join(" / ");
+  return names ? { ...top, title: `${names} / ${top.title}`, note: names } : top;
 }
 
 function draw(moving = false) {
@@ -437,7 +438,8 @@ function close() {
   $("fact").hidden = true;
   $("fact").replaceChildren();
   draw();
-  if (id) $("tree").querySelector(`[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+  // The fact may not be in the tree any more, for example after a filter.
+  if (id) ($("tree").querySelector(`[data-id="${CSS.escape(id)}"]`) ?? $("tree").querySelector("button"))?.focus({ preventScroll: true });
 }
 
 document.addEventListener("keydown", (event) => {
