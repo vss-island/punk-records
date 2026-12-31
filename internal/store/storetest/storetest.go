@@ -53,6 +53,7 @@ func Run(t *testing.T, st store.Store) {
 	t.Run("SourcesAndVerification", func(t *testing.T) { testVerify(t, st) })
 	t.Run("VerifyRacesRetirement", func(t *testing.T) { testVerifyRace(t, st) })
 	t.Run("ConcurrentReviewsHaveOneWinner", func(t *testing.T) { testConcurrentReviews(t, st) })
+	t.Run("Invites", func(t *testing.T) { testInvites(t, st) })
 	t.Run("APIKeys", func(t *testing.T) { testAPIKeys(t, st) })
 	t.Run("ReplaceEmbeddings", func(t *testing.T) { testReplaceEmbeddings(t, st) })
 	t.Run("SimilarOlder", func(t *testing.T) { testSimilarOlder(t, st) })

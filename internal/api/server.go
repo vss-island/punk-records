@@ -117,6 +117,15 @@ func (s *Server) routes() {
 	s.route("GET /api/v1/keys", s.handleListKeys)
 	s.route("POST /api/v1/keys/{name}/revoke", s.handleRevokeKey)
 
+	s.route("POST /api/v1/invites", s.handleCreateInvite)
+	s.route("GET /api/v1/invites", s.handleListInvites)
+	s.route("POST /api/v1/invites/{id}/cancel", s.handleCancelInvite)
+	// Whoever has an invite has no key yet. The code in the body is the proof.
+	s.publicRoute("POST /api/v1/invites/look-up", s.handleLookUpInvite)
+	s.publicRoute("POST /api/v1/invites/use", s.handleUseInvite)
+
+	s.pageRoutes()
+
 	if s.mcpHandler != nil {
 		s.mux.Handle("/mcp", s.requireAuth(s.mcpHandler))
 	}
@@ -128,11 +137,20 @@ type handlerFunc func(w http.ResponseWriter, r *http.Request) error
 
 // route registers h for requests that pass authentication.
 func (s *Server) route(pattern string, h handlerFunc) {
-	s.mux.Handle(pattern, s.requireAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	s.mux.Handle(pattern, s.requireAuth(s.handler(h)))
+}
+
+// publicRoute registers h for requests from anyone, so h has to check them.
+func (s *Server) publicRoute(pattern string, h handlerFunc) {
+	s.mux.Handle(pattern, s.handler(h))
+}
+
+func (s *Server) handler(h handlerFunc) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if err := h(w, r); err != nil {
 			s.respondError(w, r, err)
 		}
-	})))
+	})
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {

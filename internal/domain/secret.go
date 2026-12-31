@@ -35,6 +35,7 @@ var tokenPatterns = []struct {
 	{"a Slack webhook URL", token(`hooks\.slack\.com/services/T[A-Z0-9]+/B[A-Z0-9]+/[A-Za-z0-9]{20,}`)},
 	{"a Stripe key", token(`(?:sk|rk|sk_org)_live_[A-Za-z0-9]{24,}`)},
 	{"a Punk Records API key", token(`punk_[0-9a-f]{64}`)},
+	{"a Punk Records invite code", token(`punk_invite_[0-9a-f]{64}`)},
 	{"a webhook signing secret", token(`whsec_[A-Za-z0-9+/]{32,}`)},
 }
 

@@ -29,9 +29,18 @@ func (s *Store) CreateAPIKey(ctx context.Context, nk domain.NewAPIKey) (*domain.
 			teamID = &resolved.Team.ID
 		}
 	}
+	return insertAPIKey(ctx, s.pool, nk, companyID, teamID)
+}
+
+// rowQuerier is a connection pool or a transaction.
+type rowQuerier interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+func insertAPIKey(ctx context.Context, q rowQuerier, nk domain.NewAPIKey, companyID, teamID *uuid.UUID) (*domain.APIKey, error) {
 	// One statement, so no key is left behind whose secret the caller never got
 	// because reading it back failed.
-	k, err := scanKey(s.pool.QueryRow(ctx, `
+	k, err := scanKey(q.QueryRow(ctx, `
 		WITH k AS (
 			INSERT INTO api_keys (name, role, company_id, team_id, secret_hash)
 			VALUES ($1, $2, $3, $4, $5)

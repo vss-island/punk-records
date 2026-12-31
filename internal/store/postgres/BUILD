@@ -2,6 +2,7 @@ go_library(
     name = "postgres",
     srcs = [
         "embeddings.go",
+        "invites.go",
         "keys.go",
         "migrate.go",
         "org.go",

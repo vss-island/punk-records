@@ -80,6 +80,8 @@ punk org show --format yaml            # text (default), yaml, or json
 
 ## keys
 
+You can also do this [in a browser](run-punkd.md#invite-people-from-a-web-page), and invite people to generate their own key.
+
 ```bash
 punk keys create checkout-agents --team checkout                       # a member key
 punk keys create checkout-lead --team checkout --role maintainer

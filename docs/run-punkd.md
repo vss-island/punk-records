@@ -124,12 +124,33 @@ punk keys create checkout-agents --company acme --team checkout
 punk keys create checkout-lead --company acme --team checkout --role maintainer
 ```
 
-Each prints a secret once. Use it as `PUNK_API_KEY` for [that team's agents](connect-agents.md), or as `Authorization: Bearer <secret>`. The database keeps only a hash of it.
+Or do it in a browser, and [let people generate their own key](#invite-people-from-a-web-page).
+
+Each command prints a secret once. Use it as `PUNK_API_KEY` for [that team's agents](connect-agents.md), or as `Authorization: Bearer <secret>`. The database keeps only a hash of it.
 
 - Give agents member keys. `punkd` can't tell a person from an agent with the same key, so a maintainer key in an agent's settings lets the agent change what every team relies on.
 - `punk keys revoke <name>` cuts a key off from its next request. Its name can't be used again, because facts refer to it.
 - `punkd` won't start without `PUNK_API_KEY` while its database has keys in use, since it would then let anyone in. It checks this only at startup, so before you create the first key, make sure every `punkd` that shares the database has `PUNK_API_KEY` set.
 - `punkd` won't start with one of these secrets as its own `PUNK_API_KEY` either, since that would give a team's agents full access.
+
+### Invite people from a web page
+
+Open `/keys` on your `punkd`, such as `https://punk.example.com/keys`, and enter `PUNK_API_KEY` or an admin key. There you can:
+
+- **Create an invite link** for a key name, a team, and a role. Send it to one person. They open it, select **Generate my key**, and get the key with what to paste into Claude.
+- **Generate a key yourself**, as `punk keys create` does.
+- Cancel invites and revoke keys.
+
+To keep `PUNK_API_KEY` out of the browser, create an admin key for this page with `punk keys create <name> --role admin`. You can revoke that one without changing `punkd`'s own.
+
+- **An invite works once, within 3 days**, and never creates an admin key. Opening the link doesn't use it up, so link previews in a chat are harmless.
+- **Whoever has the link can use it**, so send it privately. If someone finds that theirs was already used, revoke the key and invite them again under another name.
+- **If the connection breaks while a key is generated**, the invite can be used up without anyone seeing the key. Revoke it and invite again, too.
+- **Revoking an admin key doesn't cancel its invites.** If one leaks, check the open invites and the keys on this page as well.
+- The page keeps the key you enter only until you reload or close it. Use it over `https://`.
+- It is off while `PUNK_API_KEY` isn't set.
+
+Each person can use their own key in Claude Code, and in the Claude app if their account has **Request headers**, a beta. On a Team or Enterprise plan of Claude, an Owner enters one key for the whole organization, so everyone's facts show that key's name.
 
 ### Review wider facts
 

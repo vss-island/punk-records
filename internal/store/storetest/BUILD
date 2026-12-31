@@ -3,6 +3,7 @@ go_library(
     srcs = [
         "embeddings_contract.go",
         "history_contract.go",
+        "invites_contract.go",
         "isolation_contract.go",
         "keys_contract.go",
         "model.go",
