@@ -3,6 +3,7 @@
 [![Documentation](https://img.shields.io/badge/docs-vsslog.dev-blue)](https://vsslog.dev/punk-records/)
 [![CI status](https://github.com/vss-island/punk-records/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/vss-island/punk-records/actions/workflows/test.yml?query=branch%3Amain)
 [![Latest release](https://img.shields.io/github/v/release/vss-island/punk-records)](https://github.com/vss-island/punk-records/releases/latest)
+[![Language: Go](https://img.shields.io/badge/language-Go-00add8?logo=go&logoColor=white)](https://go.dev)
 [![License](https://img.shields.io/github/license/vss-island/punk-records)](https://github.com/vss-island/punk-records/blob/main/LICENSE)
 
 ![Punk Records](docs/punk-records.png)
