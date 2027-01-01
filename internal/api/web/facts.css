@@ -178,7 +178,7 @@ mark { padding: 0 2px; border-radius: 3px; background: var(--mark-bg); color: va
 .drawn :is(.fact, .more) { padding: 0 12px; border: 0; background: none; font-size: 14px; line-height: 1.4; }
 .drawn .fact:hover { background: var(--node); }
 #tree .fact[aria-pressed="true"] { background: var(--pick); color: var(--on-pick); }
-#tree [aria-pressed="true"] .dot { color: inherit; }
+#tree [aria-pressed="true"] :is(.dot, .exp-tag) { color: inherit; }
 #tree [aria-pressed="true"] mark { background: #00000022; color: inherit; }
 .fact .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fact .exp-tag {
