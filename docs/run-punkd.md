@@ -156,6 +156,8 @@ Each person can use their own key in Claude Code, and in the Claude app if their
 
 Open `/facts` on your `punkd`, and enter any key of your company. The page draws its facts as a tree: company, unit or function, team, and then topic, which is the first tag of a fact. If there is only one unit or team, the tree starts there. It changes nothing.
 
+[Try it with a copy of our own facts](https://vsslog.dev/punk-records/demo/), without a key or a server.
+
 ![The facts of a company as a tree, with one of them open beside it](facts.png)
 
 - Click a branch to open or close it, and a fact to read it. The tree shows the summary of each fact, or the start of its first sentence if it has none. Point at a fact for the first 8 characters of its ID.
