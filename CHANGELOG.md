@@ -8,13 +8,14 @@ There is no v0.10.1; its fix is in this release.
 
 ### Added
 
+- **See facts at `/facts` in columns.** Choose **Columns** beside **Tree** to go from scope to topic to fact, and read the fact beside them. The page remembers the view in the browser. In both views, the arrow keys go from fact to fact, and `/` goes to the search.
 - **Stay signed in to `/facts` for a week.** Tick **Keep me signed in for a week** when you enter your key. The sign-in only reads facts, and ends when you sign out, when the key is revoked, or when `PUNK_API_KEY` changes. `/keys` still asks for the key each time. See [ADR-0040](https://github.com/vss-island/punk-records/blob/main/docs/adr/0040-stay-signed-in-to-facts.md).
 - **Password managers can fill in the key** at `/facts` and `/keys`.
 - **A public demo of the facts page**, with a copy of the facts that our own agents stored: [vsslog.dev/punk-records/demo](https://vsslog.dev/punk-records/demo/).
 
 ### Changed
 
-- **A fact at `/facts` that expires within 14 days has an amber ring**, so that it stands out from the others.
+- **The tree at `/facts` shows more at a glance.** Point at a dot beside a closed branch to see which fact it is, and click it to open the fact. A bar on each branch shows how much of it is verified, a fact that expires within 14 days has an amber ring, and words you search for are marked. **Expand all** and **Collapse all** open and close every branch. An open fact shows its tags and sources right away, and its panel can be made wider.
 
 ### Fixed
 

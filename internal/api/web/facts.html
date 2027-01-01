@@ -14,7 +14,10 @@
 <h1>Punk Records</h1>
 <div id="tools" hidden>
 <select id="company" aria-label="Company" hidden></select>
+<div class="search-wrap">
 <input id="find" type="search" aria-label="Find a fact" placeholder="Find a fact" autocomplete="off">
+<kbd class="search-kbd" aria-hidden="true">/</kbd>
+</div>
 </div>
 <button id="sign-out" type="button" hidden>Sign out</button>
 <button id="theme" type="button"></button>
@@ -35,13 +38,55 @@
 <p id="error" class="error" role="alert" hidden></p>
 
 <div id="bar" hidden>
+<div id="views" class="choices" role="group" aria-label="View"><span>View</span></div>
 <div id="groups" class="choices" role="group" aria-label="Branch by"><span>Branch by</span></div>
 <div id="filters" class="choices" role="group" aria-label="Show"><span>Show</span></div>
+<div class="bar-right">
+<span id="match-pill" class="match-pill" hidden></span>
+<div id="tree-actions" class="tree-actions">
+<button type="button" id="expand-all" class="ghost-btn">Expand all</button>
+<button type="button" id="collapse-all" class="ghost-btn">Collapse all</button>
 </div>
+</div>
+</div>
+
+<nav id="mobile-crumb" aria-label="Breadcrumb" hidden>
+<button type="button" id="crumb-back" class="crumb-back">← Back</button>
+<span id="crumb-label"></span>
+</nav>
+
 <div id="view" hidden>
 <main id="tree" aria-label="Facts"></main>
+<div id="resizer" role="separator" aria-orientation="vertical" aria-label="Resize fact panel" hidden></div>
 <aside id="fact" aria-label="Selected fact" tabindex="-1" hidden></aside>
+
+<section id="columns" aria-label="Facts columns" hidden>
+<div id="col-scopes" class="col" aria-label="Scopes" tabindex="-1">
+<div class="col-head"><span id="scopes-title">Scopes</span><span id="scopes-count" class="col-count"></span></div>
+<div id="scopes-list" class="col-body" role="listbox" aria-labelledby="scopes-title"></div>
 </div>
+<div id="col-topics" class="col" aria-label="Topics" tabindex="-1">
+<div class="col-head"><span id="topics-title">Topics</span><span id="scope-badge" class="scope-badge" hidden></span></div>
+<div id="topics-list" class="col-body" role="listbox" aria-labelledby="topics-title"></div>
+</div>
+<div id="col-facts" class="col" aria-label="Facts" tabindex="-1">
+<div class="col-head"><span id="facts-title">Facts</span><span id="facts-count" class="col-count"></span></div>
+<div id="facts-list" class="col-body" role="listbox" aria-labelledby="facts-title"></div>
+</div>
+<article id="col-reader" class="col reader" aria-label="Selected fact" tabindex="-1">
+<div id="reader-body" class="reader-body"></div>
+</article>
+</section>
+</div>
+
+<footer id="legend" hidden>
+<span class="legend-item"><span class="dot verified" aria-hidden="true"></span> Verified</span>
+<span class="legend-item"><span class="dot unverified" aria-hidden="true"></span> Not verified</span>
+<span class="legend-item"><span class="dot expiring" aria-hidden="true"></span> Expiring soon</span>
+<span class="legend-tip">Hover any dot on a closed branch to preview · Click a dot to open directly</span>
+</footer>
+
+<div id="bud-tip" role="tooltip" hidden></div>
 <p id="status" role="status"></p>
 </body>
 </html>
