@@ -1051,6 +1051,9 @@ async function fetchFact(id) {
     failedFactError = error;
     selectedFact = null;
     showDetailError(id, error);
+    if (view === "tree" && PHONE.matches && $("tree").contains(document.activeElement)) {
+      $("fact").focus();
+    }
     showError(error);
     return;
   }
