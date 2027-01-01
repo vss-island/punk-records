@@ -16,6 +16,7 @@
 <select id="company" aria-label="Company" hidden></select>
 <input id="find" type="search" aria-label="Find a fact" placeholder="Find a fact" autocomplete="off">
 </div>
+<button id="sign-out" type="button" hidden>Sign out</button>
 <button id="theme" type="button"></button>
 </header>
 
@@ -23,9 +24,11 @@
 <noscript><p class="error">This page needs JavaScript.</p></noscript>
 <p id="insecure" class="error" hidden>This connection isn't encrypted, so others on the network could read a key you enter here. Use an https:// address.</p>
 <form id="open" hidden>
+<input type="text" autocomplete="username" value="Punk Records facts" readonly hidden>
 <label for="key">API key</label>
-<input id="key" type="password" autocomplete="off" spellcheck="false" required>
-<p class="hint">Any key of your company shows its facts. The page forgets it when you reload or close it.</p>
+<input id="key" type="password" autocomplete="current-password" spellcheck="false" required>
+<p class="hint">Any key of your company shows its facts.</p>
+<label id="remember-choice" class="check"><input id="remember" type="checkbox"> Keep me signed in for a week</label>
 <button>Show facts</button>
 </form>
 </main>

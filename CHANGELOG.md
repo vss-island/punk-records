@@ -2,6 +2,13 @@
 
 Each release has a section here, headed by its tag. [The release workflow](https://github.com/vss-island/punk-records/blob/main/.github/workflows/release-binaries.yml) copies that section into the GitHub Release, so links must be absolute.
 
+## Unreleased
+
+### Added
+
+- **Stay signed in to `/facts` for a week.** Tick **Keep me signed in for a week** when you enter your key. The sign-in only reads facts, and ends when you sign out, when the key is revoked, or when `PUNK_API_KEY` changes. `/keys` still asks for the key each time. See [ADR-0040](https://github.com/vss-island/punk-records/blob/main/docs/adr/0040-stay-signed-in-to-facts.md).
+- **Password managers can fill in the key** at `/facts` and `/keys`.
+
 ## v0.10.1
 
 ### Fixed

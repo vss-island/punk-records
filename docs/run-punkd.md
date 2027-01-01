@@ -166,7 +166,8 @@ Open `/facts` on your `punkd`, and enter any key of your company. The page draws
 - **Show** keeps only facts that are verified, not verified, about to expire within 14 days, or that replaced an older one. A choice that no fact matches is left out.
 - **Find a fact** matches words in the summary, content, and tags, and the start of an ID (at least 4 characters), not meaning as an agent's search does.
 - An admin key and `PUNK_API_KEY` show every company, one at a time.
-- The page keeps the key only until you reload or close it. Without `PUNK_API_KEY` on `punkd`, it asks for none.
+- Tick **Keep me signed in for a week** to open the page without the key for that long. That sign-in only reads facts. It ends early when you select **Sign out**, or when the key is revoked or `PUNK_API_KEY` changes. Don't use it in a browser you share. It needs `https://`, except on `localhost`.
+- Otherwise the page keeps the key only until you reload or close it. Without `PUNK_API_KEY` on `punkd`, it asks for none.
 
 ### Review wider facts
 
@@ -200,7 +201,7 @@ Set `PUNK_API_KEY` as well. Without it, `/mcp` answers `403 Forbidden: invalid H
 | `DATABASE_URL` | unset | PostgreSQL URL. |
 | `RESP_URL` | unset | URL of a server that speaks the Redis protocol, such as `redis://localhost:6379`. |
 | `PUNK_EXACT_SEARCH_MAX_FACTS` | `2500` | PostgreSQL only. Searches rank a scope with at most this many matching facts by exact distance, and larger scopes through the HNSW index, which can miss a few of the best facts. Raise it to search larger scopes exactly: 10,000 facts took about 34 ms in a test, against 23 through the index. Duplicate checks are always exact. |
-| `PUNK_API_KEY` | unset | When set, every `/api/v1/*` and `/mcp` request needs `Authorization: Bearer <key>`, with this key or [one you created](#give-each-team-a-key). Only the two calls that take an [invite](api.md#invites) code need no key. Unset means no authentication, so `punkd` then listens only on loopback by default. Set it anywhere other than your laptop. |
+| `PUNK_API_KEY` | unset | When set, every `/api/v1/*` and `/mcp` request needs `Authorization: Bearer <key>`, with this key or [one you created](#give-each-team-a-key). Only the two calls that take an [invite](api.md#invites) code, and signing out of `/facts`, need no key. Unset means no authentication, so `punkd` then listens only on loopback by default. Set it anywhere other than your laptop. |
 | `EMBEDDING_PROVIDER` | `localhash` | `localhash` (tests and demos only), `openai`, `gemini`, or `ollama`. |
 | `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS` | per provider | Override the model and vector size. Changing either hides facts stored under the old ones until you run [`punk reembed`](cli.md#reembed). |
 | `OPENAI_API_KEY`, `GEMINI_API_KEY` | unset | Provider credentials. |

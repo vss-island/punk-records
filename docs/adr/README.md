@@ -43,6 +43,7 @@ This directory documents the key architectural decisions made when designing **P
 | [0037](0037-set-a-missing-summary.md) | Give a Fact Its Missing Summary | Accepted (amends 0036) | 2026-12-31 | `set_summary` adds a summary to a fact that has none, once, records which key did it, and changes nothing else. |
 | [0038](0038-calmer-facts-tree.md) | A Calmer Tree of Facts | Accepted (amends 0035 and 0036) | 2026-12-31 | `/facts` starts at the first branch with a choice, keeps a branch in place when it opens, and draws a dot for each fact in a closed branch. |
 | [0039](0039-detect-changed-facts.md) | Find Out Which Facts of a Copy Changed | Accepted | 2026-12-31 | `punkd` calculates a version for each scope and one for the company, which is an ETag. `punk pull` keeps a copy on disk, reads only the scopes that differ, and lists what changed. |
+| [0040](0040-stay-signed-in-to-facts.md) | Stay Signed In to the Facts Page | Accepted (amends 0034 and 0035) | 2027-01-01 | `/facts` can keep a browser signed in for a week with a signed cookie that only reads facts and ends when its key is revoked. `/keys` still asks each time. |
 
 ## Convention
 
