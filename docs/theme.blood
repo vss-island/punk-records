@@ -1,9 +1,96 @@
-/// The theme of Punk Records: the apple by the lagoon.
+/// The theme of Punk Records: the apple by the lagoon, and the satellites that sync with it.
 /// What a theme can do: https://github.com/vss-island/kozuki/blob/main/docs/write/theme.md
 namespace theme
 
 pub fn theme() -> look.Theme {
     look.lagoon()
-        .showing(look.apple())
+        .showing(with_satellites(look.apple()))
         .css(".start figure img{display:block;width:100%;height:auto;border-radius:14px}.start h2{margin:0 0 18px;font-size:clamp(26px,2.6vw,40px)}.start div p{margin:0 0 14px;font-size:18px}")
 }
+
+/// Puts satellites around the apple of Kozuki. Its shader stays as it is, and only gets other names for its functions.
+fn with_satellites(move apple: look.Symbol) -> look.Symbol {
+    apple.shader = "${APART}${apple.shader}${SATELLITES}"
+    apple.says("A carved apple floats around a glowing core, over a misty lagoon with towers of rock. Four satellites hover around it, and small lights run between them and the core. The apple opens, sends out small blocks and takes them back in.")
+}
+
+const APART: str = r#"
+#define reach apple_reach
+#define map apple_map
+#define skin apple_skin
+"#
+
+const SATELLITES: str = r#"
+#undef reach
+#undef map
+#undef skin
+float reach() { return max(12., apple_reach()); }
+
+vec3 SAT[4];
+vec3 place(int i) {
+  vec3 v = i == 0 ? vec3(-2.3, 1.55, .2) : i == 1 ? vec3(2.15, 1.6, .5) : i == 2 ? vec3(-2.25, -1.25, .1) : vec3(2.2, -1.3, .2);
+  float k = float(i) * 1.9;
+  return v + .09 * vec3(sin(T * .5 + k), cos(T * .7 + k), sin(T * .4 + k * 2.));
+}
+void pre() { for (int i = 0; i < 4; i++) SAT[i] = place(i); }
+
+float block(vec3 p, vec3 b) {
+  p = abs(p) - b;
+  return length(max(p, 0.)) + min(max(p.x, max(p.y, p.z)), 0.);
+}
+/* The place p, seen from satellite i, which is at b. */
+vec3 aboard(vec3 p, vec3 b, int i) {
+  float k = float(i);
+  p -= b;
+  p.xy *= rot((i == 0 || i == 3 ? -.35 : .35) + .08 * sin(T * .6 + k));
+  p.xz *= rot(.5 * sin(T * .35 + k * 2.));
+  return p;
+}
+float hull(vec3 p) { return min(block(p, vec3(.1, .16, .1)) - .015, length(p - vec3(0, .25, 0)) - .05); }
+float panels(vec3 p) {
+  p.x = abs(p.x);
+  return min(block(p - vec3(.36, 0, 0), vec3(.19, .11, .012)), block(p - vec3(.15, 0, 0), vec3(.05, .015, .015)));
+}
+/* The way from the core (u = 0) to satellite i at b (u = 1), which bends up or down. */
+vec3 way(float u, vec3 b, int i) {
+  vec3 up = vec3(0, i < 2 ? .34 : -.34, 0);
+  return b * u + (up - b * dot(up, b) / dot(b, b)) * sin(u * 3.14159);
+}
+float thread(vec3 p, vec3 b, int i) { return length(p - way(clamp(dot(p, b) / dot(b, b), 0., 1.), b, i)) - .008; }
+/* Facts on the way: they go in from two satellites, and out to the others. */
+float facts(vec3 p, vec3 b, int i) {
+  float u = clamp(dot(p, b) / dot(b, b), 0., 1.), s = T * (i == 0 || i == 3 ? -.8 : .8) + float(i) * .37;
+  return length(p - way(clamp((floor(u * 6. - s + .5) + s) / 6., .1, .9), b, i)) - .042;
+}
+float map(vec3 p) {
+  float s = length(p) - sqrt(apple_reach());
+  s = s > .3 ? s : apple_map(p);
+  for (int i = 0; i < 4; i++) {
+    float far = length(p - SAT[i]) - .62;
+    if (far > .2) s = min(s, far);
+    else { vec3 q = aboard(p, SAT[i], i); s = min(s, min(hull(q), panels(q))); }
+    /* Far from the straight line to the satellite, the way and its facts aren't worth the work. */
+    far = length(p - SAT[i] * clamp(dot(p, SAT[i]) / dot(SAT[i], SAT[i]), 0., 1.)) - .42;
+    if (far > .1) s = min(s, far);
+    else s = min(s, min(thread(p, SAT[i], i), facts(p, SAT[i], i)) * .8);
+  }
+  return s;
+}
+vec3 skin(vec3 p, vec3 d, float t) {
+  for (int i = 0; i < 4; i++) {
+    if (facts(p, SAT[i], i) < .02) return G * 1.2;
+    if (thread(p, SAT[i], i) < .02) return mix(MID, G, .55);
+    vec3 q = aboard(p, SAT[i], i);
+    if (length(q) > .7) continue;
+    float a = hull(q), b = panels(q);
+    if (min(a, b) > .02) continue;
+    vec3 k = rock(p, d, nor(p), h1(floor(q * 90.)));
+    if (b < a) {
+      float x = abs(abs(q.x) - .36);
+      return etch(k, min(min(.19 - x, .11 - abs(q.y)), x) - .008, t, .75);
+    }
+    return etch(k, q.y > .19 ? -1. : abs(abs(q.y) - .11) - .012, t, .9 + .3 * sin(T * 2. + float(i)));
+  }
+  return apple_skin(p, d, t);
+}
+"#
