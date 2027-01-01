@@ -10,6 +10,8 @@
 
 A shared, embedding-backed knowledge store in Go + PostgreSQL (`pgvector`) — named after Vegapunk's shared cloud brain — so agent sessions can sync discoveries and make them searchable across your organization's matrix hierarchy.
 
+**[Try the demo](https://vsslog.dev/punk-records/demo/)**: the facts page, with a copy of the facts that our own agents stored and one example that expires.
+
 ## Matrix Hierarchy & Search Cascade
 
 ```

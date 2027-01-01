@@ -1,0 +1,3 @@
+#demo { flex: none; margin: 0; padding: 8px 24px; background: var(--line); font-size: 14px; }
+#demo a { color: var(--accent); font-weight: 600; text-underline-offset: .2em; }
+@media (max-width: 759px) { #demo { padding-inline: 16px; } }

@@ -9,6 +9,9 @@ on:
       - '!docs/testing.md'
       - 'kozuki.toml'
       - 'scripts/install.sh'
+      - 'scripts/build-demo.sh'
+      - 'demo/**'
+      - 'internal/api/web/**'
       - '.github/workflows/pages.yml'
   push:
     branches: [main]
@@ -41,6 +44,12 @@ jobs:
       # The address in `curl ... | sh`.
       - name: Add the install script
         run: cp scripts/install.sh "$SITE/install.sh"
+        env:
+          SITE: ${{ steps.docs.outputs.path }}
+
+      # At vsslog.dev/punk-records/demo/.
+      - name: Add the demo of the facts page
+        run: scripts/build-demo.sh "$SITE/demo"
         env:
           SITE: ${{ steps.docs.outputs.path }}
 
