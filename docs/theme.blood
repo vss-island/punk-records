@@ -3,5 +3,7 @@
 namespace theme
 
 pub fn theme() -> look.Theme {
-    look.lagoon().showing(look.apple())
+    look.lagoon()
+        .showing(look.apple())
+        .css(".start figure img{display:block;width:100%;height:auto;border-radius:14px}.start h2{margin:0 0 18px;font-size:clamp(26px,2.6vw,40px)}.start div p{margin:0 0 14px;font-size:18px}")
 }
