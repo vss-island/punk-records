@@ -21,6 +21,8 @@ let facts = []; // of the whole company, or those that match the search
 let total = null; // how many facts there are without a search, once known
 let selected = null; // ID of the open fact
 let selectedFact = null; // cached full fact object for the selected ID
+let inFlightFactID = null; // ID of the detail request currently in flight
+let failedFactID = null; // ID whose last detail request failed (prevents auto-retry loops)
 let group = "Topic";
 let filter = 0;
 let view = loadViewPref();
@@ -40,6 +42,7 @@ let factList = [];
 let selectedScope = null;
 let selectedTopic = null;
 let activeCol = "topics"; // "scopes" | "topics" | "facts"
+let pendingColumnFocus = null; // data-col-id to focus after next Columns redraw
 let mobileStage = "topics"; // "scopes" | "topics" | "facts" | "reader"
 
 const PAGE = 8;
@@ -232,6 +235,7 @@ async function load() {
   if (!query) total = facts.length;
   flipped = new Map();
   shown = new Map();
+  failedFactID = null;
   draw();
 }
 
@@ -259,14 +263,17 @@ $("company").addEventListener("change", () => {
 function syncColumnsFromSelected() {
   if (!selected) return;
   const f = facts.find((item) => item.id === selected);
-  if (!f) return;
+  if (!f) {
+    if (PHONE.matches && selectedFact?.id === selected) mobileStage = "reader";
+    return;
+  }
   selectedScope = scopeKey(f.scope_type, f.scope_slug);
   const rawTopic = group === "Topic" ? (f.tags?.[0] ?? "") : (f.repo ?? "");
   selectedTopic = rawTopic || "__none__";
   if (PHONE.matches) mobileStage = "reader";
 }
 
-function setView(next) {
+function setView(next, redraw = true) {
   if (next === view) return;
   view = next;
   saveViewPref(next);
@@ -274,7 +281,7 @@ function setView(next) {
   if (next === "columns") {
     syncColumnsFromSelected();
   }
-  draw();
+  if (redraw) draw();
 }
 
 function drawChoices() {
@@ -294,8 +301,8 @@ function drawChoices() {
     }));
   };
   fill("views", [
-    { name: "Tree", on: view === "tree", pick: () => setView("tree") },
-    { name: "Columns", on: view === "columns", pick: () => setView("columns") },
+    { name: "Tree", on: view === "tree", pick: () => setView("tree", false) },
+    { name: "Columns", on: view === "columns", pick: () => setView("columns", false) },
   ]);
   fill("groups", ["Topic", "Repository"].map((name) => ({
     name,
@@ -349,16 +356,26 @@ function draw(moving = false) {
   $("legend").hidden = !isTree || PHONE.matches;
   $("columns").hidden = isTree;
   $("mobile-crumb").hidden = isTree || !PHONE.matches;
-  $("fact").hidden = !isTree || !selectedFact || !selected;
-  $("resizer").hidden = !isTree || !selectedFact || !selected || PHONE.matches;
+  $("fact").hidden = !isTree || !selected;
+  $("resizer").hidden = !isTree || !selected || PHONE.matches;
 
   if (isTree) {
     drawTree(list, query, moving);
-    if (selectedFact && selectedFact.id === selected) showFactDrawer(selectedFact);
   } else {
     hideTip();
     drawColumns(list, query);
-    if (selectedFact && selectedFact.id === selected) showFactReader(selectedFact);
+  }
+
+  // Single owner for rendering or loading the active fact detail.
+  if (selected && selectedFact?.id === selected) {
+    if (isTree) showFactDrawer(selectedFact);
+    else showFactReader(selectedFact);
+  } else if (selected && selected === failedFactID) {
+    // Keep the error state shown; require explicit retry or a new selection.
+  } else if (selected) {
+    fetchFact(selected);
+  } else if (!isTree) {
+    $("reader-body").replaceChildren(el("div", { className: "reader-empty", textContent: "Select a fact to read." }));
   }
 }
 
@@ -753,7 +770,21 @@ function buildTopics(list) {
   return [...map.values()].sort((a, b) => b.facts.length - a.facts.length || a.name.localeCompare(b.name));
 }
 
+function setActiveCol(col) {
+  activeCol = col;
+  for (const name of ["scopes", "topics", "facts"]) {
+    $(`col-${name}`).classList.toggle("focused", activeCol === name);
+  }
+}
+
+for (const name of ["scopes", "topics", "facts"]) {
+  $(`col-${name}`).addEventListener("focusin", () => setActiveCol(name));
+}
+
 function drawColumns(filtered, query) {
+  const focusedColId = pendingColumnFocus ?? ($("columns").contains(document.activeElement) ? document.activeElement?.dataset?.colId : null);
+  pendingColumnFocus = null;
+
   scopeList = buildScopes(filtered);
   const showScopes = scopeList.length > 1;
   $("col-scopes").hidden = !showScopes;
@@ -768,7 +799,9 @@ function drawColumns(filtered, query) {
     $("scopes-list").replaceChildren();
     $("topics-list").replaceChildren(el("p", { className: "reader-empty", textContent: "No matching facts." }));
     $("facts-list").replaceChildren();
-    $("reader-body").replaceChildren(el("div", { className: "reader-empty", textContent: "Try clearing the search or filter." }));
+    if (!selected) {
+      $("reader-body").replaceChildren(el("div", { className: "reader-empty", textContent: "Try clearing the search or filter." }));
+    }
     updateMobileCrumb(false, null, null);
     return;
   }
@@ -789,8 +822,9 @@ function drawColumns(filtered, query) {
   $("facts-title").textContent = activeTopicObj ? activeTopicObj.name : "Facts";
   $("facts-count").textContent = String(factList.length);
 
-  // Auto-select first fact in the active topic on desktop when current selection isn't in it.
-  if (!PHONE.matches && !factList.some((f) => f.id === selected) && factList.length) {
+  // Only auto-select on desktop when nothing is currently selected or failed.
+  // Never overwrite an open fact across view switches or filtering.
+  if (!PHONE.matches && !selected && !failedFactID && factList.length) {
     selected = factList[0].id;
     selectedFact = null;
   }
@@ -810,9 +844,13 @@ function drawColumns(filtered, query) {
     el("div", { className: "item-row" }, el("span", { className: "item-name", textContent: s.name }), el("span", { className: "item-count", textContent: s.facts.length.toLocaleString() })),
     ...(s.note ? [el("span", { className: "item-sub", textContent: s.note })] : []),
     el("div", { className: "micro-bar" }, fill));
+    btn.dataset.colId = `scope:${s.id}`;
     btn.addEventListener("click", () => {
       selectedScope = s.id;
-      activeCol = "scopes";
+      failedFactID = null;
+      if (!PHONE.matches) { selected = null; selectedFact = null; }
+      setActiveCol("scopes");
+      pendingColumnFocus = btn.dataset.colId;
       if (PHONE.matches) mobileStage = "topics";
       draw();
     });
@@ -834,9 +872,13 @@ function drawColumns(filtered, query) {
     },
     el("div", { className: "item-row" }, el("span", { className: "item-name", textContent: t.name }), el("span", { className: "item-count", textContent: t.facts.length.toLocaleString() })),
     bar);
+    btn.dataset.colId = `topic:${t.id}`;
     btn.addEventListener("click", () => {
       selectedTopic = t.id;
-      activeCol = "topics";
+      failedFactID = null;
+      if (!PHONE.matches) { selected = null; selectedFact = null; }
+      setActiveCol("topics");
+      pendingColumnFocus = btn.dataset.colId;
       if (PHONE.matches) mobileStage = "facts";
       draw();
     });
@@ -866,18 +908,18 @@ function drawColumns(filtered, query) {
   }
   $("facts-list").replaceChildren(...factNodes);
 
-  for (const col of ["scopes", "topics", "facts"]) {
-    $(`col-${col}`).classList.toggle("focused", activeCol === col);
+  setActiveCol(activeCol);
+
+  if (focusedColId) {
+    const target = $("columns").querySelector(`[data-col-id="${CSS.escape(focusedColId)}"]`);
+    if (target) {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
   }
 
   if (PHONE.matches && !showScopes && mobileStage === "scopes") mobileStage = "topics";
   updateMobileCrumb(showScopes, activeScopeObj, activeTopicObj);
-
-  if (selected && (!selectedFact || selectedFact.id !== selected)) {
-    fetchFact(selected);
-  } else if (!selected) {
-    $("reader-body").replaceChildren(el("div", { className: "reader-empty", textContent: "Select a fact to read." }));
-  }
 }
 
 function renderColumnFactRow(f, query) {
@@ -897,8 +939,11 @@ function renderColumnFactRow(f, query) {
       ...secondary.map((t) => el("span", { className: "fact-chip", textContent: t })),
       ...(expiring(f) ? [el("span", { className: "fact-chip warn", textContent: "Expiring" })] : []),
       el("code", { className: "fact-id", textContent: shortID(f.id) }))));
+  btn.setAttribute("aria-label", `${st.text}: ${title}, ${shortID(f.id)}`);
+  btn.dataset.colId = `fact:${f.id}`;
   btn.addEventListener("click", () => {
-    activeCol = "facts";
+    setActiveCol("facts");
+    pendingColumnFocus = btn.dataset.colId;
     if (PHONE.matches) mobileStage = "reader";
     openFact(f.id);
   });
@@ -937,19 +982,62 @@ $("crumb-back").addEventListener("click", () => {
 
 // ==================== FACT FETCHING & DETAIL RENDERING ====================
 
+function showLoadingDetail() {
+  if (view === "columns") {
+    $("reader-body").replaceChildren(el("div", { className: "reader-empty", role: "status", textContent: "Loading fact…" }));
+  } else {
+    const closeBtn = el("button", { type: "button", className: "icon-btn", textContent: "Close", title: "Close (Esc)" });
+    closeBtn.addEventListener("click", closeFact);
+    $("fact").replaceChildren(
+      el("div", { className: "drawer-head" },
+        el("span", { className: "state", role: "status", textContent: "Loading fact…" }),
+        el("div", { className: "head-actions" }, closeBtn)),
+    );
+    $("fact").hidden = false;
+    $("resizer").hidden = PHONE.matches;
+  }
+}
+
+function showReaderError(id, error) {
+  const retry = el("button", { type: "button", className: "secondary", textContent: "Try again" });
+  retry.addEventListener("click", () => {
+    failedFactID = null;
+    fetchFact(id);
+  });
+  $("reader-body").replaceChildren(
+    el("div", { className: "reader-empty", role: "alert" },
+      el("p", { textContent: error.message || "Could not load this fact." }),
+      retry),
+  );
+}
+
 let opens = 0;
 async function fetchFact(id) {
+  if (inFlightFactID === id) return;
   const turn = ++opens;
+  inFlightFactID = id;
+  failedFactID = null;
+  showLoadingDetail();
   let fact;
   try {
     fact = await api(`facts/${id}?${new URLSearchParams({ company })}`);
   } catch (error) {
     if (turn !== opens) return;
+    inFlightFactID = null;
+    if (view === "columns") {
+      failedFactID = id;
+      selectedFact = null;
+      showReaderError(id, error);
+      showError(error);
+      return;
+    }
     closeFact();
     showError(error);
     return;
   }
   if (turn !== opens) return;
+  inFlightFactID = null;
+  failedFactID = null;
   showError(null);
   selectedFact = fact;
   if (view === "tree") {
@@ -965,19 +1053,17 @@ async function fetchFact(id) {
 
 function openFact(id) {
   selected = id;
-  if (selectedFact && selectedFact.id === id) {
-    draw();
-    if (view === "tree" && PHONE.matches) $("fact").focus();
-    return;
-  }
-  selectedFact = null;
+  failedFactID = null;
+  if (selectedFact?.id !== id) selectedFact = null;
   draw();
-  fetchFact(id);
+  if (view === "tree" && selectedFact?.id === id && PHONE.matches) $("fact").focus();
 }
 
 function closeFact() {
   const id = selected;
   opens++;
+  inFlightFactID = null;
+  failedFactID = null;
   selected = null;
   selectedFact = null;
   $("fact").hidden = true;
@@ -1142,15 +1228,25 @@ document.addEventListener("keydown", (e) => {
     return;
   }
 
+  // Sync activeCol to whichever column actually holds keyboard focus.
+  const focused = document.activeElement;
+  for (const name of ["scopes", "topics", "facts"]) {
+    if ($(`col-${name}`).contains(focused)) {
+      setActiveCol(name);
+      break;
+    }
+  }
+
   // Columns keyboard navigation: ←/→ switch column, ↑/↓ step items.
   const cols = scopeList.length > 1 ? ["scopes", "topics", "facts"] : ["topics", "facts"];
-  if (e.key === "ArrowRight") {
+  if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
     e.preventDefault();
-    activeCol = cols[Math.min(cols.length - 1, cols.indexOf(activeCol) + 1)];
-    draw();
-  } else if (e.key === "ArrowLeft") {
-    e.preventDefault();
-    activeCol = cols[Math.max(0, cols.indexOf(activeCol) - 1)];
+    const step = e.key === "ArrowRight" ? 1 : -1;
+    const nextCol = cols[Math.min(cols.length - 1, Math.max(0, cols.indexOf(activeCol) + step))];
+    setActiveCol(nextCol);
+    if (nextCol === "scopes" && selectedScope) pendingColumnFocus = `scope:${selectedScope}`;
+    else if (nextCol === "topics" && selectedTopic) pendingColumnFocus = `topic:${selectedTopic}`;
+    else if (nextCol === "facts") pendingColumnFocus = `fact:${selected ?? factList[0]?.id ?? ""}`;
     draw();
   } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
     e.preventDefault();
@@ -1159,14 +1255,22 @@ document.addEventListener("keydown", (e) => {
       const ids = ["__all__", ...scopeList.map((s) => s.id)];
       const i = Math.max(0, ids.indexOf(selectedScope));
       selectedScope = ids[(i + delta + ids.length) % ids.length];
+      failedFactID = null;
+      if (!PHONE.matches) { selected = null; selectedFact = null; }
+      pendingColumnFocus = `scope:${selectedScope}`;
       draw();
     } else if (activeCol === "topics" && topicList.length) {
       const i = Math.max(0, topicList.findIndex((t) => t.id === selectedTopic));
       selectedTopic = topicList[(i + delta + topicList.length) % topicList.length].id;
+      failedFactID = null;
+      if (!PHONE.matches) { selected = null; selectedFact = null; }
+      pendingColumnFocus = `topic:${selectedTopic}`;
       draw();
     } else if (activeCol === "facts" && factList.length) {
       const i = Math.max(0, factList.findIndex((f) => f.id === selected));
-      openFact(factList[(i + delta + factList.length) % factList.length].id);
+      const nextID = factList[(i + delta + factList.length) % factList.length].id;
+      pendingColumnFocus = `fact:${nextID}`;
+      openFact(nextID);
     }
   }
 });
