@@ -2,6 +2,8 @@
 
 Start with `punk doctor`: it checks that `punkd` is reachable, that the API key works, that your company, team, and function exist, and that the embedding provider answers. The last two need `PUNK_COMPANY`.
 
+<div class="filterable" data-label="Filter symptoms or error codes">
+
 | Symptom | Cause and fix |
 | --- | --- |
 | Connection refused from another machine | Without `PUNK_API_KEY`, `punkd` listens only on `127.0.0.1`. Set `PUNK_API_KEY` (recommended), or set `PUNK_ADDR` explicitly. With Docker Compose, set `PUNK_API_KEY` and `PUNK_BIND=0.0.0.0` instead. |
@@ -30,3 +32,5 @@ Start with `punk doctor`: it checks that `punkd` is reachable, that the API key 
 | Facts vanish after a restart | `punkd` is using the in-memory store. Set `DATABASE_URL`, and unset `PUNK_STORAGE` (or set it to `postgres`): `PUNK_STORAGE=memory` wins over `DATABASE_URL`. |
 | `punkd` stops with `no vector sets` or `can't search as the store needs` | The server at `RESP_URL` is too old, or lacks vector sets. Use Redis 8.2 or later, or [Tortoise](run-punkd.md#use-redis-or-tortoise-instead-of-postgresql). |
 | `punkd` stops with `NOBRANCH` | The user in `RESP_URL` is a branch that Tortoise doesn't have. Create it, or leave the user out for `main`. |
+
+</div>
