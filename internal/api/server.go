@@ -154,7 +154,11 @@ func (s *Server) route(pattern string, h handlerFunc) {
 // readRoute is route for what /facts reads, which a browser's session may too.
 // h must not change anything.
 func (s *Server) readRoute(pattern string, h handlerFunc) {
-	s.mux.Handle(pattern, s.requireAuthBy(s.authenticateReader, s.handler(h)))
+	s.mux.Handle(pattern, s.requireAuthBy(s.authenticateReader, s.handler(func(w http.ResponseWriter, r *http.Request) error {
+		// Unlike for a request with a key, a cache could store the answer to one with a cookie.
+		w.Header().Set("Cache-Control", "no-store")
+		return h(w, r)
+	})))
 }
 
 // publicRoute registers h for requests from anyone, so h has to check them.

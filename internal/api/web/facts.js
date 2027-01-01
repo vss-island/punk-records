@@ -81,7 +81,8 @@ $("open").addEventListener("submit", (event) => {
   busy([event.submitter], async () => {
     key = $("key").value.trim();
     try {
-      session = $("remember").checked ? await call("POST", "session", { key, session: true }) : {};
+      // An earlier try may have signed in and then failed to load the facts.
+      session = await call($("remember").checked ? "POST" : "DELETE", "session", { key, session: true });
       await start();
       $("key").value = "";
     } catch (error) {

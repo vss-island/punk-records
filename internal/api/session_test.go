@@ -86,6 +86,9 @@ func TestSessionOnlyReadsFacts(t *testing.T) {
 			t.Errorf("%s: got %d, want 401", target, got)
 		}
 	}
+	if rec := request(t, s.Handler(), "GET", "/api/v1/facts/tree?company=acme", rootKey, nil, nil); rec.Header().Get("Cache-Control") != "no-store" {
+		t.Errorf("Cache-Control of the tree: got %q, want no-store", rec.Header().Get("Cache-Control"))
+	}
 	if got := statusWith(s, treePath, cookie, "Bearer wrong"); got != http.StatusUnauthorized {
 		t.Errorf("a wrong key next to a session: got %d, want 401", got)
 	}
