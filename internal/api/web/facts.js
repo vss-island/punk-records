@@ -23,6 +23,7 @@ let selected = null; // ID of the open fact
 let selectedFact = null; // cached full fact object for the selected ID
 let inFlightFactID = null; // ID of the detail request currently in flight
 let failedFactID = null; // ID whose last detail request failed (prevents auto-retry loops)
+let failedFactError = null; // error from the failed detail request for failedFactID
 let group = "Topic";
 let filter = 0;
 let view = loadViewPref();
@@ -236,6 +237,7 @@ async function load() {
   flipped = new Map();
   shown = new Map();
   failedFactID = null;
+  failedFactError = null;
   draw();
 }
 
@@ -371,7 +373,7 @@ function draw(moving = false) {
     if (isTree) showFactDrawer(selectedFact);
     else showFactReader(selectedFact);
   } else if (selected && selected === failedFactID) {
-    // Keep the error state shown; require explicit retry or a new selection.
+    showDetailError(selected, failedFactError);
   } else if (selected) {
     fetchFact(selected);
   } else if (!isTree) {
@@ -848,6 +850,7 @@ function drawColumns(filtered, query) {
     btn.addEventListener("click", () => {
       selectedScope = s.id;
       failedFactID = null;
+      failedFactError = null;
       if (!PHONE.matches) { selected = null; selectedFact = null; }
       setActiveCol("scopes");
       pendingColumnFocus = btn.dataset.colId;
@@ -876,6 +879,7 @@ function drawColumns(filtered, query) {
     btn.addEventListener("click", () => {
       selectedTopic = t.id;
       failedFactID = null;
+      failedFactError = null;
       if (!PHONE.matches) { selected = null; selectedFact = null; }
       setActiveCol("topics");
       pendingColumnFocus = btn.dataset.colId;
@@ -998,46 +1002,62 @@ function showLoadingDetail() {
   }
 }
 
-function showReaderError(id, error) {
+function showDetailError(id, error) {
   const retry = el("button", { type: "button", className: "secondary", textContent: "Try again" });
   retry.addEventListener("click", () => {
     failedFactID = null;
+    failedFactError = null;
     fetchFact(id);
   });
-  $("reader-body").replaceChildren(
-    el("div", { className: "reader-empty", role: "alert" },
-      el("p", { textContent: error.message || "Could not load this fact." }),
-      retry),
-  );
+  const message = error?.message || "Could not load this fact.";
+  if (view === "columns") {
+    $("reader-body").replaceChildren(
+      el("div", { className: "reader-empty", role: "alert" },
+        el("p", { textContent: message }),
+        retry),
+    );
+  } else {
+    const closeBtn = el("button", { type: "button", className: "icon-btn", textContent: "Close", title: "Close (Esc)" });
+    closeBtn.addEventListener("click", closeFact);
+    $("fact").replaceChildren(
+      el("div", { className: "drawer-head" },
+        el("span", { className: "state", role: "alert", textContent: "Could not load fact" }),
+        el("div", { className: "head-actions" }, closeBtn)),
+      el("div", { className: "reader-empty", role: "alert" },
+        el("p", { textContent: message }),
+        retry),
+    );
+    $("fact").hidden = false;
+    $("resizer").hidden = PHONE.matches;
+  }
 }
 
 let opens = 0;
 async function fetchFact(id) {
+  // Always reflect loading in the active view even when deduplicating an in-flight request.
+  showLoadingDetail();
   if (inFlightFactID === id) return;
   const turn = ++opens;
   inFlightFactID = id;
   failedFactID = null;
-  showLoadingDetail();
+  failedFactError = null;
   let fact;
   try {
     fact = await api(`facts/${id}?${new URLSearchParams({ company })}`);
   } catch (error) {
     if (turn !== opens) return;
     inFlightFactID = null;
-    if (view === "columns") {
-      failedFactID = id;
-      selectedFact = null;
-      showReaderError(id, error);
-      showError(error);
-      return;
-    }
-    closeFact();
+    failedFactID = id;
+    failedFactError = error;
+    selectedFact = null;
+    showDetailError(id, error);
     showError(error);
     return;
   }
   if (turn !== opens) return;
   inFlightFactID = null;
   failedFactID = null;
+  failedFactError = null;
   showError(null);
   selectedFact = fact;
   if (view === "tree") {
@@ -1054,6 +1074,7 @@ async function fetchFact(id) {
 function openFact(id) {
   selected = id;
   failedFactID = null;
+  failedFactError = null;
   if (selectedFact?.id !== id) selectedFact = null;
   draw();
   if (view === "tree" && selectedFact?.id === id && PHONE.matches) $("fact").focus();
@@ -1064,6 +1085,7 @@ function closeFact() {
   opens++;
   inFlightFactID = null;
   failedFactID = null;
+  failedFactError = null;
   selected = null;
   selectedFact = null;
   $("fact").hidden = true;
@@ -1256,6 +1278,7 @@ document.addEventListener("keydown", (e) => {
       const i = Math.max(0, ids.indexOf(selectedScope));
       selectedScope = ids[(i + delta + ids.length) % ids.length];
       failedFactID = null;
+      failedFactError = null;
       if (!PHONE.matches) { selected = null; selectedFact = null; }
       pendingColumnFocus = `scope:${selectedScope}`;
       draw();
@@ -1263,6 +1286,7 @@ document.addEventListener("keydown", (e) => {
       const i = Math.max(0, topicList.findIndex((t) => t.id === selectedTopic));
       selectedTopic = topicList[(i + delta + topicList.length) % topicList.length].id;
       failedFactID = null;
+      failedFactError = null;
       if (!PHONE.matches) { selected = null; selectedFact = null; }
       pendingColumnFocus = `topic:${selectedTopic}`;
       draw();
