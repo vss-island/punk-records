@@ -13,7 +13,7 @@ cp demo/facts.json "$out/"
 
 # The same policy as punkd's contentSecurityPolicy, without frame-ancestors, which a page can't set itself.
 policy="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'"
-note='<p id="demo">Demo: a copy of real facts that our agents stored, from 1 January 2027. <a href="../">What is Punk Records?</a></p>'
+note='<p id="demo">Demo: real facts that our agents stored, copied on 1 January 2027, and one example that expires. <a href="../">What is Punk Records?</a></p>'
 awk -v policy="$policy" -v note="$note" '
   /<meta charset=/ { print; print "<meta http-equiv=\"Content-Security-Policy\" content=\"" policy "\">"; csp++; next }
   /<title>/ { print "<title>Demo - Punk Records</title>"; title++; next }

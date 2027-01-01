@@ -6,7 +6,11 @@ let file;
 const snapshot = () => file ??= load("facts.json").then((response) => {
   if (!response.ok) throw new Error(`facts.json: status ${response.status}`);
   return response.json();
-}).catch((error) => {
+}).then(({ org, facts }) => ({
+  org,
+  // So that the example of a fact that expires soon never gets old.
+  facts: facts.map(({ expires_in_days: days, ...f }) => days ? { ...f, expires_at: new Date(Date.now() + days * 86400000).toISOString() } : f),
+})).catch((error) => {
   file = undefined; // the next request tries again
   throw error;
 });
