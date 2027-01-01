@@ -1,102 +1,62 @@
 # Architecture
 
-Punk Records is structured as a shared knowledge daemon (`punkd`) backed by PostgreSQL + `pgvector`, paired with a thin stdio MCP adapter (`punk-mcp`) for local agent runtimes.
+Punk Records is a shared knowledge daemon (`punkd`) backed by PostgreSQL + `pgvector`, paired with a thin stdio MCP adapter (`punk-mcp`) and an operator CLI (`punk`). Everything runs out of one Go codebase with clear seams between domain rules, business logic, transports, embeddings, and storage.
 
-## Component Topology
+![Punk Records component topology](diagrams/system-topology.excalidraw)
 
-```mermaid
-flowchart TB
-    LocalAgent["Local Agent (Claude / Cursor / CLI)"] -->|stdio JSON-RPC| PunkMCP["cmd/punk-mcp"]
-    PunkMCP -->|HTTP REST + Bearer + JSON| APIServer
-    RemoteAgent["Remote / HTTP Agent"] -->|Streamable HTTP /mcp + X-Punk-*| APIServer
+*Click any box in the diagram above to jump straight to its deep dive.*
 
-    subgraph Punkd["cmd/punkd"]
-        APIServer["internal/api.Server"]
-        MCPServer["internal/mcpserver"]
-        Service["internal/service.Service"]
-        Embedder["internal/embedder.Embedder"]
-        StoreIface["internal/store.Store"]
+## Design philosophy
 
-        APIServer -->|/api/v1/*| Service
-        APIServer -->|/mcp| MCPServer
-        MCPServer --> Service
-        Service --> Embedder
-        Service --> StoreIface
-    end
+Four choices shape the rest of the codebase:
 
-    Embedder -->|HTTPS /api/embed| EmbBackends["OpenAI / Gemini / Ollama / localhash"]
-    StoreIface -->|pgxpool + pgvector| PG["PostgreSQL + pgvector"]
-    StoreIface -->|go-redis, experimental| RESP["Redis or Tortoise"]
-    StoreIface -->|in-memory fallback| Mem["memory.Store"]
-```
+- **One daemon, thin clients.** `punkd` owns storage, embeddings, migrations, authentication, and RBAC. Both `punk-mcp` and `punk` are stateless HTTP clients that hold no database or embedding credentials.
+- **Parse at the edge, trust inside.** Core invariants—single-scope facts, finite non-zero vectors, valid confidences, and role-scoped principals—are enforced by Go types in [`internal/domain/`](../internal/domain/) before business logic or SQL ever sees them ([ADR-0008](adr/0008-typed-domain-values.md)).
+- **Org-aware vector retrieval.** Searches pull candidates from each scope on the caller's path independently, guard HNSW against duplicate-vector islands, and reserve slots for general rules so large teams never drown out important guidance.
+- **Interchangeable stores.** Business logic talks exclusively to `store.Store`. PostgreSQL + `pgvector`, the experimental RESP store (Redis 8.2+ / Tortoise), and the in-memory store all pass the same contract suite and property tests in [`internal/store/storetest/`](../internal/store/storetest/).
 
-## Matrix Data Model & Schema Constraints
+## Deep dives
 
-Organizations use a **tree + cross-cutting axis** model in [`migrations/001_init.sql`](../migrations/001_init.sql):
+::: cards
 
-- **Structural tree**: `companies` → `units` → `teams`
-- **Cross-cutting axis**: `companies` → `functions`
-- **Facts**: `facts` stores an unconstrained `embedding vector` column alongside `embedding_model` and `embedding_dim`, plus nullable `team_id`, `unit_id`, and `function_id` columns. An embedding of up to about 1,900 dimensions is stored in the row, not out of line, so exact searches read it directly ([ADR-0024](adr/0024-embeddings-in-the-row.md)).
-- **Uses**: `fact_uses` has the last day each fact was among the first three results of a search. It is a separate table because an update of `facts` adds to every index, HNSW included ([ADR-0031](adr/0031-last-use-of-facts.md)).
+- [Search and ranking](architecture-search.md) Per-scope `UNION ALL`, the ranking math, guarded HNSW vs. exact search, `scope_wide` slots, and async usage tracking.
+- [Fact lifecycle and sync](architecture-lifecycle.md) Pre-embed secret scanning, exact dedup, review proposals, immutable supersede chains, `punk attention`, and `punk pull`.
+- [Data model and storage](architecture-storage.md) Domain types, composite tenant isolation, advisory-locked migrations, inline embeddings, and the RESP store layout.
+- [Security and transports](architecture-security.md) Constant-time auth, `Service.As` capability scoping, dual MCP transports, one-time invites, and prompt-injection hardening.
 
-Integrity is enforced in PostgreSQL via:
-- **Composite foreign keys**: `teams(company_id, unit_id)` → `units(company_id, id)` and `facts(company_id, <entity>_id)` → `<entities>(company_id, id)` guarantee all relationships stay inside one company.
-- **Scope exclusivity (`chk_fact_scope_columns`)**: ensures `scope_type` matches exactly which foreign key column (`team_id`, `unit_id`, `function_id`, or none for `company`) is populated.
-- **Partial indexes**: B-tree indexes per active scope (`idx_facts_active_team`, `idx_facts_active_unit`, `idx_facts_active_function`, `idx_facts_active_company`), a GIN index on `tags` (`idx_facts_tags_gin`), an expiration index (`idx_facts_expires_at`), an index of the facts that wait for review (`idx_facts_proposed`), and a dynamic partial expression HNSW index (`idx_facts_embedding_hnsw_<dim>`) created on startup for dimensions `1 <= dim <= 2000`.
+:::
 
-The RESP store has no schema. [`internal/store/resp/layout.go`](../internal/store/resp/layout.go) lists its keys and vector sets, and [ADR-0029](adr/0029-resp-store.md) explains them.
+## Component map
 
-## Request & Query Execution Flows
+| Layer | Package | Responsibility |
+| --- | --- | --- |
+| Daemon entrypoint | [`cmd/punkd/main.go`](../cmd/punkd/main.go) | Loads config, initializes embedder and store, mounts REST, `/mcp`, and embedded browser pages, handles graceful shutdown. |
+| Stdio MCP adapter | [`cmd/punk-mcp/main.go`](../cmd/punk-mcp/main.go) | Lightweight local bridge forwarding MCP tool calls over HTTP to `punkd`; logs strictly to `stderr`. |
+| Operator CLI | [`cmd/punk/main.go`](../cmd/punk/main.go), [`internal/cli/`](../internal/cli/cli.go) | Org sync, key management, review queue, terminal search/store/verify, `pull`, `attention`, `import`/`export`, and `reembed`. |
+| HTTP & Web UI | [`internal/api/`](../internal/api/) | Bearer auth middleware, `X-Punk-*` context extraction, JSON error mapping, typed HTTP `Client`, and `/facts`, `/keys`, `/join`. |
+| MCP server | [`internal/mcpserver/`](../internal/mcpserver/server.go) | Exposes 8 tools over a shared `Backend` interface, quotes untrusted text, bounds output size, and binds `/mcp` sessions. |
+| Core service | [`internal/service/`](../internal/service/service.go) | Validation, `Service.As` RBAC, secret rejection, exact dedup, weighted cascade orchestration, `keepPlaces`, and `useNotes`. |
+| Domain model | [`internal/domain/`](../internal/domain/) | Pure validated values (`Scope`, `Embedding`, `Confidence`), lifecycle states, secret rules, history trimming, and scope hashing. |
+| Embedder port | [`internal/embedder/`](../internal/embedder/) | `Embedder` interface returning validated `domain.Embedding` for OpenAI, Gemini, Ollama, and `localhash`. |
+| Storage port | [`internal/store/`](../internal/store/store.go) | `Store` interface implemented by [`postgres/`](../internal/store/postgres/), [`resp/`](../internal/store/resp/), and [`memory/`](../internal/store/memory/). |
+| Schema migrations | [`migrations/`](../migrations/) | Embedded SQL migrations (`001_init.sql` onwards) applied in lexical order under a session advisory lock. |
 
-```mermaid
-sequenceDiagram
-    participant A as Agent Session
-    participant S as service.Service
-    participant E as embedder.Embedder
-    participant DB as store.Store
+## End-to-end request flows
 
-    Note over A,DB: Storing a fact (store_fact / POST /api/v1/facts)
-    A->>S: StoreFact(context, scope_type, content, dedup_mode)
-    S->>DB: ResolveContext (team -> auto-resolve unit)
-    S->>E: Embed(content, TaskDocument)
-    E-->>S: validated domain.Embedding
-    S->>DB: Search(SimilarInScopeQuery, sim >= 0.90)
-    alt dedup_mode=skip and sim >= 0.92
-        S-->>A: existing fact (deduplicated=true)
-    else insert (with optional atomic supersede)
-        S->>DB: InsertFact(fact, supersedeID)
-        S-->>A: stored fact
-    end
+Every write and search follows a predictable path through the daemon:
 
-    Note over A,DB: Searching facts (search_facts / POST /api/v1/facts/search)
-    A->>S: SearchFacts(context, query, team_only, scopes)
-    S->>DB: ResolveContext
-    S->>S: cascadeScopes
-    S->>E: Embed(query, TaskQuery)
-    E-->>S: validated query Embedding
-    S->>DB: Search (per-scope top-K UNION ALL)
-    DB-->>S: ranked by similarity * scope_weight * verification_weight
-    opt as many results as the limit
-        S->>DB: Search (only facts marked scope_wide)
-        S->>S: keepPlaces (every second place)
-    end
-    S->>S: note the first three as used (stored once a minute)
-    S-->>A: ScoredFact list
-```
+- **Storing a fact (`store_fact` / `POST /api/v1/facts`)**: `internal/api` authenticates the bearer token into a `domain.Principal` and calls `svc.As(p).StoreFact`. The service validates input and rejects secrets *before* calling the embedder, resolves org slugs, runs an exact same-scope duplicate scan, routes member writes for wider scopes to `proposed`, and commits inside a transaction with `SELECT ... FOR UPDATE` on any superseded fact. See [Fact lifecycle and sync](architecture-lifecycle.md).
+- **Searching facts (`search_facts` / `POST /api/v1/facts/search`)**: The service resolves the caller's matrix path, embeds the query with `TaskQuery`, and executes a `REPEATABLE READ` per-scope `UNION ALL` search that chooses exact distance or guarded HNSW per scope. If results fill `limit`, a second query interleaves `scope_wide` rules into every second slot. Finally, the top 3 results are queued in memory for the once-a-minute flush to `fact_uses`. See [Search and ranking](architecture-search.md).
 
-### Why Per-Scope Top-K Retrieval Matters
+## Startup and graceful shutdown
 
-In [`internal/store/postgres/postgres.go`](../internal/store/postgres/postgres.go), `Search` executes one `ORDER BY f.embedding::vector(D) <=> $1::vector(D) LIMIT $perScopeLimit` branch per active target scope (`team`, `unit`, `function`, `company`) joined via `UNION ALL`, then filters `similarity >= min_similarity` and ranks by `similarity * scope_weight * verification_weight` (`0.95` for a fact nobody has verified, else `1`).
+[`cmd/punkd/main.go`](../cmd/punkd/main.go) follows a careful boot sequence so fresh databases and rolling restarts behave cleanly:
 
-Running `LIMIT` inside each branch — combined with `SET hnsw.iterative_scan = 'relaxed_order'` on pooled connections (pgvector 0.8+; on older pgvector `punkd` logs a warning and runs without it) and an inlined literal `f.embedding_dim = <dim>` predicate — guarantees two properties:
-1. A large `company` or `function` corpus cannot push relevant `team` facts out of the candidate pool (neither at the SQL `LIMIT` layer nor inside `pgvector`'s `hnsw.ef_search` post-filter) before weights are applied.
-2. Each branch matches the partial HNSW expression index cleanly inside PostgreSQL across both custom and generic cached query plans.
+1. **Validate auth invariants**: refuses to start unauthenticated if named API keys exist in the store, or if `PUNK_API_KEY` matches a named key's SHA-256 hash. Defaults bind address to `127.0.0.1:8080` when no key is set.
+2. **Select storage backend**: uses `postgres` if `DATABASE_URL` is set, `resp` if `RESP_URL` is set, or falls back to `memory` (unless `PUNK_STORAGE` selects one explicitly).
+3. **Bootstrap PostgreSQL schema**: opens a plain `pgx.Connect` first to run advisory-locked embedded migrations (creating `EXTENSION vector`) before opening the `pgxpool.Pool` with `pgxvec.RegisterTypes`, session planner tuning, and `EnsureVectorIndex`.
+4. **Serve & flush on exit**: runs the `useNotes` background flusher every minute. On `SIGINT` or `SIGTERM`, drains in-flight HTTP requests and performs one final flush of recorded fact uses before closing the store.
 
-Each branch only uses the HNSW index when its scope holds more than `PUNK_EXACT_SEARCH_MAX_FACTS` matching facts (2,500 by default); smaller scopes are ranked by exact distance, and an HNSW branch that comes back with fewer than `perScopeLimit` rows falls back to exact. Duplicate detection (`Search` with `store.SimilarInScopeQuery`, which sets `SearchQuery.Exact`) is always exact. HNSW can split into unreachable islands when many facts share an identical vector, so neither dedup nor small scopes depend on it.
+## Next steps
 
-## Security, Configuration & Operations
-
-- **Authentication**: When `PUNK_API_KEY` is non-empty, [`internal/api/auth.go`](../internal/api/auth.go) protects all `/api/v1/*` routes and `/mcp`, leaving `GET /healthz` unauthenticated for probes, and the calls that look up or use an invite, whose code is the proof ([ADR-0034](adr/0034-invites-and-key-pages.md)). A bearer token is compared with that key in constant time, and otherwise looked up by its SHA-256 among the named keys. When it is empty, `punkd` listens on loopback only unless `PUNK_ADDR` is set, and warns at startup if that address is not loopback.
-- **Authorization**: `api.Server` turns the token into a `domain.Principal`, and `service.Service.As` returns the service acting for it, which applies the roles of [ADR-0021](adr/0021-team-keys-and-fact-review.md) to every operation. REST, the CLI, and both MCP transports therefore follow the same rules. A context without a principal may do nothing. A member's fact for more than its own team is stored as `proposed`, and [`review.go`](../internal/service/review.go) publishes or archives it. Approval is in the REST API and CLI only: `mcpserver.Backend` has no method for it. [`internal/mcpserver/http.go`](../internal/mcpserver/http.go) ties each `/mcp` session to the credential that opened it.
-- **Context Merging**: Explicit request body fields and MCP tool arguments override `X-Punk-*` headers. On `/mcp`, headers in turn override `punkd`'s `PUNK_*` defaults; REST calls don't use those defaults.
-- **Startup & Shutdown**: [`cmd/punkd/main.go`](../cmd/punkd/main.go) runs migrations on a plain `pgx.Connect` before creating the `pgxpool` with `pgxvec.RegisterTypes` (avoiding type-lookup errors before `CREATE EXTENSION vector` exists), falls back to `memory.Store` when neither `DATABASE_URL` nor `RESP_URL` is set, and shuts down gracefully on `SIGINT`/`SIGTERM`, storing which facts were used since the last minute.
+If you are deploying or testing Punk Records rather than exploring its internals, see [Run punkd](run-punkd.md), [Run on Kubernetes](kubernetes.md), [Host it for free](free-hosting.md), and [Testing](testing.md).

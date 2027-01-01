@@ -155,7 +155,7 @@ The user docs are published at <https://vss-island.github.io/punk-records/>. The
 - [Run punkd](docs/run-punkd.md), [Run on Kubernetes](docs/kubernetes.md), [Host it for free](docs/free-hosting.md), [Embedding providers](docs/embeddings.md), and [Model your org](docs/model-your-org.md)
 - [Connect agents](docs/connect-agents.md) and [Using the tools well](docs/guide.md)
 - [CLI](docs/cli.md) and [HTTP & MCP API](docs/api.md) reference
-- [Architecture](docs/architecture.md)
+- [Architecture](docs/architecture.md): [search and ranking](docs/architecture-search.md), [fact lifecycle and sync](docs/architecture-lifecycle.md), [data model and storage](docs/architecture-storage.md), and [security and transports](docs/architecture-security.md)
 - [Troubleshooting](docs/troubleshooting.md)
 
 **Working on Punk Records** (not on the site)

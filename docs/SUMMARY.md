@@ -26,4 +26,11 @@
 
 - [CLI reference](cli.md)
 - [API & MCP Reference](api.md)
-- [Architecture](architecture.md)
+
+# Architecture
+
+- [Overview](architecture.md)
+- [Search and ranking](architecture-search.md)
+- [Fact lifecycle and sync](architecture-lifecycle.md)
+- [Data model and storage](architecture-storage.md)
+- [Security and transports](architecture-security.md)

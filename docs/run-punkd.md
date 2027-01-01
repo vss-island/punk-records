@@ -184,11 +184,14 @@ punk review reject <fact-id>    # archive it
 
 ### Use TLS beyond localhost
 
-`punkd` serves plain HTTP. Anywhere other than your own machine, put it behind a TLS-terminating reverse proxy and give clients the `https://` address, so the API key isn't sent in the clear.
+> [!WARNING]
+> `punkd` serves plain HTTP. Anywhere other than your own machine, put it behind a TLS-terminating reverse proxy and give clients the `https://` address, so API keys are never sent in the clear.
 
 Set `PUNK_API_KEY` as well. Without it, `/mcp` answers `403 Forbidden: invalid Host header` to requests that a proxy on the same machine passes on with a public `Host`. That keeps a web page from using `/mcp` on your laptop through a DNS name of its own. The REST API has no such check, so only a key protects it.
 
 ## Configuration
+
+<div class="filterable" data-label="Filter environment variables">
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -204,5 +207,7 @@ Set `PUNK_API_KEY` as well. Without it, `/mcp` answers `403 Forbidden: invalid H
 | `OPENAI_BASE_URL`, `GEMINI_BASE_URL`, `OLLAMA_URL` | the provider's public endpoint; `http://localhost:11434` for Ollama | Provider endpoints, for proxies or self-hosted models. |
 | `OLLAMA_TASK_PROMPTS` | `true` | Ollama only. Adds the query and document prompts that models such as `nomic-embed-text` were trained with, and stores facts under `<model>+prompts-v1`. Set `false` to keep facts stored by an earlier release searchable and deduplicated. See [Ollama task prompts](embeddings.md#ollama-task-prompts). |
 | `PUNK_COMPANY`, `PUNK_TEAM`, `PUNK_UNIT`, `PUNK_FUNCTION`, `PUNK_USER`, `PUNK_SESSION_ID`, `PUNK_AGENT` | unset | Default caller context for `/mcp` sessions. `X-Punk-*` headers override it. REST calls ignore it. |
+
+</div>
 
 On start with PostgreSQL, `punkd` runs its migrations and creates the vector index for the configured dimension. It stops cleanly on `SIGINT` or `SIGTERM`.
