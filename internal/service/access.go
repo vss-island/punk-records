@@ -22,7 +22,12 @@ func (s *Service) As(p domain.Principal) *Service {
 // Authenticate returns who holds the given key secret. An unknown or revoked
 // key is ErrUnauthorized.
 func (s *Service) Authenticate(ctx context.Context, secret string) (domain.Principal, error) {
-	key, err := s.store.FindAPIKey(ctx, domain.HashSecret(secret))
+	return s.AuthenticateHash(ctx, domain.HashSecret(secret))
+}
+
+// AuthenticateHash is Authenticate for a caller that kept only the hash of the secret.
+func (s *Service) AuthenticateHash(ctx context.Context, hash domain.SecretHash) (domain.Principal, error) {
+	key, err := s.store.FindAPIKey(ctx, hash)
 	if errors.Is(err, domain.ErrNotFound) {
 		return domain.Principal{}, domain.ErrUnauthorized
 	}

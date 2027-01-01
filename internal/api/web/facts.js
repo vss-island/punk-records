@@ -1,7 +1,8 @@
 import { $, busy, call, copyable, el, showError } from "./shared.js";
 import { headline, inline, layOutText, link } from "./format.js";
 
-let key = ""; // only here, never in a cookie or in browser storage
+let key = ""; // only here; the cookie of a session doesn't hold it
+let session = {}; // expires_at is set if this browser stays signed in
 let company = "";
 let org = null;
 let facts = []; // of the whole company, or those that match the search
@@ -20,7 +21,14 @@ const PHONE = matchMedia("(max-width: 759px)");
 const NARROW = matchMedia("(max-width: 1399px)");
 const STILL = matchMedia("(prefers-reduced-motion: reduce)");
 
-const api = (path) => call("GET", path, { key });
+const api = async (path) => {
+  try {
+    return await call("GET", path, { key, session: true });
+  } catch (error) {
+    if (error.status === 401 && org) error.message = "You're no longer signed in. Reload the page to enter your key.";
+    throw error;
+  }
+};
 const day = (time) => new Date(time).toLocaleDateString(undefined, { dateStyle: "medium" });
 const count = (n) => `${n.toLocaleString()} ${n === 1 ? "fact" : "facts"}`;
 const lastPart = (repo) => repo.split("/").pop();
@@ -48,9 +56,13 @@ const dot = (name) => el("span", { className: `dot ${name}`, ariaHidden: "true" 
 // Opening the page. Without PUNK_API_KEY on punkd, no key is needed.
 
 $("insecure").hidden = isSecureContext;
+$("remember-choice").hidden = !isSecureContext; // the cookie needs https
 
 async function start() {
-  const { companies } = await api("companies");
+  const [{ companies }, current] = await Promise.all([api("companies"), key ? session : api("session")]);
+  session = current;
+  $("sign-out").hidden = !session.expires_at;
+  if (session.expires_at) $("sign-out").title = `Signed in until ${day(session.expires_at)}`;
   $("company").replaceChildren(...companies.map((c) => el("option", { value: c.slug, textContent: c.name })));
   $("company").hidden = companies.length < 2;
   if (!companies.length) {
@@ -69,6 +81,8 @@ $("open").addEventListener("submit", (event) => {
   busy([event.submitter], async () => {
     key = $("key").value.trim();
     try {
+      // An earlier try may have signed in and then failed to load the facts.
+      session = await call($("remember").checked ? "POST" : "DELETE", "session", { key, session: true });
       await start();
       $("key").value = "";
     } catch (error) {
@@ -78,6 +92,11 @@ $("open").addEventListener("submit", (event) => {
     }
   });
 });
+
+$("sign-out").addEventListener("click", () => busy([$("sign-out")], async () => {
+  await call("DELETE", "session", { session: true });
+  location.reload();
+}));
 
 // load gets the facts of the company that match the search. Of several calls at
 // once, only the last one counts.

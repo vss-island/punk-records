@@ -25,11 +25,12 @@ When `PUNK_API_KEY` is configured, [`internal/api/auth.go`](../internal/api/auth
 2. Compare against `PUNK_API_KEY` using `subtle.ConstantTimeCompare`. A match yields `domain.RootPrincipal()`.
 3. Otherwise hash the token with SHA-256 and look it up in `api_keys` (plaintext key secrets are never stored in the database). Revoked keys are rejected immediately with `401 Unauthorized`.
 
-Only three categories bypass Bearer authentication by design:
+Requests that `/facts` makes may carry a read-only [session cookie](#one-time-invites-and-embedded-browser-pages) instead. Only four categories bypass Bearer authentication by design:
 
 - Health probes: `GET /healthz` and `GET /readyz`
 - Static browser shells: `/facts`, `/keys`, and `/join` (embedded via `go:embed`, containing no org data)
 - Invite-code endpoints: `POST /api/v1/invites/look-up` and `POST /api/v1/invites/use`, where the one-time invite code in the POST body is the proof (never passed in the URL query string so it stays out of proxy logs)
+- Signing out: `DELETE /api/v1/session`, which only removes the browser's cookie
 
 To prevent accidental misconfiguration, `punkd` enforces three **startup safety guards**:
 
@@ -59,7 +60,7 @@ For **member** and **maintainer** keys, `Principal.Confine` overrides this sligh
 
 `punkd` serves three self-contained web pages directly from [`internal/api/pages.go`](../internal/api/pages.go) ([ADR-0034](adr/0034-invites-and-key-pages.md), [ADR-0035](adr/0035-facts-tree-page.md)):
 
-- **`/facts`**: read-only tree browser backed by `GET /api/v1/facts/tree` (shortened 200-char summaries and contents). Any valid key works; keys live only in browser memory until reload.
+- **`/facts`**: read-only tree browser backed by `GET /api/v1/facts/tree` (shortened 200-char summaries and contents). Any valid key works; keys live only in browser memory until reload, unless someone chooses to stay signed in for a week. They then get a signed, `HttpOnly` cookie that opens only the page's own `GET` requests, never a change or `/mcp`, and that ends with its key ([ADR-0040](adr/0040-stay-signed-in-to-facts.md)).
 - **`/keys`**: admin/root console to mint keys directly, create invite links, cancel open invites, and revoke keys. Disabled (`404`) when `punkd` runs without `PUNK_API_KEY`.
 - **`/join#<code>`**: one-time invite redemption page. Keeping the secret code in the **URL fragment** (`#...`) ensures browsers never send it in HTTP requests or referrer headers. Invites expire after 3 days, never mint `admin` keys, and are safe against chat link previews because loading the page only calls `look-up`, not `use`.
 

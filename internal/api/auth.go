@@ -22,8 +22,12 @@ func PrincipalFromContext(ctx context.Context) domain.Principal {
 // requireAuth identifies the caller by its bearer token, either PUNK_API_KEY
 // or a named key, and passes that on in the request's context.
 func (s *Server) requireAuth(next http.Handler) http.Handler {
+	return s.requireAuthBy(s.authenticate, next)
+}
+
+func (s *Server) requireAuthBy(authenticate func(*http.Request) (domain.Principal, error), next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		p, err := s.authenticate(r)
+		p, err := authenticate(r)
 		if err != nil {
 			s.respondError(w, r, err)
 			return
@@ -36,15 +40,19 @@ func (s *Server) authenticate(r *http.Request) (domain.Principal, error) {
 	if s.apiKey == "" {
 		return domain.Unauthenticated(), nil
 	}
-	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	token, ok := bearerToken(r)
 	if !ok {
 		return domain.Principal{}, domain.ErrUnauthorized
 	}
-	token = strings.TrimSpace(token)
 	if subtle.ConstantTimeCompare([]byte(token), []byte(s.apiKey)) == 1 {
 		return domain.RootPrincipal(), nil
 	}
 	return s.svc.Authenticate(r.Context(), token)
+}
+
+func bearerToken(r *http.Request) (string, bool) {
+	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	return strings.TrimSpace(token), ok
 }
 
 // as returns the service acting for the request's caller. Every handler behind

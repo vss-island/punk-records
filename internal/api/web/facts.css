@@ -119,6 +119,8 @@ header :focus-visible { outline-color: #ffeeb0; }
 @media (max-width: 1399px) { #fact { width: 340px; } }
 @media (max-width: 759px) {
   header, #bar { padding-inline: 16px; }
+  header { column-gap: 2px; }
+  header button { padding-inline: 6px; }
   #tools { order: 1; width: 100%; }
   header input { flex: 1; min-width: 0; width: auto; }
   .choices button { min-height: 44px; }

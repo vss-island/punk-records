@@ -9,15 +9,16 @@ export function el(tag, props = {}, ...children) {
   return node;
 }
 
-// call sends a request to punkd's API, with a key if there is one yet.
-export async function call(method, path, { key, body } = {}) {
+// call sends a request to punkd's API, with a key if there is one yet. Only with
+// session does the browser send or keep the cookie that /facts signs in with.
+export async function call(method, path, { key, body, session } = {}) {
   const headers = {};
   if (key) headers.Authorization = `Bearer ${key}`;
   if (body) headers["Content-Type"] = "application/json";
   let response;
   try {
     response = await fetch(`api/v1/${path}`, {
-      method, headers, body: body && JSON.stringify(body), credentials: "omit", cache: "no-store",
+      method, headers, body: body && JSON.stringify(body), credentials: session ? "same-origin" : "omit", cache: "no-store",
     });
   } catch {
     throw new Error("Punk Records can't be reached. Check your connection and try again.");

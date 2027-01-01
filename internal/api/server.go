@@ -13,6 +13,7 @@ import (
 	"runtime/debug"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -52,6 +53,7 @@ type Server struct {
 	logger     *slog.Logger
 	readyCheck func(context.Context) error
 	mux        *http.ServeMux
+	sessionKey func() ([]byte, error)
 }
 
 // NewServer constructs an HTTP Server with an optional /mcp handler. With an
@@ -65,6 +67,7 @@ func NewServer(svc *service.Service, apiKey string, mcpHandler http.Handler, opt
 		logger:     slog.Default(),
 		mux:        http.NewServeMux(),
 	}
+	s.sessionKey = sync.OnceValues(func() ([]byte, error) { return deriveSessionKey(s.apiKey) })
 	for _, opt := range opts {
 		if opt != nil {
 			opt(s)
@@ -86,7 +89,7 @@ func (s *Server) routes() {
 	s.route("GET /api/v1/version", s.handleVersion)
 
 	s.route("POST /api/v1/companies", s.handleUpsertCompany)
-	s.route("GET /api/v1/companies", s.handleListCompanies)
+	s.readRoute("GET /api/v1/companies", s.handleListCompanies)
 
 	s.route("POST /api/v1/companies/{company}/units", s.handleUpsertUnit)
 	s.route("GET /api/v1/companies/{company}/units", s.handleListUnits)
@@ -105,10 +108,10 @@ func (s *Server) routes() {
 	s.route("POST /api/v1/facts/search", s.handleSearchFacts)
 	s.route("GET /api/v1/facts", s.handleListFacts)
 	s.route("GET /api/v1/facts/attention", s.handleAttention)
-	s.route("GET /api/v1/facts/tree", s.handleFactTree)
+	s.readRoute("GET /api/v1/facts/tree", s.handleFactTree)
 	s.route("GET /api/v1/facts/versions", s.handleFactVersions)
 	s.route("POST /api/v1/facts/check", s.handleCheckFacts)
-	s.route("GET /api/v1/facts/{id}", s.handleGetFact)
+	s.readRoute("GET /api/v1/facts/{id}", s.handleGetFact)
 	s.route("POST /api/v1/facts/{id}/archive", s.handleArchiveFact)
 	s.route("POST /api/v1/facts/{id}/verify", s.handleVerifyFact)
 	s.route("POST /api/v1/facts/{id}/summary", s.handleSetSummary)
@@ -128,6 +131,10 @@ func (s *Server) routes() {
 	s.publicRoute("POST /api/v1/invites/look-up", s.handleLookUpInvite)
 	s.publicRoute("POST /api/v1/invites/use", s.handleUseInvite)
 
+	s.route("POST /api/v1/session", s.handleSignIn)
+	s.readRoute("GET /api/v1/session", s.handleGetSession)
+	s.publicRoute("DELETE /api/v1/session", s.handleSignOut)
+
 	s.pageRoutes()
 
 	if s.mcpHandler != nil {
@@ -142,6 +149,16 @@ type handlerFunc func(w http.ResponseWriter, r *http.Request) error
 // route registers h for requests that pass authentication.
 func (s *Server) route(pattern string, h handlerFunc) {
 	s.mux.Handle(pattern, s.requireAuth(s.handler(h)))
+}
+
+// readRoute is route for what /facts reads, which a browser's session may too.
+// h must not change anything.
+func (s *Server) readRoute(pattern string, h handlerFunc) {
+	s.mux.Handle(pattern, s.requireAuthBy(s.authenticateReader, s.handler(func(w http.ResponseWriter, r *http.Request) error {
+		// Unlike for a request with a key, a cache could store the answer to one with a cookie.
+		w.Header().Set("Cache-Control", "no-store")
+		return h(w, r)
+	})))
 }
 
 // publicRoute registers h for requests from anyone, so h has to check them.

@@ -2,7 +2,7 @@
 
 ## Authentication & Context Headers
 
-- **Auth**: Set `PUNK_API_KEY` on `punkd` to require `Authorization: Bearer <token>` on all `/api/v1/*` endpoints and `/mcp`. The token is that key or a [named one](#api-keys), whose role limits [what it may do](run-punkd.md#who-can-do-what). `GET /healthz` and `GET /readyz` are always unauthenticated. So are the pages at `/facts`, `/keys`, and `/join`, which hold no data, and the two calls that take an [invite](#invites) code.
+- **Auth**: Set `PUNK_API_KEY` on `punkd` to require `Authorization: Bearer <token>` on all `/api/v1/*` endpoints and `/mcp`. The token is that key or a [named one](#api-keys), whose role limits [what it may do](run-punkd.md#who-can-do-what). `GET /healthz` and `GET /readyz` are always unauthenticated. So are the pages at `/facts`, `/keys`, and `/join`, which hold no data, the two calls that take an [invite](#invites) code, and [signing out](#sessions).
 - **Org Context Headers**: `punkd` accepts optional `X-Punk-*` headers on REST fact endpoints and `/mcp` sessions:
   - `X-Punk-Company`
   - `X-Punk-Team`
@@ -127,6 +127,16 @@ Only `PUNK_API_KEY` and admin keys may use these.
   - Response: `{"key": {"id": "...", "name": "checkout-agents", "role": "member", "company": "acme", "team": "checkout", "created_at": "..."}, "secret": "punk_..."}`. The secret can't be read again.
 - **`GET /api/v1/keys`** — List keys, without secrets (`{"keys": [...]}`). A revoked key has `revoked_at`.
 - **`POST /api/v1/keys/{name}/revoke`** — Revoke a key and return it. Revoking it again changes nothing.
+
+### Sessions
+
+These keep a browser signed in to [`/facts`](run-punkd.md#browse-facts-in-a-web-page). Other clients should send their key.
+
+- **`POST /api/v1/session`** — Set a cookie that lasts a week, for the key in `Authorization` (`201 Created`, `{"expires_at": "..."}`). Without `PUNK_API_KEY` on `punkd`, it is a `409`.
+- **`GET /api/v1/session`** — Return `expires_at` of the cookie that was sent. It is left out for a request with a key.
+- **`DELETE /api/v1/session`** — Remove the cookie (`204 No Content`).
+
+Without an `Authorization` header, the cookie opens `GET /api/v1/companies`, `GET /api/v1/facts/tree`, `GET /api/v1/facts/{id}`, and `GET /api/v1/session`, and nothing else.
 
 ### Invites
 
