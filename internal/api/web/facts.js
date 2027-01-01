@@ -1007,6 +1007,8 @@ function showDetailError(id, error) {
   retry.addEventListener("click", () => {
     failedFactID = null;
     failedFactError = null;
+    // This button is about to be replaced, which would drop the keyboard focus.
+    if (view === "tree") $("fact").focus();
     fetchFact(id);
   });
   const message = error?.message || "Could not load this fact.";
