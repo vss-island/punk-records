@@ -5,6 +5,7 @@
   --node: light-dark(#e9f7f8, #00191b);
   --node-open: light-dark(#d3ecee, #002e31);
   --edge: light-dark(#b3d9da, #0b4145);
+  --soon: light-dark(#b45309, #ffb454);
   --pick: light-dark(#00515a, #ffeeb0);
   --on-pick: light-dark(#fff, #001112);
 }
@@ -64,6 +65,7 @@ header :focus-visible { outline-color: #ffeeb0; }
 .buds .dot { width: 10px; height: 10px; }
 .dot { color: var(--muted); }
 .dot.verified { color: var(--lit); }
+.dot.expiring { color: var(--soon); }
 .drawn :is(.fact, .more) { padding: 0 12px; border: 0; background: none; font-size: 14.5px; line-height: 1.4; }
 .drawn .fact:hover { background: var(--node); }
 #tree .fact[aria-pressed="true"] { background: var(--pick); color: var(--on-pick); }

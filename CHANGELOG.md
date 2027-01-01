@@ -2,18 +2,27 @@
 
 Each release has a section here, headed by its tag. [The release workflow](https://github.com/vss-island/punk-records/blob/main/.github/workflows/release-binaries.yml) copies that section into the GitHub Release, so links must be absolute.
 
-## Unreleased
+## v0.11.0
+
+There is no v0.10.1; its fix is in this release.
 
 ### Added
 
 - **Stay signed in to `/facts` for a week.** Tick **Keep me signed in for a week** when you enter your key. The sign-in only reads facts, and ends when you sign out, when the key is revoked, or when `PUNK_API_KEY` changes. `/keys` still asks for the key each time. See [ADR-0040](https://github.com/vss-island/punk-records/blob/main/docs/adr/0040-stay-signed-in-to-facts.md).
 - **Password managers can fill in the key** at `/facts` and `/keys`.
+- **A public demo of the facts page**, with a copy of the facts that our own agents stored: [vsslog.dev/punk-records/demo](https://vsslog.dev/punk-records/demo/).
 
-## v0.10.1
+### Changed
+
+- **A fact at `/facts` that expires within 14 days has an amber ring**, so that it stands out from the others.
 
 ### Fixed
 
 - **`punk export` no longer loses facts when others change while it runs.** In a scope of 200 facts or more, a fact that was archived or replaced during the export could cost the file another fact, or the replacement. `punk export` now reads such a scope until two listings in a row are the same, and fails if the facts keep changing. The file has the facts that were current at one moment during the export; it can lack later changes. If you made a backup of a large scope while facts were being archived or replaced, make a new one. See [the CLI reference](https://vss-island.github.io/punk-records/cli#import-and-export).
+
+### Upgrading from v0.10.0
+
+- The database doesn't change. Staying signed in needs `https://`, except on `localhost`.
 
 ## v0.10.0
 

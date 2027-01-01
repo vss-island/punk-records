@@ -161,7 +161,7 @@ Open `/facts` on your `punkd`, and enter any key of your company. The page draws
 ![The facts of a company as a tree, with one of them open beside it](facts.png)
 
 - Click a branch to open or close it, and a fact to read it. The tree shows the summary of each fact, or the start of its first sentence if it has none. Point at a fact for the first 8 characters of its ID.
-- Beside a closed branch, each dot is a fact, filled if it is verified. A phone shows only their number.
+- Beside a closed branch, each dot is a fact, filled if it is verified, and a dotted amber ring if it expires within 14 days. A phone shows only their number.
 - An open fact starts with its summary and first sentence. **Show more** has the rest, and **Details** its sources, tags, full ID, and what it replaced.
 - A fact can use a little Markdown: `code`, **bold**, lists, and code blocks. Web addresses become links.
 - **Branch by Repository** groups facts by the repository of the first file among their sources instead.
